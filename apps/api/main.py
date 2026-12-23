@@ -14,15 +14,14 @@ import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from fastapi import FastAPI, Request, Response
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
-from sqlalchemy import Engine
-
 from core.config.settings import Settings, get_settings
 from core.domain.models import utc_now
 from core.logging.structured import configure_logging, get_correlation_id, set_correlation_id
 from database.session import build_engine, check_database_health
+from fastapi import FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import Engine
 
 logger = logging.getLogger("afts.api")
 

@@ -14,7 +14,7 @@ class TestStatus(StrEnum):
 
     NOT_IMPLEMENTED = "NOT IMPLEMENTED"
     NOT_EXECUTED = "NOT EXECUTED"
-    PASS = "PASS"
+    PASS = "PASS"  # noqa: S105  # enum status value, not a password
     FAIL = "FAIL"
     BLOCKED = "BLOCKED"
 
