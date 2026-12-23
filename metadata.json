@@ -1,0 +1,5 @@
+{
+  "name": "AFTS Readiness Workbench",
+  "description": "Architecture Readiness Review, Risk Sizing Calculator, Emergency State Machine, and Specification Workbench for the AFTS v1.1 design documents.",
+  "requestFramePermissions": []
+}
