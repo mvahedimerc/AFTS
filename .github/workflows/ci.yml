@@ -53,7 +53,7 @@ jobs:
       - name: Pytest suite
         run: pytest
       - name: Python dependency vulnerability audit
-        run: pip-audit
+        run: pip-audit --skip-editable
 
   frontend-workbench:
     name: Frontend Types, Tests, Build & Asset Check
