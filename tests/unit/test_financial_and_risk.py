@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import unittest
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
@@ -37,47 +38,62 @@ from core.risk.engine import (
     evaluate_trade_risk,
 )
 
-VECTORS_PATH = Path(__file__).resolve().parents[2] / "contracts" / "fixtures" / "risk_calculation_vectors.json"
+VECTORS_PATH = (
+    Path(__file__).resolve().parents[2]
+    / "contracts"
+    / "fixtures"
+    / "risk_calculation_vectors.json"
+)
 
 
-def _base_spec(**overrides: object) -> BrokerSpecSnapshot:
-    defaults: dict[str, object] = {
-        "symbol": "EURUSD",
-        "account_currency": "USD",
-        "profit_currency": "USD",
-        "volume_min": Decimal("0.01"),
-        "volume_max": Decimal("10.00"),
-        "volume_step": Decimal("0.01"),
-        "symbol_volume_limit": Decimal("5.00"),
-        "contract_size": Decimal("100000"),
-        "tick_size": Decimal("0.00001"),
-        "tick_value": Decimal("1.00"),
-        "profit_calc_mode": ProfitCalcMode.FOREX,
-        "stops_level": Decimal("10"),
-        "fx_rate_to_account": Decimal("1.00"),
-        "is_fresh": True,
-        "spec_version": "spec-v1",
-    }
-    defaults.update(overrides)
-    return BrokerSpecSnapshot(**defaults)  # type: ignore[arg-type]
+def _base_spec() -> BrokerSpecSnapshot:
+    return BrokerSpecSnapshot(
+        symbol="EURUSD",
+        account_currency="USD",
+        profit_currency="USD",
+        volume_min=Decimal("0.01"),
+        volume_max=Decimal("10.00"),
+        volume_step=Decimal("0.01"),
+        symbol_volume_limit=Decimal("5.00"),
+        contract_size=Decimal("100000"),
+        tick_size=Decimal("0.00001"),
+        tick_value=Decimal("1.00"),
+        profit_calc_mode=ProfitCalcMode.FOREX,
+        stops_level=Decimal("10"),
+        fx_rate_to_account=Decimal("1.00"),
+        is_fresh=True,
+        spec_version="spec-v1",
+    )
 
 
-def _base_costs(**overrides: object) -> TradeCostInputs:
-    defaults: dict[str, object] = {
-        "loss_per_lot_at_sl_quote_ccy": Decimal("200.00"),
-        "entry_spread_adj_per_lot": Decimal("0.00"),
-        "exit_spread_adj_per_lot": Decimal("0.00"),
-        "commission_entry_per_lot": Decimal("3.50"),
-        "commission_exit_per_lot": Decimal("3.50"),
-        "swap_allowance_per_lot": Decimal("1.00"),
-        "slippage_buffer_per_lot": Decimal("5.00"),
-        "exec_uncertainty_buffer_per_lot": Decimal("2.00"),
-        "fixed_order_costs": Decimal("0.50"),
-        "margin_per_lot": Decimal("1000.00"),
-        "commission_is_known": True,
-    }
-    defaults.update(overrides)
-    return TradeCostInputs(**defaults)  # type: ignore[arg-type]
+def _base_costs() -> TradeCostInputs:
+    return TradeCostInputs(
+        loss_per_lot_at_sl_quote_ccy=Decimal("200.00"),
+        entry_spread_adj_per_lot=Decimal("0.00"),
+        exit_spread_adj_per_lot=Decimal("0.00"),
+        commission_entry_per_lot=Decimal("3.50"),
+        commission_exit_per_lot=Decimal("3.50"),
+        swap_allowance_per_lot=Decimal("1.00"),
+        slippage_buffer_per_lot=Decimal("5.00"),
+        exec_uncertainty_buffer_per_lot=Decimal("2.00"),
+        fixed_order_costs=Decimal("0.50"),
+        margin_per_lot=Decimal("1000.00"),
+        commission_is_known=True,
+    )
+
+
+def _base_req() -> RiskEvaluationRequest:
+    return RiskEvaluationRequest(
+        profile=RiskProfile.NORMAL,
+        equity=Decimal("2000.00"),
+        open_position_risk=Decimal("0"),
+        active_reserved_risk=Decimal("0"),
+        free_margin_after_buffer=Decimal("1800.00"),
+        price_basis=PriceBasis.EXECUTABLE_PRICE_BASIS,
+        broker_spec=_base_spec(),
+        costs=_base_costs(),
+        fixed_demo_lot=Decimal("0.01"),
+    )
 
 
 class TestDecimalPrimitivesAndLadder(unittest.TestCase):
@@ -123,7 +139,12 @@ class TestDecimalPrimitivesAndLadder(unittest.TestCase):
                         vec["volume_step"],
                     )
                     self.assertEqual(actual, Decimal(vec["expected_volume"]))
-                    self.assertTrue(is_on_volume_ladder(actual, vec["volume_min"], vec["volume_step"]))
+                    on_ladder = is_on_volume_ladder(
+                        actual,
+                        vec["volume_min"],
+                        vec["volume_step"],
+                    )
+                    self.assertTrue(on_ladder)
 
     def test_off_ladder_volume_rejected_in_check(self) -> None:
         self.assertFalse(is_on_volume_ladder(Decimal("0.25"), Decimal("0.10"), Decimal("0.25")))
@@ -132,15 +153,11 @@ class TestDecimalPrimitivesAndLadder(unittest.TestCase):
 
 class TestRiskEngineFoundation(unittest.TestCase):
     def test_tst_vol_06_zero_risk_per_lot_rejected(self) -> None:
-        req = RiskEvaluationRequest(
+        req = replace(
+            _base_req(),
             profile=RiskProfile.CONTROLLED_GROWTH,
-            equity=Decimal("2000.00"),
-            open_position_risk=Decimal("0"),
-            active_reserved_risk=Decimal("0"),
-            free_margin_after_buffer=Decimal("1800.00"),
-            price_basis=PriceBasis.EXECUTABLE_PRICE_BASIS,
-            broker_spec=_base_spec(),
-            costs=_base_costs(loss_per_lot_at_sl_quote_ccy=Decimal("0")),
+            fixed_demo_lot=None,
+            costs=replace(_base_costs(), loss_per_lot_at_sl_quote_ccy=Decimal("0")),
         )
         with self.assertRaises(FinancialMathError) as ctx:
             evaluate_trade_risk(req)
@@ -149,16 +166,10 @@ class TestRiskEngineFoundation(unittest.TestCase):
     def test_tst_vol_07_normal_mode_fixed_lot_invariant_to_equity(self) -> None:
         for equity in (Decimal("2000.00"), Decimal("5000.00"), Decimal("10000.00")):
             res = evaluate_trade_risk(
-                RiskEvaluationRequest(
-                    profile=RiskProfile.NORMAL,
+                replace(
+                    _base_req(),
                     equity=equity,
-                    open_position_risk=Decimal("0"),
-                    active_reserved_risk=Decimal("0"),
                     free_margin_after_buffer=equity,
-                    price_basis=PriceBasis.EXECUTABLE_PRICE_BASIS,
-                    broker_spec=_base_spec(),
-                    costs=_base_costs(),
-                    fixed_demo_lot=Decimal("0.01"),
                 )
             )
             self.assertTrue(res.approved)
@@ -166,32 +177,19 @@ class TestRiskEngineFoundation(unittest.TestCase):
             self.assertEqual(res.total_risk_account_ccy, Decimal("2.65"))
 
     def test_normal_mode_rejects_missing_or_off_ladder_fixed_lot(self) -> None:
-        missing = evaluate_trade_risk(
-            RiskEvaluationRequest(
-                profile=RiskProfile.NORMAL,
-                equity=Decimal("2000.00"),
-                open_position_risk=Decimal("0"),
-                active_reserved_risk=Decimal("0"),
-                free_margin_after_buffer=Decimal("1800.00"),
-                price_basis=PriceBasis.EXECUTABLE_PRICE_BASIS,
-                broker_spec=_base_spec(),
-                costs=_base_costs(),
-                fixed_demo_lot=None,
-            )
-        )
+        missing = evaluate_trade_risk(replace(_base_req(), fixed_demo_lot=None))
         self.assertFalse(missing.approved)
         self.assertEqual(missing.rejection_code, RiskRejectionCode.REJECT_FIXED_LOT_REQUIRED)
 
         off_ladder = evaluate_trade_risk(
-            RiskEvaluationRequest(
-                profile=RiskProfile.NORMAL,
-                equity=Decimal("2000.00"),
-                open_position_risk=Decimal("0"),
-                active_reserved_risk=Decimal("0"),
-                free_margin_after_buffer=Decimal("1800.00"),
-                price_basis=PriceBasis.EXECUTABLE_PRICE_BASIS,
-                broker_spec=_base_spec(volume_min=Decimal("0.10"), volume_step=Decimal("0.25")),
-                costs=_base_costs(loss_per_lot_at_sl_quote_ccy=Decimal("5.00")),
+            replace(
+                _base_req(),
+                broker_spec=replace(
+                    _base_spec(),
+                    volume_min=Decimal("0.10"),
+                    volume_step=Decimal("0.25"),
+                ),
+                costs=replace(_base_costs(), loss_per_lot_at_sl_quote_ccy=Decimal("5.00")),
                 fixed_demo_lot=Decimal("0.25"),
             )
         )
@@ -200,15 +198,11 @@ class TestRiskEngineFoundation(unittest.TestCase):
 
     def test_tst_vol_10_spread_double_count_rejected(self) -> None:
         res = evaluate_trade_risk(
-            RiskEvaluationRequest(
+            replace(
+                _base_req(),
                 profile=RiskProfile.CONTROLLED_GROWTH,
-                equity=Decimal("2000.00"),
-                open_position_risk=Decimal("0"),
-                active_reserved_risk=Decimal("0"),
-                free_margin_after_buffer=Decimal("1800.00"),
-                price_basis=PriceBasis.EXECUTABLE_PRICE_BASIS,
-                broker_spec=_base_spec(),
-                costs=_base_costs(entry_spread_adj_per_lot=Decimal("5.00")),
+                fixed_demo_lot=None,
+                costs=replace(_base_costs(), entry_spread_adj_per_lot=Decimal("5.00")),
             )
         )
         self.assertFalse(res.approved)
@@ -216,65 +210,28 @@ class TestRiskEngineFoundation(unittest.TestCase):
 
     def test_tst_vol_11_unknown_or_stale_broker_spec_rejected(self) -> None:
         unknown_mode = evaluate_trade_risk(
-            RiskEvaluationRequest(
-                profile=RiskProfile.NORMAL,
-                equity=Decimal("2000.00"),
-                open_position_risk=Decimal("0"),
-                active_reserved_risk=Decimal("0"),
-                free_margin_after_buffer=Decimal("1800.00"),
-                price_basis=PriceBasis.EXECUTABLE_PRICE_BASIS,
-                broker_spec=_base_spec(profit_calc_mode=ProfitCalcMode.UNKNOWN),
-                costs=_base_costs(),
-                fixed_demo_lot=Decimal("0.01"),
+            replace(
+                _base_req(),
+                broker_spec=replace(_base_spec(), profit_calc_mode=ProfitCalcMode.UNKNOWN),
             )
         )
         self.assertFalse(unknown_mode.approved)
         self.assertEqual(unknown_mode.rejection_code, RiskRejectionCode.REJECT_INVALID_BROKER_SPEC)
 
         missing_fx = evaluate_trade_risk(
-            RiskEvaluationRequest(
-                profile=RiskProfile.NORMAL,
-                equity=Decimal("2000.00"),
-                open_position_risk=Decimal("0"),
-                active_reserved_risk=Decimal("0"),
-                free_margin_after_buffer=Decimal("1800.00"),
-                price_basis=PriceBasis.EXECUTABLE_PRICE_BASIS,
-                broker_spec=_base_spec(fx_rate_to_account=None),
-                costs=_base_costs(),
-                fixed_demo_lot=Decimal("0.01"),
-            )
+            replace(_base_req(), broker_spec=replace(_base_spec(), fx_rate_to_account=None))
         )
         self.assertFalse(missing_fx.approved)
         self.assertEqual(missing_fx.rejection_code, RiskRejectionCode.REJECT_INVALID_BROKER_SPEC)
 
         stale = evaluate_trade_risk(
-            RiskEvaluationRequest(
-                profile=RiskProfile.NORMAL,
-                equity=Decimal("2000.00"),
-                open_position_risk=Decimal("0"),
-                active_reserved_risk=Decimal("0"),
-                free_margin_after_buffer=Decimal("1800.00"),
-                price_basis=PriceBasis.EXECUTABLE_PRICE_BASIS,
-                broker_spec=_base_spec(is_fresh=False),
-                costs=_base_costs(),
-                fixed_demo_lot=Decimal("0.01"),
-            )
+            replace(_base_req(), broker_spec=replace(_base_spec(), is_fresh=False))
         )
         self.assertFalse(stale.approved)
         self.assertEqual(stale.rejection_code, RiskRejectionCode.REJECT_INVALID_BROKER_SPEC)
 
         unknown_comm = evaluate_trade_risk(
-            RiskEvaluationRequest(
-                profile=RiskProfile.NORMAL,
-                equity=Decimal("2000.00"),
-                open_position_risk=Decimal("0"),
-                active_reserved_risk=Decimal("0"),
-                free_margin_after_buffer=Decimal("1800.00"),
-                price_basis=PriceBasis.EXECUTABLE_PRICE_BASIS,
-                broker_spec=_base_spec(),
-                costs=_base_costs(commission_is_known=False),
-                fixed_demo_lot=Decimal("0.01"),
-            )
+            replace(_base_req(), costs=replace(_base_costs(), commission_is_known=False))
         )
         self.assertFalse(unknown_comm.approved)
         self.assertEqual(unknown_comm.rejection_code, RiskRejectionCode.REJECT_UNKNOWN_COST)
@@ -285,13 +242,18 @@ class TestRiskEngineFoundation(unittest.TestCase):
             with self.subTest(vector=vec["id"]):
                 bs = vec["broker_spec"]
                 c = vec["costs"]
+                fixed_lot = (
+                    Decimal(vec["fixed_demo_lot"])
+                    if vec["fixed_demo_lot"] is not None
+                    else None
+                )
                 req = RiskEvaluationRequest(
                     profile=RiskProfile(vec["profile"]),
                     equity=Decimal(vec["equity"]),
                     open_position_risk=Decimal(vec["open_position_risk"]),
                     active_reserved_risk=Decimal(vec["active_reserved_risk"]),
                     free_margin_after_buffer=Decimal(vec["free_margin_after_buffer"]),
-                    fixed_demo_lot=Decimal(vec["fixed_demo_lot"]) if vec["fixed_demo_lot"] is not None else None,
+                    fixed_demo_lot=fixed_lot,
                     price_basis=PriceBasis(vec["price_basis"]),
                     broker_spec=BrokerSpecSnapshot(
                         symbol=bs["symbol"],
@@ -317,7 +279,9 @@ class TestRiskEngineFoundation(unittest.TestCase):
                         commission_exit_per_lot=Decimal(c["commission_exit_per_lot"]),
                         swap_allowance_per_lot=Decimal(c["swap_allowance_per_lot"]),
                         slippage_buffer_per_lot=Decimal(c["slippage_buffer_per_lot"]),
-                        exec_uncertainty_buffer_per_lot=Decimal(c["exec_uncertainty_buffer_per_lot"]),
+                        exec_uncertainty_buffer_per_lot=Decimal(
+                            c["exec_uncertainty_buffer_per_lot"]
+                        ),
                         fixed_order_costs=Decimal(c["fixed_order_costs"]),
                         margin_per_lot=Decimal(c["margin_per_lot"]),
                     ),
@@ -326,9 +290,50 @@ class TestRiskEngineFoundation(unittest.TestCase):
                 self.assertEqual(res.approved, vec["expected_approved"])
                 if vec["expected_approved"]:
                     self.assertEqual(res.approved_volume, Decimal(vec["expected_volume"]))
-                    self.assertEqual(res.total_risk_account_ccy, Decimal(vec["expected_total_risk"]))
+                    self.assertEqual(
+                        res.total_risk_account_ccy,
+                        Decimal(vec["expected_total_risk"]),
+                    )
                 else:
-                    self.assertEqual(res.rejection_code.value if res.rejection_code else None, vec["expected_error"])
+                    actual_code = res.rejection_code.value if res.rejection_code else None
+                    self.assertEqual(actual_code, vec["expected_error"])
+
+    def test_shared_validation_vectors_val_01_to_18(self) -> None:
+        fixture = json.loads(VECTORS_PATH.read_text(encoding="utf-8"))
+        req_fields = {"equity", "open_position_risk", "active_reserved_risk",
+                      "free_margin_after_buffer"}
+        spec_fields = {"volume_min", "volume_max"}
+
+        for vec in fixture["validation_vectors"]:
+            with self.subTest(vector=vec["id"]):
+                field = vec["field"]
+                raw = vec["value"]
+                expected = vec["expected_error"]
+                req = _base_req()
+
+                if field == "commission_is_known":
+                    req = replace(req, costs=replace(req.costs, commission_is_known=bool(raw)))
+                elif field in req_fields:
+                    req = replace(req, **{field: Decimal(str(raw))})
+                elif field in spec_fields:
+                    req = replace(
+                        req,
+                        broker_spec=replace(req.broker_spec, **{field: Decimal(str(raw))}),
+                    )
+                else:
+                    req = replace(
+                        req,
+                        costs=replace(req.costs, **{field: Decimal(str(raw))}),
+                    )
+
+                try:
+                    res = evaluate_trade_risk(req)
+                except FinancialMathError as exc:
+                    self.assertEqual(exc.code.value, expected)
+                else:
+                    self.assertFalse(res.approved)
+                    actual_code = res.rejection_code.value if res.rejection_code else None
+                    self.assertEqual(actual_code, expected)
 
 
 class TestSlippageBufferPolicy(unittest.TestCase):

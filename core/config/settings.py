@@ -56,7 +56,11 @@ class Settings(BaseSettings):
         return self
 
     def cors_origins_list(self) -> list[str]:
-        return [origin.strip() for origin in self.afts_cors_allowed_origins.split(",") if origin.strip()]
+        return [
+            origin.strip()
+            for origin in self.afts_cors_allowed_origins.split(",")
+            if origin.strip()
+        ]
 
     def require_database_url(self) -> str:
         if self.database_url is None or not self.database_url.get_secret_value().strip():

@@ -7,12 +7,13 @@ and a reachable PostgreSQL DATABASE_URL for DB migration checks.
 from __future__ import annotations
 
 import os
-import subprocess
 
 import pytest
 
 fastapi_testclient = pytest.importorskip("fastapi.testclient")
 pydantic = pytest.importorskip("pydantic")
+alembic_command = pytest.importorskip("alembic.command")
+alembic_config = pytest.importorskip("alembic.config")
 
 from apps.api.main import create_app  # noqa: E402
 from core.config.settings import Settings  # noqa: E402
@@ -49,8 +50,13 @@ def test_api_health_ready_fail_closed_and_status() -> None:
     assert s.json()["mt5_integration"] == "NOT_IMPLEMENTED_PHASE_2"
 
 
-@pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="DATABASE_URL not set (PostgreSQL unavailable)")
+@pytest.mark.skipif(
+    not os.environ.get("DATABASE_URL"),
+    reason="DATABASE_URL not set (PostgreSQL unavailable)",
+)
 def test_alembic_upgrade_downgrade_upgrade_cycle() -> None:
-    for cmd in (["alembic", "upgrade", "head"], ["alembic", "downgrade", "base"], ["alembic", "upgrade", "head"]):
-        result = subprocess.run(cmd, check=False, capture_output=True, text=True)
-        assert result.returncode == 0, f"{cmd} failed: {result.stderr}"
+    """Exercise reversible migrations using Alembic's Python API (no subprocess)."""
+    cfg = alembic_config.Config("alembic.ini")
+    alembic_command.upgrade(cfg, "head")
+    alembic_command.downgrade(cfg, "base")
+    alembic_command.upgrade(cfg, "head")

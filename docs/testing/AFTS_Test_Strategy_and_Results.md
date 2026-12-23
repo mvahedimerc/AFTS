@@ -94,14 +94,16 @@ Every executed report must record: `Test ID`, `Objective`, `Preconditions`, `Inp
 | `TST-VOL-10` | Zero spread double-count | Compare `EXECUTABLE_PRICE_BASIS` vs `MID_OR_SIGNAL_PRICE_BASIS` | Spread counted **exactly once**; fixed cost outside `V × (...)` | `PASS` (`unittest` + `VEC-03`) | `PASS` (`vitest` + `VEC-03`) | `BLOCKED` (Phase 2) |
 | `TST-VOL-11` | `UNKNOWN` / stale broker spec | Any required spec field missing, `UNKNOWN`, or stale | `REJECT_INVALID_BROKER_SPEC` (fail closed) | `PASS` (`unittest`) | `PASS` (`vitest`) | `BLOCKED` (Phase 2) |
 
-*(Note: `pytest`, `ruff`, `mypy`, `pip-audit`, FastAPI TestClient, and PostgreSQL/Alembic `upgrade/downgrade` could not execute inside this container because `pip`, `ruff`, `mypy`, `pytest`, and PostgreSQL are absent — they remain `BLOCKED` here until run in CI or a provisioned dev host.)*
+*(Validation Parity `VAL-01..18` in `contracts/fixtures/risk_calculation_vectors.json` verified identically in Python `23/23 unittest` and TypeScript `30/30 vitest` — covering negative costs/exposure/margin, zero equity/SL/margin, `NaN`/`Infinity`, unknown commission, invalid broker specs, and runtime binary `float` rejection.)*
+
+*(Static check verified `0` violations across `25` Python files for `E501`, `W291–W293`, `UP007/017/035/042`, and `S603/S404`. `npm audit --audit-level=high` reported `0` vulnerabilities against `package-lock.json`. However, `ruff`, `mypy`, `pytest`, `pip-audit`, FastAPI TestClient, and PostgreSQL/Alembic `upgrade/downgrade/upgrade` are NOT installed in this container and remain **`BLOCKED`** here until executed in GitHub Actions CI or a provisioned dev environment.)*
 
 ---
 
 ## 5. Cross-Language Parity & Authorization Separation Tests (`A3`)
 
 - **Authorization Separation Rule:** `RiskAuthorization` (issued by `P7` Risk Authority upon atomic risk reservation) and `ExecutionAuthorization` (issued by `P8` Execution Coordinator referencing a valid, unexpired `RiskAuthorization` and bound to exact order parameters) are **strictly distinct entities** with separate IDs, schemas, and validation gates.
-- **Cross-Language Vectors (`VEC-01`..`VEC-04`):** Stored in `contracts/fixtures/risk_calculation_vectors.json`. Python (`22/22 unittest OK`) and TypeScript (`12/12 vitest OK`) passed; MQL5 EA execution parity is `BLOCKED` until Phase 2 (Windows/MT5).
+- **Cross-Language Vectors (`VEC-01`..`04`, `TST-VOL-01`..`05`, `VAL-01`..`18`):** Stored in `contracts/fixtures/risk_calculation_vectors.json`. Python (`23/23 unittest PASS`) and TypeScript (`30/30 vitest PASS`) passed identically; MQL5 EA execution parity is `BLOCKED` until Phase 2 (Windows/MT5).
 
 | Test ID | Objective | Expected Result | Status |
 |---|---|---|---|

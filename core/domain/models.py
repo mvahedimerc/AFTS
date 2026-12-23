@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
-from enum import Enum
+from enum import StrEnum
 from uuid import UUID, uuid4
 
 
-class TestStatus(str, Enum):
+class TestStatus(StrEnum):
     """Canonical five-value test status taxonomy."""
 
     NOT_IMPLEMENTED = "NOT IMPLEMENTED"
@@ -19,7 +19,7 @@ class TestStatus(str, Enum):
     BLOCKED = "BLOCKED"
 
 
-class RiskProfile(str, Enum):
+class RiskProfile(StrEnum):
     """Three canonical AFTS risk profiles."""
 
     CAPITAL_PRESERVATION = "CAPITAL_PRESERVATION"
@@ -27,14 +27,14 @@ class RiskProfile(str, Enum):
     CONTROLLED_GROWTH = "CONTROLLED_GROWTH"
 
 
-class PriceBasis(str, Enum):
+class PriceBasis(StrEnum):
     """Explicit price basis tag preventing spread double-counting."""
 
     EXECUTABLE_PRICE_BASIS = "EXECUTABLE_PRICE_BASIS"
     MID_OR_SIGNAL_PRICE_BASIS = "MID_OR_SIGNAL_PRICE_BASIS"
 
 
-class ProfitCalcMode(str, Enum):
+class ProfitCalcMode(StrEnum):
     """Known MT5/broker profit calculation modes (UNKNOWN fails closed)."""
 
     FOREX = "FOREX"
@@ -45,7 +45,7 @@ class ProfitCalcMode(str, Enum):
     UNKNOWN = "UNKNOWN"
 
 
-class SlippageSource(str, Enum):
+class SlippageSource(StrEnum):
     """Provenance tag for slippage buffer estimates."""
 
     EMPIRICAL_DEMO = "EMPIRICAL_DEMO"
@@ -53,14 +53,14 @@ class SlippageSource(str, Enum):
     INSUFFICIENT_DATA = "INSUFFICIENT_DATA"
 
 
-class SlippageFallbackMode(str, Enum):
+class SlippageFallbackMode(StrEnum):
     """Explicit policy when sample count is below min_slippage_samples."""
 
     CONSERVATIVE_DEFAULT = "CONSERVATIVE_DEFAULT"
     REJECT_INSUFFICIENT_DATA = "REJECT_INSUFFICIENT_DATA"
 
 
-class RiskRejectionCode(str, Enum):
+class RiskRejectionCode(StrEnum):
     """Deterministic fail-closed rejection and validation error codes."""
 
     REJECT_LOT_001 = "REJECT_LOT_001"
@@ -87,7 +87,7 @@ class RiskRejectionCode(str, Enum):
 
 def utc_now() -> datetime:
     """Return timezone-aware UTC timestamp."""
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def new_id() -> UUID:

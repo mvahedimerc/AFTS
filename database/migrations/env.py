@@ -22,7 +22,9 @@ target_metadata = Base.metadata
 def _get_url() -> str:
     url = os.environ.get("DATABASE_URL", "").strip()
     if not url:
-        raise RuntimeError("DATABASE_URL environment variable must be set to run Alembic migrations.")
+        raise RuntimeError(
+            "DATABASE_URL environment variable must be set to run Alembic migrations."
+        )
     return url
 
 

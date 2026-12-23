@@ -221,5 +221,25 @@
       "expected_total_risk": "27.50",
       "expected_error": null
     }
+  ],
+  "validation_vectors": [
+    { "id": "VAL-01", "field": "entry_spread_adj_per_lot", "value": "-1.00", "expected_error": "REJECT_INVALID_SPEC" },
+    { "id": "VAL-02", "field": "commission_entry_per_lot", "value": "-0.50", "expected_error": "REJECT_INVALID_SPEC" },
+    { "id": "VAL-03", "field": "commission_exit_per_lot", "value": "-0.50", "expected_error": "REJECT_INVALID_SPEC" },
+    { "id": "VAL-04", "field": "fixed_order_costs", "value": "-2.00", "expected_error": "REJECT_INVALID_SPEC" },
+    { "id": "VAL-05", "field": "open_position_risk", "value": "-1.00", "expected_error": "REJECT_INVALID_SPEC" },
+    { "id": "VAL-06", "field": "active_reserved_risk", "value": "-1.00", "expected_error": "REJECT_INVALID_SPEC" },
+    { "id": "VAL-07", "field": "swap_allowance_per_lot", "value": "-0.50", "expected_error": "REJECT_INVALID_SPEC" },
+    { "id": "VAL-08", "field": "slippage_buffer_per_lot", "value": "-1.00", "expected_error": "REJECT_INVALID_SPEC" },
+    { "id": "VAL-09", "field": "exec_uncertainty_buffer_per_lot", "value": "-1.00", "expected_error": "REJECT_INVALID_SPEC" },
+    { "id": "VAL-10", "field": "free_margin_after_buffer", "value": "-10.00", "expected_error": "REJECT_INVALID_SPEC" },
+    { "id": "VAL-11", "field": "loss_per_lot_at_sl_quote_ccy", "value": "0", "expected_error": "REJECT_INVALID_SPEC" },
+    { "id": "VAL-12", "field": "equity", "value": "0", "expected_error": "REJECT_INVALID_SPEC" },
+    { "id": "VAL-13", "field": "margin_per_lot", "value": "0", "expected_error": "REJECT_INVALID_SPEC" },
+    { "id": "VAL-14", "field": "loss_per_lot_at_sl_quote_ccy", "value": "NaN", "expected_error": "REJECT_INVALID_SPEC" },
+    { "id": "VAL-15", "field": "equity", "value": "Infinity", "expected_error": "REJECT_INVALID_SPEC" },
+    { "id": "VAL-16", "field": "commission_is_known", "value": false, "expected_error": "REJECT_UNKNOWN_COST" },
+    { "id": "VAL-17", "field": "volume_min", "value": "-0.01", "expected_error": "REJECT_INVALID_BROKER_SPEC" },
+    { "id": "VAL-18", "field": "volume_max", "value": "0.005", "expected_error": "REJECT_INVALID_BROKER_SPEC" }
   ]
 }

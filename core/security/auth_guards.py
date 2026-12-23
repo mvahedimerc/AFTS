@@ -77,9 +77,17 @@ def validate_execution_authorization_binding(
 ) -> AuthValidationResult:
     """Validate strict binding & separation of RiskAuthorization vs ExecutionAuthorization."""
     if risk_auth is None:
-        return AuthValidationResult(False, RiskRejectionCode.ERR_MISSING_RISK_AUTH, "RiskAuthorization is required.")
+        return AuthValidationResult(
+            False,
+            RiskRejectionCode.ERR_MISSING_RISK_AUTH,
+            "RiskAuthorization is required.",
+        )
     if exec_auth is None:
-        return AuthValidationResult(False, RiskRejectionCode.ERR_MISSING_RISK_AUTH, "ExecutionAuthorization is required.")
+        return AuthValidationResult(
+            False,
+            RiskRejectionCode.ERR_MISSING_RISK_AUTH,
+            "ExecutionAuthorization is required.",
+        )
     if exec_auth.risk_auth_id != risk_auth.risk_auth_id:
         return AuthValidationResult(
             False,
@@ -89,19 +97,48 @@ def validate_execution_authorization_binding(
 
     now = now_utc or utc_now()
     if now > risk_auth.expires_at_utc or now > exec_auth.expires_at_utc:
-        return AuthValidationResult(False, RiskRejectionCode.ERR_AUTH_EXPIRED, "Authorization has expired.")
+        return AuthValidationResult(
+            False,
+            RiskRejectionCode.ERR_AUTH_EXPIRED,
+            "Authorization has expired.",
+        )
 
     if risk_auth.nonce in seen_nonces:
-        return AuthValidationResult(False, RiskRejectionCode.ERR_AUTH_REPLAY, "Replayed RiskAuthorization nonce.")
+        return AuthValidationResult(
+            False,
+            RiskRejectionCode.ERR_AUTH_REPLAY,
+            "Replayed RiskAuthorization nonce.",
+        )
 
-    if risk_auth.broker_spec_version != current_broker_spec_version or exec_auth.broker_spec_version != current_broker_spec_version:
-        return AuthValidationResult(False, RiskRejectionCode.ERR_AUTH_STALE_BROKER_SPEC, "Broker spec changed after authorization.")
+    if (
+        risk_auth.broker_spec_version != current_broker_spec_version
+        or exec_auth.broker_spec_version != current_broker_spec_version
+    ):
+        return AuthValidationResult(
+            False,
+            RiskRejectionCode.ERR_AUTH_STALE_BROKER_SPEC,
+            "Broker spec changed after authorization.",
+        )
 
-    if risk_auth.mandate_version != current_mandate_version or exec_auth.mandate_version != current_mandate_version:
-        return AuthValidationResult(False, RiskRejectionCode.ERR_AUTH_STALE_MANDATE, "Mandate version changed after authorization.")
+    if (
+        risk_auth.mandate_version != current_mandate_version
+        or exec_auth.mandate_version != current_mandate_version
+    ):
+        return AuthValidationResult(
+            False,
+            RiskRejectionCode.ERR_AUTH_STALE_MANDATE,
+            "Mandate version changed after authorization.",
+        )
 
-    if risk_auth.data_version != current_data_version or exec_auth.data_version != current_data_version:
-        return AuthValidationResult(False, RiskRejectionCode.ERR_AUTH_STALE_DATA, "Market data version changed after authorization.")
+    if (
+        risk_auth.data_version != current_data_version
+        or exec_auth.data_version != current_data_version
+    ):
+        return AuthValidationResult(
+            False,
+            RiskRejectionCode.ERR_AUTH_STALE_DATA,
+            "Market data version changed after authorization.",
+        )
 
     if (
         risk_auth.entry_price != requested_entry_price

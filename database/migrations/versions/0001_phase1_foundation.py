@@ -7,15 +7,15 @@ Create Date: 2026-12-23
 
 from __future__ import annotations
 
-from typing import Sequence, Union
+from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0001_phase1_foundation"
-down_revision: Union[str, None] = None
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | None = None
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
@@ -23,7 +23,12 @@ def upgrade() -> None:
         "system_meta",
         sa.Column("key", sa.String(length=128), nullable=False),
         sa.Column("value", sa.Text(), nullable=False),
-        sa.Column("updated_at_utc", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column(
+            "updated_at_utc",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
         sa.PrimaryKeyConstraint("key", name="pk_system_meta"),
     )
 
@@ -51,7 +56,12 @@ def upgrade() -> None:
         sa.Column("account_currency", sa.String(length=3), nullable=False),
         sa.Column("is_active", sa.Boolean(), nullable=False, server_default=sa.false()),
         sa.Column("approved_by", sa.String(length=128), nullable=False),
-        sa.Column("created_at_utc", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column(
+            "created_at_utc",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
         sa.PrimaryKeyConstraint("id", name="pk_mandate_versions"),
         sa.UniqueConstraint("account_id", "version_number", name="uq_mandate_account_version"),
     )
@@ -68,7 +78,12 @@ def upgrade() -> None:
         sa.Column("volume_step", sa.Numeric(precision=28, scale=8), nullable=True),
         sa.Column("symbol_volume_limit", sa.Numeric(precision=28, scale=8), nullable=True),
         sa.Column("is_verified", sa.Boolean(), nullable=False, server_default=sa.false()),
-        sa.Column("captured_at_utc", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column(
+            "captured_at_utc",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
         sa.PrimaryKeyConstraint("id", name="pk_broker_spec_snapshots"),
         sa.UniqueConstraint("symbol", "spec_version", name="uq_broker_spec_symbol_version"),
     )

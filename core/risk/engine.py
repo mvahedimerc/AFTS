@@ -12,9 +12,10 @@ Implements:
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import ROUND_CEILING, Decimal, localcontext
-from typing import Protocol, Sequence
+from typing import Protocol
 
 from core.domain.models import (
     PriceBasis,
@@ -154,14 +155,20 @@ def estimate_slippage_buffer(
     Never shrinks risk estimate; rejects entries exceeding strategy tolerance.
     Emergency exits are tagged but never indefinitely vetoed by tolerance caps.
     """
-    samples = [require_non_negative(s, field_name="slippage_sample") for s in observed_adverse_slippage_per_lot]
+    samples = [
+        require_non_negative(s, field_name="slippage_sample")
+        for s in observed_adverse_slippage_per_lot
+    ]
     tolerance = require_non_negative(
         policy.max_slippage_tolerance_per_lot,
         field_name="max_slippage_tolerance_per_lot",
     )
 
     if len(samples) < policy.min_slippage_samples:
-        if policy.fallback_mode == SlippageFallbackMode.REJECT_INSUFFICIENT_DATA and not is_emergency_exit:
+        if (
+            policy.fallback_mode == SlippageFallbackMode.REJECT_INSUFFICIENT_DATA
+            and not is_emergency_exit
+        ):
             return SlippageEstimate(
                 approved=False,
                 buffer_per_lot=Decimal("0"),
@@ -170,7 +177,10 @@ def estimate_slippage_buffer(
                 sample_count=len(samples),
                 percentile=None,
                 rejection_code=RiskRejectionCode.REJECT_SLIPPAGE_INSUFFICIENT_DATA,
-                reason=f"Sample count {len(samples)} < min_slippage_samples {policy.min_slippage_samples}.",
+                reason=(
+                    f"Sample count {len(samples)} < min_slippage_samples "
+                    f"{policy.min_slippage_samples}."
+                ),
             )
         fallback = round_cost_ceiling(policy.engineering_default_buffer_per_lot)
         if fallback > tolerance and not is_emergency_exit:
@@ -196,7 +206,10 @@ def estimate_slippage_buffer(
     ordered = sorted(samples)
     pct = require_positive(policy.percentile, field_name="percentile")
     if pct > Decimal("100"):
-        raise FinancialMathError(RiskRejectionCode.REJECT_INVALID_SPEC, "percentile must be <= 100.")
+        raise FinancialMathError(
+            RiskRejectionCode.REJECT_INVALID_SPEC,
+            "percentile must be <= 100.",
+        )
     with localcontext(AFTS_DECIMAL_CONTEXT):
         rank_raw = (pct / Decimal("100")) * Decimal(len(ordered))
         idx = int(rank_raw.to_integral_value(rounding=ROUND_CEILING)) - 1
@@ -273,6 +286,21 @@ class RiskEvaluationResult:
     authority_tag: str = "PHASE_1_FOUNDATION_ONLY_NO_EXECUTION"
 
 
+@dataclass(frozen=True, slots=True)
+class _ValidatedBrokerSpec:
+    volume_min: Decimal
+    volume_max: Decimal
+    volume_step: Decimal
+    symbol_volume_limit: Decimal
+    fx_rate_to_account: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class _BrokerSpecError:
+    code: RiskRejectionCode
+    reason: str
+
+
 def _reject(
     req: RiskEvaluationRequest,
     code: RiskRejectionCode,
@@ -297,11 +325,19 @@ def _reject(
     )
 
 
-def _validate_broker_spec(spec: BrokerSpecSnapshot) -> tuple[Decimal, Decimal, Decimal, Decimal, Decimal] | tuple[RiskRejectionCode, str]:
+def _validate_broker_spec(
+    spec: BrokerSpecSnapshot,
+) -> _ValidatedBrokerSpec | _BrokerSpecError:
     if not spec.is_fresh:
-        return RiskRejectionCode.REJECT_INVALID_BROKER_SPEC, "Broker spec snapshot is stale."
+        return _BrokerSpecError(
+            RiskRejectionCode.REJECT_INVALID_BROKER_SPEC,
+            "Broker spec snapshot is stale.",
+        )
     if spec.profit_calc_mode == ProfitCalcMode.UNKNOWN:
-        return RiskRejectionCode.REJECT_INVALID_BROKER_SPEC, "profit_calc_mode is UNKNOWN."
+        return _BrokerSpecError(
+            RiskRejectionCode.REJECT_INVALID_BROKER_SPEC,
+            "profit_calc_mode is UNKNOWN.",
+        )
     required_non_none = {
         "volume_min": spec.volume_min,
         "volume_max": spec.volume_max,
@@ -315,7 +351,10 @@ def _validate_broker_spec(spec: BrokerSpecSnapshot) -> tuple[Decimal, Decimal, D
     }
     for name, val in required_non_none.items():
         if val is None:
-            return RiskRejectionCode.REJECT_INVALID_BROKER_SPEC, f"Broker spec field '{name}' is UNKNOWN/missing."
+            return _BrokerSpecError(
+                RiskRejectionCode.REJECT_INVALID_BROKER_SPEC,
+                f"Broker spec field '{name}' is UNKNOWN/missing.",
+            )
 
     assert spec.volume_min is not None
     assert spec.volume_max is not None
@@ -338,44 +377,91 @@ def _validate_broker_spec(spec: BrokerSpecSnapshot) -> tuple[Decimal, Decimal, D
         require_non_negative(spec.stops_level, field_name="stops_level")
         fx_rate = require_positive(spec.fx_rate_to_account, field_name="fx_rate_to_account")
     except FinancialMathError as exc:
-        return RiskRejectionCode.REJECT_INVALID_BROKER_SPEC, exc.message
+        return _BrokerSpecError(RiskRejectionCode.REJECT_INVALID_BROKER_SPEC, exc.message)
 
     if vmax < vmin:
-        return RiskRejectionCode.REJECT_INVALID_BROKER_SPEC, "volume_max < volume_min."
-    return vmin, vmax, step, sym_limit, fx_rate
+        return _BrokerSpecError(
+            RiskRejectionCode.REJECT_INVALID_BROKER_SPEC,
+            "volume_max < volume_min.",
+        )
+    return _ValidatedBrokerSpec(
+        volume_min=vmin,
+        volume_max=vmax,
+        volume_step=step,
+        symbol_volume_limit=sym_limit,
+        fx_rate_to_account=fx_rate,
+    )
 
 
 def evaluate_trade_risk(req: RiskEvaluationRequest) -> RiskEvaluationResult:
     """Evaluate position volume and total risk deterministically (fail-closed)."""
     spec_check = _validate_broker_spec(req.broker_spec)
-    if isinstance(spec_check[0], RiskRejectionCode):
-        return _reject(req, spec_check[0], str(spec_check[1]))
-    vmin, vmax, step, sym_limit, fx_rate = spec_check
+    if isinstance(spec_check, _BrokerSpecError):
+        return _reject(req, spec_check.code, spec_check.reason)
+
+    vmin = spec_check.volume_min
+    vmax = spec_check.volume_max
+    step = spec_check.volume_step
+    sym_limit = spec_check.symbol_volume_limit
+    fx_rate = spec_check.fx_rate_to_account
 
     if not req.costs.commission_is_known:
-        return _reject(req, RiskRejectionCode.REJECT_UNKNOWN_COST, "Broker commission is UNKNOWN; fail closed.")
+        return _reject(
+            req,
+            RiskRejectionCode.REJECT_UNKNOWN_COST,
+            "Broker commission is UNKNOWN; fail closed.",
+        )
 
     equity = require_positive(req.equity, field_name="equity")
     open_risk = require_non_negative(req.open_position_risk, field_name="open_position_risk")
-    reserved_risk = require_non_negative(req.active_reserved_risk, field_name="active_reserved_risk")
-    free_margin = require_non_negative(req.free_margin_after_buffer, field_name="free_margin_after_buffer")
+    reserved_risk = require_non_negative(
+        req.active_reserved_risk,
+        field_name="active_reserved_risk",
+    )
+    free_margin = require_non_negative(
+        req.free_margin_after_buffer,
+        field_name="free_margin_after_buffer",
+    )
 
     loss_sl_quote = require_positive(
         req.costs.loss_per_lot_at_sl_quote_ccy,
         field_name="loss_per_lot_at_sl_quote_ccy",
     )
-    entry_spread_adj = require_non_negative(req.costs.entry_spread_adj_per_lot, field_name="entry_spread_adj_per_lot")
-    exit_spread_adj = require_non_negative(req.costs.exit_spread_adj_per_lot, field_name="exit_spread_adj_per_lot")
-    comm_entry = require_non_negative(req.costs.commission_entry_per_lot, field_name="commission_entry_per_lot")
-    comm_exit = require_non_negative(req.costs.commission_exit_per_lot, field_name="commission_exit_per_lot")
-    swap_adj = require_non_negative(req.costs.swap_allowance_per_lot, field_name="swap_allowance_per_lot")
-    slippage_adj = require_non_negative(req.costs.slippage_buffer_per_lot, field_name="slippage_buffer_per_lot")
-    exec_unc = require_non_negative(req.costs.exec_uncertainty_buffer_per_lot, field_name="exec_uncertainty_buffer_per_lot")
+    entry_spread_adj = require_non_negative(
+        req.costs.entry_spread_adj_per_lot,
+        field_name="entry_spread_adj_per_lot",
+    )
+    exit_spread_adj = require_non_negative(
+        req.costs.exit_spread_adj_per_lot,
+        field_name="exit_spread_adj_per_lot",
+    )
+    comm_entry = require_non_negative(
+        req.costs.commission_entry_per_lot,
+        field_name="commission_entry_per_lot",
+    )
+    comm_exit = require_non_negative(
+        req.costs.commission_exit_per_lot,
+        field_name="commission_exit_per_lot",
+    )
+    swap_adj = require_non_negative(
+        req.costs.swap_allowance_per_lot,
+        field_name="swap_allowance_per_lot",
+    )
+    slippage_adj = require_non_negative(
+        req.costs.slippage_buffer_per_lot,
+        field_name="slippage_buffer_per_lot",
+    )
+    exec_unc = require_non_negative(
+        req.costs.exec_uncertainty_buffer_per_lot,
+        field_name="exec_uncertainty_buffer_per_lot",
+    )
     fixed_costs = require_non_negative(req.costs.fixed_order_costs, field_name="fixed_order_costs")
     margin_per_lot = require_positive(req.costs.margin_per_lot, field_name="margin_per_lot")
 
     # Zero double-counting guard for EXECUTABLE_PRICE_BASIS.
-    if req.price_basis == PriceBasis.EXECUTABLE_PRICE_BASIS and (entry_spread_adj > 0 or exit_spread_adj > 0):
+    if req.price_basis == PriceBasis.EXECUTABLE_PRICE_BASIS and (
+        entry_spread_adj > 0 or exit_spread_adj > 0
+    ):
         return _reject(
             req,
             RiskRejectionCode.REJECT_SPREAD_DOUBLE_COUNT,
@@ -432,7 +518,10 @@ def evaluate_trade_risk(req: RiskEvaluationRequest) -> RiskEvaluationResult:
                 return _reject(
                     req,
                     RiskRejectionCode.REJECT_FIXED_LOT_OFF_LADDER,
-                    f"fixed_demo_lot {candidate} is not a valid volume on ladder [{vmin}, {broker_cap}] step {step}.",
+                    (
+                        f"fixed_demo_lot {candidate} is not a valid volume on ladder "
+                        f"[{vmin}, {broker_cap}] step {step}."
+                    ),
                     effective_max_risk=round_cost_ceiling(effective_max_risk),
                     remaining_portfolio_budget=round_cost_ceiling(remaining_budget),
                     risk_per_lot=round_cost_ceiling(risk_per_lot),
@@ -443,7 +532,10 @@ def evaluate_trade_risk(req: RiskEvaluationRequest) -> RiskEvaluationResult:
                 return _reject(
                     req,
                     RiskRejectionCode.REJECT_FIXED_LOT_OVER_BUDGET,
-                    f"fixed_demo_lot risk {total_risk} exceeds effective_max_risk {effective_max_risk}.",
+                    (
+                        f"fixed_demo_lot risk {total_risk} exceeds "
+                        f"effective_max_risk {effective_max_risk}."
+                    ),
                     effective_max_risk=round_cost_ceiling(effective_max_risk),
                     remaining_portfolio_budget=round_cost_ceiling(remaining_budget),
                     risk_per_lot=round_cost_ceiling(risk_per_lot),
@@ -458,11 +550,18 @@ def evaluate_trade_risk(req: RiskEvaluationRequest) -> RiskEvaluationResult:
                     risk_per_lot=round_cost_ceiling(risk_per_lot),
                 )
         elif upper_bound < vmin:
-            code = RiskRejectionCode.REJECT_MARGIN if max_vol_margin < vmin and max_vol_risk >= vmin else RiskRejectionCode.REJECT_LOT_001
+            code = (
+                RiskRejectionCode.REJECT_MARGIN
+                if max_vol_margin < vmin and max_vol_risk >= vmin
+                else RiskRejectionCode.REJECT_LOT_001
+            )
             return _reject(
                 req,
                 code,
-                f"Maximum permitted volume {upper_bound} is below volume_min {vmin}; upward rounding forbidden.",
+                (
+                    f"Maximum permitted volume {upper_bound} is below volume_min {vmin}; "
+                    "upward rounding forbidden."
+                ),
                 effective_max_risk=round_cost_ceiling(effective_max_risk),
                 remaining_portfolio_budget=round_cost_ceiling(remaining_budget),
                 risk_per_lot=round_cost_ceiling(risk_per_lot),

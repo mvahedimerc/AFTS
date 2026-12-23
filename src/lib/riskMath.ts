@@ -37,6 +37,11 @@ function normalize(d: ExactDecimal): ExactDecimal {
 }
 
 export function parseDecimal(raw: string): ExactDecimal {
+  if (typeof raw !== 'string') {
+    throw new TypeError(
+      `Implicit non-string/binary-float financial input (${typeof raw}) is forbidden; pass a decimal string.`
+    );
+  }
   const trimmed = raw.trim();
   if (!/^[+-]?\d+(\.\d+)?$/.test(trimmed)) {
     throw new Error(`Invalid decimal string: "${raw}"`);
@@ -184,6 +189,7 @@ export interface MirrorRiskInput {
   execUncertaintyBufferPerLot: string;
   fixedOrderCosts: string;
   marginPerLot: string;
+  commissionIsKnown?: boolean;
 }
 
 export interface MirrorRiskResult {
@@ -252,15 +258,35 @@ export function evaluateTradeRiskMirror(input: MirrorRiskInput): MirrorRiskResul
   let marginPerLot: ExactDecimal;
 
   try {
-    equity = parseDecimal(input.equity);
-    openRisk = parseDecimal(input.openPositionRisk);
-    reservedRisk = parseDecimal(input.activeReservedRisk);
-    freeMargin = parseDecimal(input.freeMarginAfterBuffer);
     vmin = parseDecimal(input.volumeMin);
     vmax = parseDecimal(input.volumeMax);
     step = parseDecimal(input.volumeStep);
     symLimit = parseDecimal(input.symbolVolumeLimit);
     fxRate = parseDecimal(input.fxRateToAccount);
+  } catch (err) {
+    return reject('REJECT_INVALID_BROKER_SPEC', err instanceof Error ? err.message : 'Invalid broker spec.');
+  }
+
+  if (
+    cmpDec(vmin, ZERO) < 0 ||
+    cmpDec(vmax, ZERO) <= 0 ||
+    cmpDec(vmax, vmin) < 0 ||
+    cmpDec(step, ZERO) <= 0 ||
+    cmpDec(symLimit, ZERO) <= 0 ||
+    cmpDec(fxRate, ZERO) <= 0
+  ) {
+    return reject('REJECT_INVALID_BROKER_SPEC', 'Invalid broker volume/FX specification.');
+  }
+
+  if (input.commissionIsKnown === false) {
+    return reject('REJECT_UNKNOWN_COST', 'Broker commission is UNKNOWN; fail closed.');
+  }
+
+  try {
+    equity = parseDecimal(input.equity);
+    openRisk = parseDecimal(input.openPositionRisk);
+    reservedRisk = parseDecimal(input.activeReservedRisk);
+    freeMargin = parseDecimal(input.freeMarginAfterBuffer);
     lossSlQuote = parseDecimal(input.lossPerLotAtSlQuoteCcy);
     entrySpread = parseDecimal(input.entrySpreadAdjPerLot);
     exitSpread = parseDecimal(input.exitSpreadAdjPerLot);
@@ -278,8 +304,23 @@ export function evaluateTradeRiskMirror(input: MirrorRiskInput): MirrorRiskResul
   if (cmpDec(equity, ZERO) <= 0 || cmpDec(lossSlQuote, ZERO) <= 0 || cmpDec(marginPerLot, ZERO) <= 0) {
     return reject('REJECT_INVALID_SPEC', 'equity, lossPerLotAtSL, and marginPerLot must be > 0.');
   }
-  if (cmpDec(vmin, ZERO) < 0 || cmpDec(vmax, vmin) < 0 || cmpDec(step, ZERO) <= 0 || cmpDec(symLimit, ZERO) <= 0 || cmpDec(fxRate, ZERO) <= 0) {
-    return reject('REJECT_INVALID_BROKER_SPEC', 'Invalid broker volume/FX specification.');
+  const nonNegativeFields: [string, ExactDecimal][] = [
+    ['openPositionRisk', openRisk],
+    ['activeReservedRisk', reservedRisk],
+    ['freeMarginAfterBuffer', freeMargin],
+    ['entrySpreadAdjPerLot', entrySpread],
+    ['exitSpreadAdjPerLot', exitSpread],
+    ['commissionEntryPerLot', commEntry],
+    ['commissionExitPerLot', commExit],
+    ['swapAllowancePerLot', swapAdj],
+    ['slippageBufferPerLot', slipAdj],
+    ['execUncertaintyBufferPerLot', execUnc],
+    ['fixedOrderCosts', fixedCosts],
+  ];
+  for (const [name, value] of nonNegativeFields) {
+    if (cmpDec(value, ZERO) < 0) {
+      return reject('REJECT_INVALID_SPEC', `${name}: must be >= 0 (got ${formatExact(value)}).`);
+    }
   }
   if (input.priceBasis === 'EXECUTABLE_PRICE_BASIS' && (cmpDec(entrySpread, ZERO) > 0 || cmpDec(exitSpread, ZERO) > 0)) {
     return reject('REJECT_SPREAD_DOUBLE_COUNT', 'EXECUTABLE_PRICE_BASIS already embeds quote spread; adjustments must be 0.');

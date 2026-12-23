@@ -1,4 +1,4 @@
-"""Unit tests for Phase 1 structured logging redaction, correlation IDs, audit events, and auth binding."""
+"""Unit tests for Phase 1 structured logging, redaction, audit events, and auth binding."""
 
 from __future__ import annotations
 
@@ -52,7 +52,11 @@ class TestLoggingAndAuditFoundation(unittest.TestCase):
         self.assertNotIn("=secret", parsed["message"])
 
     def test_build_audit_event_redacts_payload(self) -> None:
-        event = build_audit_event("MANDATE_CHECK", "system", {"database_url": "postgres://u:p@h/db"})
+        event = build_audit_event(
+            "MANDATE_CHECK",
+            "system",
+            {"database_url": "postgres://u:p@h/db"},
+        )
         self.assertEqual(event.payload["database_url"], "[REDACTED]")
         self.assertIsNotNone(event.occurred_at_utc.tzinfo)
 

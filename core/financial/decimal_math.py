@@ -12,14 +12,13 @@ Rules enforced:
 from __future__ import annotations
 
 from decimal import ROUND_CEILING, ROUND_FLOOR, Context, Decimal, InvalidOperation, localcontext
-from typing import Union
 
 from core.domain.models import RiskRejectionCode
 
 DECIMAL_PRECISION = 34
 AFTS_DECIMAL_CONTEXT = Context(prec=DECIMAL_PRECISION)
 
-DecimalInput = Union[Decimal, int, str]
+DecimalInput = Decimal | int | str
 
 
 class FinancialMathError(ValueError):
@@ -121,7 +120,7 @@ def decimal_places(value: Decimal) -> int:
 
 def format_exact(value: Decimal, min_decimals: int = 0) -> str:
     """Format Decimal cleanly without scientific notation."""
-    sign, digits, exp = value.normalize().as_tuple()
+    _sign, _digits, exp = value.normalize().as_tuple()
     if not isinstance(exp, int):
         raise ValueError("Cannot format non-finite Decimal.")
     places = max(min_decimals, -exp)
