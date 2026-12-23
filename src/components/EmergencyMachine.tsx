@@ -23,10 +23,15 @@ export const EmergencyMachine: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+        <span className="font-semibold">REFERENCE POLICY VISUALIZER ONLY — NOT AN OPERATIONAL CONTROLLER.</span>{' '}
+        This interface illustrates the target Phase 4 <code className="font-mono">E0–E4/R</code> policy specification.
+        No live MT5 connection, emergency stop execution, or audit database is wired to this view.
+      </div>
       <div className="rounded-lg border border-slate-200 bg-white p-5">
         <div className="flex flex-col gap-1 border-b border-slate-100 pb-4">
           <h3 className="text-sm font-semibold text-slate-900">
-            Emergency State Machine (Spec Section 7.2)
+            Emergency State Machine Policy (Phase 4 Specification)
           </h3>
           <p className="text-xs text-slate-600">
             Governing rule: <span className="font-semibold text-slate-900">Emergency Stop is NOT automatic Close All.</span>{' '}

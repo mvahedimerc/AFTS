@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+
+# Environment & Secrets (NEVER commit real credentials)
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.dpapi
+*.pfx
+secrets/
+
+# Databases & Local Runtime
+*.db
+*.sqlite
+*.sqlite3
+pgdata/
+logs/
+*.log
+
+# MetaTrader 5 / Windows Local Artifacts
+MQL5/Files/
+*.ex5
+*.set
+*.chr
+*.tpl
+*.hst
+*.fxt
+
+# Node / Frontend
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# OS / Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

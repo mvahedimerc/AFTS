@@ -92,19 +92,19 @@ export default function App() {
                   AF
                 </span>
                 <h1 className="text-lg font-bold tracking-tight text-slate-900">
-                  AFTS v1.1 — Architecture Readiness Workbench
+                  AFTS — Engineering Readiness Workbench
                 </h1>
               </div>
               <p className="mt-1 text-xs text-slate-600">
-                Imported from <span className="font-mono text-slate-800">mvahedimerc/AFTS</span> (specification docs only — no live MT5, no fabricated test results).
+                Reference Workbench for <span className="font-mono text-slate-800">mvahedimerc/AFTS</span> — Phase 1 foundation in progress; no live MT5 connection, no broker order submission, no fabricated test results.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
               <span className="rounded border border-amber-200 bg-amber-50 px-2.5 py-1 font-semibold text-amber-900">
-                STATUS: READINESS REVIEW
+                PHASE 1: IN PROGRESS
               </span>
               <span className="rounded border border-slate-200 bg-slate-100 px-2.5 py-1 text-slate-700">
-                GATE A: BLOCKED
+                TRADING: DISABLED
               </span>
             </div>
           </div>
@@ -141,14 +141,14 @@ export default function App() {
             {/* Truthful Repository Snapshot */}
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               <div className="rounded-lg border border-slate-200 bg-white p-4">
-                <div className="text-xs font-medium text-slate-500">Imported Files</div>
-                <div className="mt-1 font-mono text-2xl font-bold tabular-nums text-slate-900">3</div>
-                <div className="mt-1 text-[11px] text-slate-500">README + 2 v1.1 Markdown specs</div>
+                <div className="text-xs font-medium text-slate-500">Official Roadmap</div>
+                <div className="mt-1 font-mono text-2xl font-bold tabular-nums text-slate-900">Phase 0–7</div>
+                <div className="mt-1 text-[11px] text-slate-500">Phase 1 foundation active · Gates A–H</div>
               </div>
               <div className="rounded-lg border border-slate-200 bg-white p-4">
-                <div className="text-xs font-medium text-slate-500">Base Capital Design</div>
+                <div className="text-xs font-medium text-slate-500">Demo Mandate Capital</div>
                 <div className="mt-1 font-mono text-2xl font-bold tabular-nums text-slate-900">$2,000</div>
-                <div className="mt-1 text-[11px] text-slate-500">USD · 90-day Demo target</div>
+                <div className="mt-1 text-[11px] text-slate-500">USD · Normal fixed Demo lot (ADR-0007)</div>
               </div>
               <div className="rounded-lg border border-slate-200 bg-white p-4">
                 <div className="text-xs font-medium text-slate-500">Readiness Findings</div>
@@ -160,30 +160,23 @@ export default function App() {
                 </div>
               </div>
               <div className="rounded-lg border border-slate-200 bg-white p-4">
-                <div className="text-xs font-medium text-slate-500">Acceptance Tests Executed</div>
+                <div className="text-xs font-medium text-slate-500">E2E Acceptance Matrix</div>
                 <div className="mt-1 font-mono text-2xl font-bold tabular-nums text-slate-900">
                   0 / {ACCEPTANCE_TESTS.length}
                 </div>
-                <div className="mt-1 text-[11px] text-slate-500">All marked NOT EXECUTED</div>
+                <div className="mt-1 text-[11px] text-slate-500">Phase 2–7 IDs: NOT IMPLEMENTED</div>
               </div>
             </div>
 
             {/* Scope Notice + Target Stack */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
               <div className="rounded-lg border border-slate-200 bg-white p-5 lg:col-span-7">
-                <h2 className="text-sm font-semibold text-slate-900">Why this workbench exists</h2>
+                <h2 className="text-sm font-semibold text-slate-900">Current Repository State</h2>
                 <p className="mt-2 text-xs leading-relaxed text-slate-700">
-                  The imported repository <span className="font-mono">mvahedimerc/AFTS</span> contained zero
-                  application source files — only the v1.1 Master System Design Specification and Software
-                  Development Prompt. Section 28 of the development prompt explicitly instructs starting with an{' '}
-                  <span className="font-semibold text-slate-900">Architecture Readiness Review</span> rather
-                  than fabricating a complete trading engine or fake execution results.
+                  Originally imported from <span className="font-mono">mvahedimerc/AFTS</span> with markdown specifications only, this workspace now holds the reconciled Phase 0–7 documentation baseline, the Phase 1 Python foundation (<span className="font-mono">core/</span>, <span className="font-mono">database/</span>, <span className="font-mono">apps/api/</span>), CI workflow, and shared Decimal test vectors.
                 </p>
                 <p className="mt-2 text-xs leading-relaxed text-slate-700">
-                  This web app faithfully presents the audited readiness findings, an interactive P7 Risk Sizing
-                  formula calculator, the E0–E4/R Emergency State Machine, subsystem and contract maps, the 42
-                  acceptance test definitions, and a read-only viewer for the original imported specification
-                  documents.
+                  This React/Vite app is a <span className="font-semibold text-slate-900">demonstration &amp; governance workbench only</span> — not the final Phase 6 Persian RTL Cockpit and not a trading runtime. MT5 integration, live PostgreSQL ledger, and execution remain strictly unimplemented.
                 </p>
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button
@@ -198,15 +191,15 @@ export default function App() {
                     onClick={() => setActiveTab('risk')}
                     className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50"
                   >
-                    Open P7 Risk Calculator
+                    Open Demo Risk Calculator
                   </button>
                 </div>
               </div>
 
               <div className="rounded-lg border border-slate-200 bg-white p-5 lg:col-span-5">
-                <h2 className="text-sm font-semibold text-slate-900">Blocking Owner Decisions</h2>
+                <h2 className="text-sm font-semibold text-slate-900">Open Owner Actions</h2>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Required before beginning Phase 0/1 coding on Windows
+                  Scoped to their respective phases (Windows/MT5 does not block Phase 1)
                 </p>
                 <div className="mt-3 space-y-3">
                   {BLOCKING_OWNER_DECISIONS.map((d) => (
@@ -430,8 +423,8 @@ export default function App() {
             {/* Release Gates */}
             <div className="rounded-lg border border-slate-200 bg-white">
               <div className="border-b border-slate-200 px-5 py-3.5">
-                <h2 className="text-sm font-semibold text-slate-900">Release Gates A–H (Spec Sec. 14)</h2>
-                <p className="text-xs text-slate-500">Elapsed time alone never passes a Gate; actual test evidence is mandatory.</p>
+                <h2 className="text-sm font-semibold text-slate-900">Release Gates A–H (Official Phase 0–7 Roadmap)</h2>
+                <p className="text-xs text-slate-500">Elapsed time alone never passes a Gate; verified test evidence is mandatory.</p>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
@@ -472,10 +465,10 @@ export default function App() {
               <div className="flex flex-col gap-3 border-b border-slate-200 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h2 className="text-sm font-semibold text-slate-900">
-                    Acceptance Test Matrix (Spec Sec. 13 — {ACCEPTANCE_TESTS.length} Tests)
+                    Acceptance Test Matrix ({ACCEPTANCE_TESTS.length} E2E IDs)
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Per Section 3.11, unexecuted tests are strictly reported as NOT EXECUTED.
+                    Exact five-value taxonomy: NOT IMPLEMENTED · NOT EXECUTED · PASS · FAIL · BLOCKED. Phase 1 unit tests (TST-VOL-01..11) are tracked in <span className="font-mono">AFTS_Test_Strategy_and_Results.md</span>.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-1.5">

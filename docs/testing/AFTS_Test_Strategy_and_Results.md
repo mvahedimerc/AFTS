@@ -74,4 +74,45 @@ Every executed report must record: `Test ID`, `Objective`, `Preconditions`, `Inp
 | `EMG-017` | Re-arm control | `P7, P13` | `IFC-16` | Phase 4 | Security/Mandate breach locked until owner approval | `Gate E` | `NOT IMPLEMENTED` |
 | `EMG-018` | Duplicate emergency action | `P8` | `IFC-09, 16` | Phase 4 | Idempotency key prevents double close | `Gate E` | `NOT IMPLEMENTED` |
 
-*(Additional Phase 1 Decimal/Cost boundary tests `TST-VOL-01`..`11` and Phase 2 `IFC-07` cross-language vectors will be tracked in this file once implemented.)*
+---
+
+## 4. Phase 1 Decimal, Volume Ladder & Cost Boundary Matrix (`TST-VOL-01`..`11`) — `A3`
+
+*Shared fixture path:* `contracts/fixtures/risk_calculation_vectors.json` (executed against both Python `core/risk/` via `python3 -m unittest` and TypeScript `src/lib/riskMath.ts` via `vitest run`).
+
+| Test ID | Objective | Input / Scenario | Expected Result | Python Status | TS Mirror Status | MQL5 Status |
+|---|---|---|---|---|---|---|
+| `TST-VOL-01` | Non-zero ladder origin floor | `min=0.10, step=0.25, upper=0.30` | `0.10` (never invalid `0.25`) | `PASS` (`unittest`) | `PASS` (`vitest`) | `BLOCKED` (Phase 2) |
+| `TST-VOL-02` | Exact non-zero ladder hit | `min=0.10, step=0.25, upper=0.60` | `0.60` | `PASS` (`unittest`) | `PASS` (`vitest`) | `BLOCKED` (Phase 2) |
+| `TST-VOL-03` | Non-unit fractional step | `min=0.03, step=0.03, upper=0.06` | `0.06` (never `0.030303...`) | `PASS` (`unittest`) | `PASS` (`vitest`) | `BLOCKED` (Phase 2) |
+| `TST-VOL-04` | Conservative floor boundary | `min=0.05, step=0.05, upper=0.149999999999999999` | `0.10` (never round up to `0.15`) | `PASS` (`unittest`) | `PASS` (`vitest`) | `BLOCKED` (Phase 2) |
+| `TST-VOL-05` | Below `volume_min` rejection | `min=0.01, step=0.01, upper=0.0099` | `REJECT_LOT_001` | `PASS` (`unittest`) | `PASS` (`vitest`) | `BLOCKED` (Phase 2) |
+| `TST-VOL-06` | Zero/negative/invalid risk | `loss_per_lot_at_sl=0` or `float`/`NaN`/`Inf` | `REJECT_INVALID_SPEC` / `TypeError` | `PASS` (`unittest`) | `PASS` (`vitest` zero SL) | `BLOCKED` (Phase 2) |
+| `TST-VOL-07` | Normal Mode equity invariance | `fixed_demo_lot=0.01`, equity `2000 → 5000` | Always `0.01` (`LOT-003`) | `PASS` (`unittest`) | `PASS` (`VEC-01`) | `BLOCKED` (Phase 2) |
+| `TST-VOL-08` | Max & symbol volume cap | `volume_max=0.20, symbol_volume_limit=0.15` | Capped at `0.15` | `PASS` (`VEC-02`) | `PASS` (`VEC-02`) | `BLOCKED` (Phase 2) |
+| `TST-VOL-09` | Margin cap enforcement | `free_margin_after_buffer` limits volume below risk cap | Capped or rejected by margin | `PASS` (`VEC-04`) | `PASS` (`VEC-04`) | `BLOCKED` (Phase 2) |
+| `TST-VOL-10` | Zero spread double-count | Compare `EXECUTABLE_PRICE_BASIS` vs `MID_OR_SIGNAL_PRICE_BASIS` | Spread counted **exactly once**; fixed cost outside `V × (...)` | `PASS` (`unittest` + `VEC-03`) | `PASS` (`vitest` + `VEC-03`) | `BLOCKED` (Phase 2) |
+| `TST-VOL-11` | `UNKNOWN` / stale broker spec | Any required spec field missing, `UNKNOWN`, or stale | `REJECT_INVALID_BROKER_SPEC` (fail closed) | `PASS` (`unittest`) | `PASS` (`vitest`) | `BLOCKED` (Phase 2) |
+
+*(Note: `pytest`, `ruff`, `mypy`, `pip-audit`, FastAPI TestClient, and PostgreSQL/Alembic `upgrade/downgrade` could not execute inside this container because `pip`, `ruff`, `mypy`, `pytest`, and PostgreSQL are absent — they remain `BLOCKED` here until run in CI or a provisioned dev host.)*
+
+---
+
+## 5. Cross-Language Parity & Authorization Separation Tests (`A3`)
+
+- **Authorization Separation Rule:** `RiskAuthorization` (issued by `P7` Risk Authority upon atomic risk reservation) and `ExecutionAuthorization` (issued by `P8` Execution Coordinator referencing a valid, unexpired `RiskAuthorization` and bound to exact order parameters) are **strictly distinct entities** with separate IDs, schemas, and validation gates.
+- **Cross-Language Vectors (`VEC-01`..`VEC-04`):** Stored in `contracts/fixtures/risk_calculation_vectors.json`. Python (`22/22 unittest OK`) and TypeScript (`12/12 vitest OK`) passed; MQL5 EA execution parity is `BLOCKED` until Phase 2 (Windows/MT5).
+
+| Test ID | Objective | Expected Result | Status |
+|---|---|---|---|
+| `AUTH-BIND-01` | Post-auth broker spec version change | Authorization invalidated (`ERR_AUTH_STALE_BROKER_SPEC`) | `PASS` (`unittest` unit guard; Phase 3/4 E2E `NOT IMPLEMENTED`) |
+| `AUTH-BIND-02` | Post-auth mandate version change | Authorization invalidated (`ERR_AUTH_STALE_MANDATE`) | `PASS` (`unittest` unit guard; Phase 3/4 E2E `NOT IMPLEMENTED`) |
+| `AUTH-BIND-03` | Post-auth market data version change | Authorization invalidated (`ERR_AUTH_STALE_DATA`) | `PASS` (`unittest` unit guard; Phase 3/4 E2E `NOT IMPLEMENTED`) |
+| `AUTH-BIND-04` | Post-auth entry price / SL / volume tamper | Authorization invalidated (`ERR_AUTH_PARAM_MISMATCH`) | `PASS` (`unittest` unit guard; Phase 3/4 E2E `NOT IMPLEMENTED`) |
+| `AUTH-BIND-05` | Expired authorization | Rejected (`ERR_AUTH_EXPIRED`) | `PASS` (`unittest` unit guard; Phase 3/4 E2E `NOT IMPLEMENTED`) |
+| `AUTH-BIND-06` | Replayed authorization ID / nonce | Rejected (`ERR_AUTH_REPLAY`) | `PASS` (`unittest` unit guard; Phase 3/4 E2E `NOT IMPLEMENTED`) |
+| `AUTH-BIND-07` | Duplicate idempotency key | Returns original record; zero duplicate reservation/action | `NOT IMPLEMENTED` (requires Phase 3 PostgreSQL tx) |
+| `AUTH-SEP-01` | ExecutionAuth without valid RiskAuth | Rejected (`ERR_MISSING_RISK_AUTH`) | `PASS` (`unittest` unit guard; Phase 3/4 E2E `NOT IMPLEMENTED`) |
+
+*(All 42 Phase 2–7 E2E IDs in Section 3 remain strictly `NOT IMPLEMENTED`.)*
+

@@ -22,7 +22,7 @@
 | **Commission (متغیر هر لات)** | همیشه جداگانه اضافه شود (`round-trip` = ورود + خروج) | همیشه جداگانه اضافه شود (`round-trip`) | تفکیک `entry_comm` و `exit_comm` |
 | **Fixed Minimum Commission** | همیشه **خارج از ترم خطی هر لات** به `fixed_costs` اضافه شود | مشابه حالت A | مثال: حداقل `$2` به ازای هر سفارش/بلیت |
 | **Swap Allowance** | اضافه شود بر اساس `holding_days × swap_rate` (با لحاظ روز triple-swap) | مشابه حالت A | تبدیل به ارز حساب |
-| **Slippage Buffer** | اضافه شود جداگانه برای `normal_entry` و `exit` | مشابه حالت A | در خروج اضطراری مانع دائمی نمی‌شود |
+| **Slippage Buffer** | اضافه شود جداگانه برای `normal_entry` و `exit`؛ بدون ضرایب ثابت ساختگی (`ATR/StopDistance`)؛ مبتنی بر داده واقعی Demo (`method/sample/percentile`) یا `ENGINEERING DEFAULT`/Reject | مشابه حالت A | هرگز برآورد ریسک را کوچک نمی‌کند؛ در خروج اضطراری مانع دائمی نمی‌شود |
 | **Execution Uncertainty Buffer** | بافر تأخیر/Requote/Gap اضافه شود | مشابه حالت A | `ROUND_CEILING` |
 | **تبدیل ارز حساب (`FX Conversion`)** | نرخ تبدیل واقعی از ارز سود به `account_currency` با سمت محافظه‌کارانه (`Bid`/`Ask` به ضرر معامله) | مشابه حالت A | ثبت `fx_rate`, `fx_symbol`, `fx_timestamp_utc` |
 | **Profit Calculation Mode** | خوانده‌شده از `P1.5` (`Forex`, `CFD`, `CFD Leverage`, `Futures`, `Exchange Stocks`, ...) | مشابه حالت A | اگر `UNKNOWN` → **رد قطعی معامله** |

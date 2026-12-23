@@ -343,8 +343,10 @@ Initial entry threshold:
 Only use after sufficient valid observations. If sample quality is
 inadequate, do not fabricate thresholds.
 
-Initial slippage budget:
-`min(0.10*ATR_14, 0.25*stop_distance, strategy_limit)`
+> **Amendment (`A4`):** The historical v1.1 formula below is superseded by `docs/architecture/AFTS_Risk_Engine_Specification.md`. Uncalibrated coefficients (`0.10*ATR_14`, `0.25*stop_distance`) must NOT be treated as empirically validated; use configurable Demo-measured adverse slippage percentiles, strategy tolerance caps, and explicit `ENGINEERING DEFAULT` fallback/reject handling.
+
+Historical v1.1 baseline (superseded):
+~~`min(0.10*ATR_14, 0.25*stop_distance, strategy_limit)`~~
 
 Use actual instrument units. Separate normal entry, normal exit and
 emergency exit rules.

@@ -1,8 +1,8 @@
 # AFTS — System Architecture Baseline (Single Source of Truth)
 
-**Version:** 1.2 (Documentation Reconciliation Baseline)
-**Status:** DOCUMENTATION ONLY — No backend, database, MT5 adapter, or MQL5 EA is implemented.
-**Official Roadmap Authority:** `ADR-0001` & `docs/development/AFTS_Implementation_Roadmap.md` (7-phase roadmap: Phase 0 through Phase 7).
+**Version:** 1.3 (Phase 1 Foundation In Progress)
+**Status:** PARTIAL FOUNDATION — Phase 1 Python core/DB/API scaffold, CI workflow, and TS mirror exist. Zero MT5/MQL5/live trading/order execution implemented.
+**Official Roadmap Authority:** `ADR-0001` & `docs/development/AFTS_Implementation_Roadmap.md` (7-phase acyclic roadmap: Phase 0 through Phase 7).
 
 ---
 

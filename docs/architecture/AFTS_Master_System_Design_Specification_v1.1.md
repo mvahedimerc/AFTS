@@ -645,11 +645,13 @@ Spread بالا نباید خروج اضطراری ضروری را برای مد
 
 ## 7.9 Slippage Policy
 
-بودجه اولیه:
-`SlippageBudget = min(0.10 × ATR_14, 0.25 × StopDistance, StrategyLimit)`
+> **اصلاحیه رسمی (`A4` / `AFTS_Risk_Engine_Specification.md`):** ضرایب اولیه `0.10 × ATR_14` و `0.25 × StopDistance` به‌عنوان مقادیر اثبات‌شده تجربی تلقی نمی‌شوند. مرجع معتبر، مدل محافظه‌کارانه قابل پیکربندی بر مبنای داده واقعی اجراهای Demo (`sample_count`, `method`, `percentile`)، سقف تحمل استراتژی (`max_slippage_tolerance`) و حالت Fallback/Reject صریح با برچسب `ENGINEERING DEFAULT` است.
 
-تمام مقادیر باید به واحد قیمت/Point نماد تبدیل شوند. برای Entry، عبور از
-بودجه می‌تواند موجب Reject شود. برای Emergency Exit، هزینه در تصمیم لحاظ
+مقدار تاریخی v1.1 (منسوخ‌شده — صرفاً برای سابقه):
+~~`SlippageBudget = min(0.10 × ATR_14, 0.25 × StopDistance, StrategyLimit)`~~
+
+تمام مقادیر باید به واحد قیمت/Point و سپس ارز حساب تبدیل شوند. برای Entry، عبور از
+حد تحمل موجب Reject می‌شود. برای Emergency Exit، هزینه در تصمیم لحاظ
 می‌شود اما نباید به وتوی دائمی خروج ضروری تبدیل شود.
 
 ## 7.10 Missing SL

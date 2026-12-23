@@ -55,11 +55,13 @@ export interface ContractItem {
   schemaStatus: 'SPEC_ONLY' | 'IMPLEMENTED';
 }
 
+export type TestStatus = 'NOT IMPLEMENTED' | 'NOT EXECUTED' | 'PASS' | 'FAIL' | 'BLOCKED';
+
 export interface AcceptanceTest {
   id: string;
   group: 'RSK' | 'CFG' | 'LOT' | 'CON' | 'EMG';
   title: string;
-  status: 'NOT EXECUTED';
+  status: TestStatus;
 }
 
 export interface ReleaseGate {
@@ -73,11 +75,11 @@ export const READINESS_FINDINGS: ReadinessFinding[] = [
   {
     id: 'ARR-001',
     severity: 'CRITICAL',
-    title: 'Repository contains specifications only (no executable code)',
+    title: 'Phase 1 foundation implemented; Phase 2–7 trading/MT5 runtime not yet implemented',
     evidence:
-      'Root contains only README.md, docs/architecture/AFTS_Master_System_Design_Specification_v1.1.md, and docs/development/AFTS_Master_Software_Development_Prompt_v1.1.md. No Python, MQL5, PostgreSQL migrations, CI workflow, or test suite exist yet.',
+      'Current workspace contains the React/Vite Readiness Workbench (src/), canonical docs (docs/), Phase 1 Python foundation (core/, database/, apps/api/), CI workflow, and unit tests. No MT5 adapter, MQL5 EA, live PostgreSQL DB, or execution engine exists yet.',
     impact:
-      'Nothing can be executed, verified, or traded. Claiming any phase or acceptance test passed would violate Section 3.11 (No fabricated evidence).',
+      'No Demo/Live trading or broker verification is possible yet. All Phase 2–7 acceptance checks remain NOT IMPLEMENTED or BLOCKED.',
     resolution:
       'Initialize Phase 0 foundation cleanly on the intended Windows + Python 3.12+ + MQL5 repository, and treat this web app strictly as a read-only readiness workbench & risk calculator.',
     testRequired: 'Phase 0 CI boot, DB health check, pytest execution, secret scan',
@@ -190,15 +192,15 @@ export const READINESS_FINDINGS: ReadinessFinding[] = [
   {
     id: 'ARR-010',
     severity: 'LOW',
-    title: 'No ADR, .env.example, or .gitignore baseline exists in repo',
+    title: 'Phase 1 repo hygiene files created; remote GitHub governance unverified',
     evidence:
-      'Repository tree lacks .gitignore (risk of committing .env, MT5 credentials, or local DBs) and lacks ADR templates referenced in Prompt Section 8.',
+      '.gitignore, .env.example, pyproject.toml, alembic.ini, docker-compose.yml, .github/workflows/ci.yml, and ADR log now exist locally. Container has no .git remote, so private visibility, branch protection, and GitHub secret scanning require owner verification.',
     impact:
-      'Risk of accidental secret leakage when Phase 0 coding starts on Windows.',
+      'Local hygiene is in place; remote repository controls remain unverified until confirmed on GitHub.',
     resolution:
-      'Commit strict .gitignore, empty .env.example, and docs/decisions/ADR-0001 template as the first commit of Phase 0.',
-    testRequired: 'Secret scan in CI workflow',
-    ownerApprovalRequired: false,
+      'Owner confirms private repo, protects main, enables required CI checks, push protection, and dependency scanning on GitHub.',
+    testRequired: 'CI gitleaks + pip-audit + npm audit on real GitHub repository',
+    ownerApprovalRequired: true,
   },
 ];
 
@@ -432,79 +434,79 @@ export const CONTRACTS: ContractItem[] = [
 ];
 
 export const ACCEPTANCE_TESTS: AcceptanceTest[] = [
-  { id: 'RSK-001', group: 'RSK', title: 'Over-risk lot reject', status: 'NOT EXECUTED' },
-  { id: 'RSK-002', group: 'RSK', title: 'Simultaneous risk reservation', status: 'NOT EXECUTED' },
-  { id: 'RSK-003', group: 'RSK', title: 'Expired authorization', status: 'NOT EXECUTED' },
-  { id: 'RSK-004', group: 'RSK', title: 'Broker contract change', status: 'NOT EXECUTED' },
-  { id: 'RSK-005', group: 'RSK', title: 'Python disconnect', status: 'NOT EXECUTED' },
-  { id: 'RSK-006', group: 'RSK', title: 'Internet disconnect', status: 'NOT EXECUTED' },
-  { id: 'RSK-007', group: 'RSK', title: 'Unknown order state', status: 'NOT EXECUTED' },
-  { id: 'RSK-008', group: 'RSK', title: 'Partial fill', status: 'NOT EXECUTED' },
-  { id: 'RSK-009', group: 'RSK', title: 'DD breach', status: 'NOT EXECUTED' },
-  { id: 'RSK-010', group: 'RSK', title: 'Unauthorized mandate change', status: 'NOT EXECUTED' },
-  { id: 'RSK-011', group: 'RSK', title: 'Authorization replay', status: 'NOT EXECUTED' },
-  { id: 'RSK-012', group: 'RSK', title: 'Ledger-broker mismatch', status: 'NOT EXECUTED' },
+  { id: 'RSK-001', group: 'RSK', title: 'Over-risk lot reject', status: 'NOT IMPLEMENTED' },
+  { id: 'RSK-002', group: 'RSK', title: 'Simultaneous risk reservation', status: 'NOT IMPLEMENTED' },
+  { id: 'RSK-003', group: 'RSK', title: 'Expired authorization', status: 'NOT IMPLEMENTED' },
+  { id: 'RSK-004', group: 'RSK', title: 'Broker contract change', status: 'NOT IMPLEMENTED' },
+  { id: 'RSK-005', group: 'RSK', title: 'Python disconnect', status: 'NOT IMPLEMENTED' },
+  { id: 'RSK-006', group: 'RSK', title: 'Internet disconnect', status: 'NOT IMPLEMENTED' },
+  { id: 'RSK-007', group: 'RSK', title: 'Unknown order state', status: 'NOT IMPLEMENTED' },
+  { id: 'RSK-008', group: 'RSK', title: 'Partial fill', status: 'NOT IMPLEMENTED' },
+  { id: 'RSK-009', group: 'RSK', title: 'DD breach', status: 'NOT IMPLEMENTED' },
+  { id: 'RSK-010', group: 'RSK', title: 'Unauthorized mandate change', status: 'NOT IMPLEMENTED' },
+  { id: 'RSK-011', group: 'RSK', title: 'Authorization replay', status: 'NOT IMPLEMENTED' },
+  { id: 'RSK-012', group: 'RSK', title: 'Ledger-broker mismatch', status: 'NOT IMPLEMENTED' },
 
-  { id: 'CFG-001', group: 'CFG', title: 'Three profiles in setup', status: 'NOT EXECUTED' },
-  { id: 'CFG-002', group: 'CFG', title: 'Profile change with open positions', status: 'NOT EXECUTED' },
+  { id: 'CFG-001', group: 'CFG', title: 'Three profiles in setup', status: 'NOT IMPLEMENTED' },
+  { id: 'CFG-002', group: 'CFG', title: 'Profile change with open positions', status: 'NOT IMPLEMENTED' },
 
-  { id: 'LOT-001', group: 'LOT', title: 'Min lot exceeds risk', status: 'NOT EXECUTED' },
-  { id: 'LOT-002', group: 'LOT', title: 'Different lot per strategy', status: 'NOT EXECUTED' },
-  { id: 'LOT-003', group: 'LOT', title: 'Equity increase must not auto-increase lot in Normal', status: 'NOT EXECUTED' },
-  { id: 'LOT-004', group: 'LOT', title: 'Dynamic sizing in Controlled Growth obeys risk caps', status: 'NOT EXECUTED' },
+  { id: 'LOT-001', group: 'LOT', title: 'Min lot exceeds risk', status: 'NOT IMPLEMENTED' },
+  { id: 'LOT-002', group: 'LOT', title: 'Different lot per strategy', status: 'NOT IMPLEMENTED' },
+  { id: 'LOT-003', group: 'LOT', title: 'Equity increase must not auto-increase lot in Normal', status: 'NOT IMPLEMENTED' },
+  { id: 'LOT-004', group: 'LOT', title: 'Dynamic sizing in Controlled Growth obeys risk caps', status: 'NOT IMPLEMENTED' },
 
-  { id: 'CON-001', group: 'CON', title: 'Python-EA disconnect', status: 'NOT EXECUTED' },
-  { id: 'CON-002', group: 'CON', title: 'MT5-broker disconnect', status: 'NOT EXECUTED' },
-  { id: 'CON-003', group: 'CON', title: 'Reconnect and state recovery', status: 'NOT EXECUTED' },
-  { id: 'CON-004', group: 'CON', title: 'Duplicate message', status: 'NOT EXECUTED' },
-  { id: 'CON-005', group: 'CON', title: 'Expired authorization', status: 'NOT EXECUTED' },
-  { id: 'CON-006', group: 'CON', title: 'EA local guard while Python down', status: 'NOT EXECUTED' },
+  { id: 'CON-001', group: 'CON', title: 'Python-EA disconnect', status: 'NOT IMPLEMENTED' },
+  { id: 'CON-002', group: 'CON', title: 'MT5-broker disconnect', status: 'NOT IMPLEMENTED' },
+  { id: 'CON-003', group: 'CON', title: 'Reconnect and state recovery', status: 'NOT IMPLEMENTED' },
+  { id: 'CON-004', group: 'CON', title: 'Duplicate message', status: 'NOT IMPLEMENTED' },
+  { id: 'CON-005', group: 'CON', title: 'Expired authorization', status: 'NOT IMPLEMENTED' },
+  { id: 'CON-006', group: 'CON', title: 'EA local guard while Python down', status: 'NOT IMPLEMENTED' },
 
-  { id: 'EMG-001', group: 'EMG', title: 'Warning Trigger', status: 'NOT EXECUTED' },
-  { id: 'EMG-002', group: 'EMG', title: 'Entry Freeze', status: 'NOT EXECUTED' },
-  { id: 'EMG-003', group: 'EMG', title: 'Hard DD Conditional Exit', status: 'NOT EXECUTED' },
-  { id: 'EMG-004', group: 'EMG', title: 'Healthy Position Retention', status: 'NOT EXECUTED' },
-  { id: 'EMG-005', group: 'EMG', title: 'Invalid SL', status: 'NOT EXECUTED' },
-  { id: 'EMG-006', group: 'EMG', title: 'Margin Crisis', status: 'NOT EXECUTED' },
-  { id: 'EMG-007', group: 'EMG', title: 'Partial Close', status: 'NOT EXECUTED' },
-  { id: 'EMG-008', group: 'EMG', title: 'Full Close Authorization', status: 'NOT EXECUTED' },
-  { id: 'EMG-009', group: 'EMG', title: 'Exit Failure', status: 'NOT EXECUTED' },
-  { id: 'EMG-010', group: 'EMG', title: 'Unknown Exit Order', status: 'NOT EXECUTED' },
-  { id: 'EMG-011', group: 'EMG', title: 'Python Disconnect', status: 'NOT EXECUTED' },
-  { id: 'EMG-012', group: 'EMG', title: 'Recovery Reconciliation', status: 'NOT EXECUTED' },
-  { id: 'EMG-013', group: 'EMG', title: 'No Blind Close All', status: 'NOT EXECUTED' },
-  { id: 'EMG-014', group: 'EMG', title: 'No Risk Expansion', status: 'NOT EXECUTED' },
-  { id: 'EMG-015', group: 'EMG', title: 'Unauthorized Position', status: 'NOT EXECUTED' },
-  { id: 'EMG-016', group: 'EMG', title: 'Emergency Audit', status: 'NOT EXECUTED' },
-  { id: 'EMG-017', group: 'EMG', title: 'Re-Arm Control', status: 'NOT EXECUTED' },
-  { id: 'EMG-018', group: 'EMG', title: 'Duplicate Emergency Action', status: 'NOT EXECUTED' },
+  { id: 'EMG-001', group: 'EMG', title: 'Warning Trigger', status: 'NOT IMPLEMENTED' },
+  { id: 'EMG-002', group: 'EMG', title: 'Entry Freeze', status: 'NOT IMPLEMENTED' },
+  { id: 'EMG-003', group: 'EMG', title: 'Hard DD Conditional Exit', status: 'NOT IMPLEMENTED' },
+  { id: 'EMG-004', group: 'EMG', title: 'Healthy Position Retention', status: 'NOT IMPLEMENTED' },
+  { id: 'EMG-005', group: 'EMG', title: 'Invalid SL', status: 'NOT IMPLEMENTED' },
+  { id: 'EMG-006', group: 'EMG', title: 'Margin Crisis', status: 'NOT IMPLEMENTED' },
+  { id: 'EMG-007', group: 'EMG', title: 'Partial Close', status: 'NOT IMPLEMENTED' },
+  { id: 'EMG-008', group: 'EMG', title: 'Full Close Authorization', status: 'NOT IMPLEMENTED' },
+  { id: 'EMG-009', group: 'EMG', title: 'Exit Failure', status: 'NOT IMPLEMENTED' },
+  { id: 'EMG-010', group: 'EMG', title: 'Unknown Exit Order', status: 'NOT IMPLEMENTED' },
+  { id: 'EMG-011', group: 'EMG', title: 'Python Disconnect', status: 'NOT IMPLEMENTED' },
+  { id: 'EMG-012', group: 'EMG', title: 'Recovery Reconciliation', status: 'NOT IMPLEMENTED' },
+  { id: 'EMG-013', group: 'EMG', title: 'No Blind Close All', status: 'NOT IMPLEMENTED' },
+  { id: 'EMG-014', group: 'EMG', title: 'No Risk Expansion', status: 'NOT IMPLEMENTED' },
+  { id: 'EMG-015', group: 'EMG', title: 'Unauthorized Position', status: 'NOT IMPLEMENTED' },
+  { id: 'EMG-016', group: 'EMG', title: 'Emergency Audit', status: 'NOT IMPLEMENTED' },
+  { id: 'EMG-017', group: 'EMG', title: 'Re-Arm Control', status: 'NOT IMPLEMENTED' },
+  { id: 'EMG-018', group: 'EMG', title: 'Duplicate Emergency Action', status: 'NOT IMPLEMENTED' },
 ];
 
 export const RELEASE_GATES: ReleaseGate[] = [
-  { id: 'Gate A', phase: 'Phase 0 — Foundation', criterion: 'Architecture and contracts approved by owner.', status: 'BLOCKED' },
-  { id: 'Gate B', phase: 'Phase 1 — MT5 Read-only Gateway', criterion: 'Real Windows MT5 read-only integration verified.', status: 'PENDING' },
-  { id: 'Gate C', phase: 'Phase 2 — Mandate, Risk & Ledger', criterion: 'Risk, sizing, reservation, and ledger tests passed.', status: 'PENDING' },
-  { id: 'Gate D', phase: 'Phase 3 — Execution Engine', criterion: 'Order State Machine and reconciliation verified.', status: 'PENDING' },
-  { id: 'Gate E', phase: 'Phase 8 — Emergency & Recovery', criterion: 'Emergency E0–E4/R and crash recovery tests passed.', status: 'PENDING' },
-  { id: 'Gate F', phase: 'Phase 4–6 — Strategy & Research', criterion: 'Strategy evidence and OOS/walk-forward validation sufficient.', status: 'PENDING' },
-  { id: 'Gate G', phase: 'Phase 9 — Demo & Broker Qualification', criterion: '90-day Demo evidence and broker qualification complete.', status: 'PENDING' },
-  { id: 'Gate H', phase: 'Live Activation', criterion: 'Explicit owner approval for Live capital.', status: 'PENDING' },
+  { id: 'Gate A', phase: 'Phase 0 — Audit & Baseline', criterion: 'Reconciled architecture, ADRs, contracts, and acyclic 7-phase roadmap reviewed.', status: 'PENDING' },
+  { id: 'Gate B', phase: 'Phase 2 — MT5 Read-Only & P1.5', criterion: 'Real Windows MT5 read-only integration, P1.5 extraction, and IFC-07 cross-lang vectors verified.', status: 'BLOCKED' },
+  { id: 'Gate C', phase: 'Phase 3 — Mandate, Risk & Ledger', criterion: 'P0, P7 Decimal/cost model, PostgreSQL atomic reservation, and P9 ledger independently qualified.', status: 'PENDING' },
+  { id: 'Gate D', phase: 'Phase 4 — Execution Engine', criterion: '13-state Order State Machine, EA Local Guard, idempotency, and partial fills verified on Demo.', status: 'PENDING' },
+  { id: 'Gate E', phase: 'Phase 4 — Emergency & Recovery', criterion: 'Emergency E0–E4/R, position classes, and crash/restart reconciliation verified.', status: 'PENDING' },
+  { id: 'Gate F', phase: 'Phase 5 — Strategy, Portfolio & AI (5A–5G)', criterion: 'OOS, walk-forward, purged/embargo, Monte Carlo, cost stress, and zero P7 bypass proven.', status: 'PENDING' },
+  { id: 'Gate G', phase: 'Phase 7 — 90-Day Demo & Broker Qual', criterion: 'Full E2E, failure injection, security audit, broker qualification, and >= 90 days Demo evidence.', status: 'PENDING' },
+  { id: 'Gate H', phase: 'Live Activation', criterion: 'Explicit written owner approval after Gate G passes.', status: 'BLOCKED' },
 ];
 
 export const BLOCKING_OWNER_DECISIONS = [
   {
-    id: 'OWN-001',
-    title: 'Approve Architecture Readiness Review to unlock Phase 0',
-    detail: 'Confirm repository layout, Phase 0 foundation scope, and locking of IFC-07 / IFC-08 wire & state-machine contracts.',
-  },
-  {
     id: 'OWN-002',
-    title: 'Confirm Windows host & IFC Markets Demo account availability',
-    detail: 'Phase 1 requires a real Windows machine running MT5 Terminal to extract authoritative P1.5 broker capability specs.',
+    title: 'Windows host & IFC Markets Demo access (Phase 2 — does NOT block Phase 1)',
+    detail: 'Required before starting Phase 2 read-only MT5 integration and P1.5 broker capability extraction.',
   },
   {
-    id: 'OWN-003',
-    title: 'Confirm initial Investment Mandate & Risk Profile defaults',
-    detail: 'Base capital 2,000 USD with Normal Mode (0.20% target / 0.35% max / 1.00% open portfolio / 7% hard DD) as engineering defaults for Demo.',
+    id: 'OWN-004',
+    title: 'Confirm legal Peyda font license (Phase 6 UI)',
+    detail: 'Supply licensed .woff2 assets before building the final Persian RTL Cockpit in Phase 6.',
+  },
+  {
+    id: 'OWN-005',
+    title: 'Verify private GitHub repo & branch protection',
+    detail: 'Confirm mvahedimerc/AFTS is Private, protect main, use feature branches/PRs, and enable CI secret/dependency scans.',
   },
 ];

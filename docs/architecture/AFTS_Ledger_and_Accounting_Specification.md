@@ -15,7 +15,8 @@ TotalCommittedRisk(account) <= portfolio_cap(account)
 ```
 No `asyncio.Lock` alone is accepted as sufficient protection. All budget checks and state transitions execute inside **PostgreSQL transactions** locking `account_risk_state` with **`SELECT ... FOR UPDATE`** (account-level serialization).
 
-### Reservation States
+### 13 Reservation Lifecycle States
+*(Note: The lifecycle has exactly **13 states** below; the table following defines **18 operational scenarios** exercising those states — never conflate these two counts.)*
 `REQUESTED → RESERVED → SUBMITTED → ACKNOWLEDGED → PARTIALLY_FILLED → CONSUMED`
 Additional controlled states: `REJECTED`, `CANCEL_PENDING`, `CANCELLED`, `EXPIRED`, `UNKNOWN`, `RECONCILING`, `RELEASED`.
 

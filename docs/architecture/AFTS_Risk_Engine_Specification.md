@@ -68,8 +68,16 @@ R_trade(V) = fixed_order_costs
 | **Commission (per lot)** | Broker volume fee | `commission_entry_per_lot + commission_exit_per_lot` | Same | Per-side rates stored separately in `P1.5` |
 | **Fixed Min Commission** | Ticket-level floor fee | `fixed_order_costs` (added once, NOT multiplied by `V`) | Same | Outside `V × (...)` term |
 | **Swap Allowance** | Financing for planned horizon | `holding_days × adverse_swap_rate` incl. triple-swap day (`0` if strictly intraday & enforced) | Same | Converted to `account_currency` |
-| **Slippage Buffer** | Adverse execution deviation beyond quote | `min(0.10 × ATR_14, 0.25 × StopDistance, StrategyLimit)` converted to currency | Same | Normal entry vs emergency exit separated |
+| **Slippage Buffer** | Adverse execution deviation beyond quote | Configurable conservative model (`ENGINEERING DEFAULT` when uncalibrated); empirical Demo percentile once `sample_count >= min_slippage_samples` | Same | Never shrinks risk estimate; normal entry vs emergency exit separated |
 | **Execution Uncertainty** | Gap/latency/requote/cost-model uncertainty buffer | Positive buffer (`ROUND_CEILING`) when broker cost data has measured variance or partial availability | Same | Higher conservative buffer if commission is inferred |
+
+### Slippage Buffer Estimation & Tolerance Policy (`A4`)
+Arbitrary coefficients (such as `0.10 × ATR_14` or `0.25 × StopDistance`) are **not** empirically validated and must **not** be treated as authoritative constants.
+- **Empirical Mode (Sufficient Demo Data):** When `sample_count >= min_slippage_samples` (configurable `ENGINEERING DEFAULT`, e.g., `30` executions per `symbol + session + order_type`), estimate **adverse** slippage using an explicit documented method and high percentile (e.g., `p95` of `max(0, adverse_fill_deviation)`, `ROUND_CEILING`), recording `method`, `sample_count`, `percentile`, and `data_window_utc`.
+- **Strategy Tolerance Cap:** Every strategy declares `max_slippage_tolerance_per_lot`. If the conservative estimated slippage exceeds that tolerance → **REJECT (`REJECT_SLIPPAGE_TOLERANCE`)** for new entries.
+- **Insufficient Data Fallback:** When `sample_count < min_slippage_samples`, apply either an explicitly tagged `ENGINEERING DEFAULT` conservative fallback buffer (`slippage_fallback_mode = CONSERVATIVE_DEFAULT`) or fail closed (`slippage_fallback_mode = REJECT_INSUFFICIENT_DATA`). Never silently assume `0` slippage.
+- **No Risk Shrinking:** Slippage estimation must **never** shrink the total risk estimate merely to fit inside a budget or tolerance cap.
+- **Emergency Exits (`E3/E4`):** Slippage is recorded and evaluated for exit sequencing, but must **never** indefinitely veto required emergency exits.
 
 ### Fallback & `UNKNOWN` Broker Specification Policy
 - **Hard Reject (`REJECT_INVALID_BROKER_SPEC`):** If ANY of `volume_min`, `volume_max`, `volume_step`, `symbol_volume_limit`, `contract_size`, `tick_size`, `tick_value`, `profit_calculation_mode`, `account_currency_fx_rate`, or `stops_level` is `UNKNOWN`, stale, zero (where positive required), or invalid.

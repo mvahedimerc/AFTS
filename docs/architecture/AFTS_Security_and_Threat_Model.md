@@ -44,17 +44,27 @@
 
 ## 3. Repository Hygiene & Public Asset Audit (`ARR-014`, `ARR-016`)
 
-### Public Assets Inspection (Verified Read-Only)
-| Exact Workspace Path | Size (Bytes) | Lines | Contents | Secrets Found | Build Exposure | Action Plan |
-|---|---:|---:|---|---|---|---|
-| `public/assets/aistudio/Paste_December_23__2026_-_8_21PM_769e4d71` | `29,796` | `1,122` | English internal reconstruction prompt | `0` credentials/keys/tokens/emails | Copied into `dist/` by Vite `public/` | Preserved now; relocate to `docs/archive/` in Phase 1 and verify `dist/` |
-| `public/assets/aistudio/Paste_December_23__2026_-_8_49PM_3686e151` | `27,925` | `1,121` | English stage-2 architecture review prompt | `0` credentials/keys/tokens/emails | Copied into `dist/` by Vite `public/` | Preserved now; relocate to `docs/archive/` in Phase 1 and verify `dist/` |
+### Public Assets Relocation (`ARR-014` / `A6`)
+| Original Public Path | Non-Public Archive Path | Size (Bytes) | SHA-256 Verified | Keyword Scan Result | Status |
+|---|---|---:|---|---|---|
+| `public/assets/aistudio/Paste_December_23__2026_-_8_21PM_769e4d71` | `docs/archive/Paste_December_23__2026_-_8_21PM_769e4d71` | `29,796` | `769e4d71...` (exact match) | `0` literal keys/tokens/emails/URLs found | **Relocated out of `public/`** |
+| `public/assets/aistudio/Paste_December_23__2026_-_8_49PM_3686e151` | `docs/archive/Paste_December_23__2026_-_8_49PM_3686e151` | `27,925` | `3686e151...` (exact match) | `0` literal keys/tokens/emails/URLs found | **Relocated out of `public/`** |
 
-*(Keyword scan matched only generic policy phrasing about secret management — zero real secrets. No raw sensitive content is copied here.)*
+*(Caveat: A keyword grep check is **not** a complete security audit. Full secret scanning via `gitleaks` or equivalent must run in CI / on the real Git repository.)*
 
-### Hygiene & Build Security Plan (Phase 1 Execution)
-- **`.gitignore`:** Exclude `.env*` (except `.env.example`), `.venv/`, `__pycache__/`, local DBs, `logs/`, `*.key`/`*.dpapi`, MT5 terminal local profiles, `dist/`, `node_modules/`.
-- **`.env.example`:** Variable names only, zero real secrets.
-- **Lockfiles:** Standardize JS on `npm` + `package-lock.json` (remove `bun.lock` in Phase 1); pin Python deps in `pyproject.toml` + lockfile (`uv.lock` or `pip-compile` requirements lock).
-- **`vite.config.ts` (`allowedHosts: true`):** Retain in AI Studio dev preview config so preview proxy keeps working; separate local Windows production config serving built static assets via `127.0.0.1` behind auth with strict `Host` validation.
-- **Scanning & CI:** Automated secret scanning (e.g., `gitleaks`), dependency audits (`pip-audit`, `npm audit`), `ruff`, `mypy`, `pytest`, `tsc`, `vitest`.
+### Hygiene & Build Security Controls (Phase 1)
+- **`.gitignore`:** Excludes `.env*` (except `.env.example`), `.venv/`, `__pycache__/`, local DBs, `logs/`, `*.key`/`*.dpapi`, MT5 terminal local profiles, `dist/`, `node_modules/`.
+- **`.env.example`:** Variable names and non-secret placeholders only, zero real secrets.
+- **Lockfiles:** JS standardized on `npm` (existing `bun.lock` noted for replacement once `npm install` lockfile is verified); Python dependencies declared in `pyproject.toml`.
+- **`vite.config.ts` (`allowedHosts: true`):** Kept for AI Studio preview proxy only; separate local Windows production config must serve built static assets on `127.0.0.1` behind auth with strict `Host` validation.
+- **Scanning & CI (`.github/workflows/ci.yml`):** Configured for `ruff`, `mypy`, `pytest`, `tsc`, `vitest`, `npm run build`, `gitleaks` secret scan, `pip-audit`, and `npm audit`.
+
+### Repository Security & Git Governance Checklist (`A7` — External Owner Verification Required)
+*Note: `.git` and GitHub API metadata are NOT available inside this AI Studio container; none of the remote GitHub items below are claimed active until verified by the project owner.*
+- [ ] Confirm GitHub repository `mvahedimerc/AFTS` visibility is **Private** (currently `UNVERIFIED` / Owner action).
+- [ ] Enable branch protection on `main` (require pull request review, block direct pushes and force pushes).
+- [ ] Develop all changes on feature branches (never commit directly to `main`).
+- [ ] Mark CI checks (`.github/workflows/ci.yml`) as required status checks before merge.
+- [ ] Enable GitHub secret scanning & push protection (plus CI `gitleaks`).
+- [ ] Enable Dependabot / dependency vulnerability scanning (`pip-audit`, `npm audit`).
+- [ ] Confirm zero secrets, `.env` files, private keys, or MT5 credentials are committed anywhere in Git history.
