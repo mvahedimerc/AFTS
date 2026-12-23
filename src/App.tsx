@@ -39,7 +39,7 @@ const TABS: { id: TabId; label: string; icon: React.ComponentType<{ className?: 
   { id: 'emergency', label: 'Emergency Policy', icon: AlertOctagon },
   { id: 'architecture', label: 'Architecture & IFC', icon: Layers },
   { id: 'tests', label: 'Tests & Gates', icon: ClipboardCheck },
-  { id: 'docs', label: 'Source Docs', icon: BookOpen },
+  { id: 'docs', label: 'Phase Reports & Docs', icon: BookOpen },
 ];
 
 const SEVERITY_STYLES: Record<Severity, string> = {

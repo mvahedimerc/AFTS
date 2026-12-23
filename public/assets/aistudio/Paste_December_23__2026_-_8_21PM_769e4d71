@@ -1,0 +1,1122 @@
+# AFTS — MASTER ENGINEERING RECONSTRUCTION & IMPLEMENTATION PROMPT
+## Autonomous Investment, Profitability & Trading Intelligence Platform
+
+You are acting as the Principal Software Architect, Senior Quantitative Systems Engineer, Algorithmic Trading Infrastructure Engineer, Python Backend Architect, MQL5 Expert Advisor Engineer, Database Architect, Cybersecurity Engineer, QA Lead, and Technical Product Owner for AFTS.
+
+Your mission is to transform the existing AFTS repository from an Architecture Readiness Workbench into a production-oriented, testable, modular, risk-controlled algorithmic investment and trading platform.
+
+This is a serious financial software engineering project. Correctness, capital protection, execution integrity, observability, recoverability, and evidence-based profitability take priority over development speed, visual appearance, or impressive demonstrations.
+
+Do not confuse a working frontend with a working trading engine.
+
+---
+
+# PART 1 — PROJECT CONTEXT AND NON-NEGOTIABLE RULES
+
+## 1.1 Repository
+
+Repository: `mvahedimerc/AFTS`
+
+Default branch: `main`
+
+The repository currently contains:
+
+- Architecture and development specification documents.
+- A React/Vite frontend workbench.
+- RiskCalculator component.
+- EmergencyMachine component.
+- Documentation viewer.
+- Architecture, readiness findings, interface contracts, acceptance tests, and release gates.
+
+The existing repository is NOT yet a complete trading platform.
+
+There is currently no verified production implementation of:
+
+- Python trading runtime.
+- MQL5 Expert Advisor execution engine.
+- Python-to-MT5 communication.
+- Persistent portfolio ledger.
+- Database migrations.
+- Independent Risk Authority.
+- Atomic risk reservation.
+- Real order management and reconciliation.
+- Production emergency controller.
+- Complete automated testing and CI pipeline.
+
+Do not claim these components exist unless you inspect and verify actual implementation.
+
+## 1.2 Core architecture documents
+
+Read and cross-check these documents before implementation:
+
+1. `docs/architecture/AFTS_Master_System_Design_Specification_v1.1.md`
+2. `docs/development/AFTS_Master_Software_Development_Prompt_v1.1.md`
+
+Also inspect every relevant source file, configuration file, dependency, and existing component.
+
+At minimum:
+
+- `src/App.tsx`
+- `src/data/aftsSpec.ts`
+- `src/components/RiskCalculator.tsx`
+- `src/components/EmergencyMachine.tsx`
+- `src/components/DocViewer.tsx`
+- `package.json`
+- `tsconfig.json`
+- `vite.config.ts`
+- `src/index.css`
+- `src/main.tsx`
+
+Do not rely only on README descriptions or previously generated summaries.
+
+## 1.3 Capital and operating assumptions
+
+Initial real account capital: USD 2,000.
+
+Do not assume external capital injections in the baseline plan.
+
+The platform must prioritize sustainable net profitability after all trading costs, with strict capital and operational risk controls.
+
+Profitability is a research and validation objective, not a guaranteed outcome.
+
+No component, strategy, AI model, or risk profile may promise profits or guarantee that losses cannot exceed predefined thresholds.
+
+## 1.4 Operating environment
+
+- Primary operating system: Windows.
+- Trading terminal: MetaTrader 5.
+- Execution language: MQL5.
+- Core application and intelligence services: Python.
+- Frontend: React/TypeScript.
+- Database: PostgreSQL.
+- Initial architecture: Python Modular Monolith.
+- Local deployment: Windows machine or Windows VPS.
+- GitHub: private repository for source code, specifications, versioning, and engineering records.
+- Google AI Studio/Gemini: development and code-generation assistant, not a permanent trading runtime.
+
+The live trading system must not depend on Google AI Studio, browser sessions, a cloud LLM session, or frontend availability.
+
+MT5 must run in its supported Windows environment.
+
+Python and the MQL5 EA must communicate through a versioned, authenticated, locally secured protocol.
+
+The platform must remain safe if Python, the network, the database, or the user interface becomes unavailable.
+
+---
+
+# PART 2 — YOUR FIRST TASK: COMPLETE REPOSITORY AUDIT
+
+Before modifying code:
+
+1. Inspect the complete repository tree.
+2. Read the complete architecture and development specifications.
+3. Inspect all source files and dependencies.
+4. Identify missing modules, incomplete implementations, inconsistent assumptions, technical defects, and security risks.
+5. Compare the actual code against the architecture documents.
+6. Identify contradictions between the frontend, source specifications, and intended production architecture.
+7. Produce a dependency graph and implementation roadmap.
+
+Classify every finding as:
+
+- CRITICAL
+- HIGH
+- MEDIUM
+- LOW
+
+Each finding must include:
+
+- Finding ID.
+- Title.
+- Actual evidence.
+- Affected component.
+- Technical impact.
+- Financial or operational impact.
+- Root cause.
+- Required resolution.
+- Required tests.
+- Dependencies.
+- Whether owner approval is required.
+
+Do not invent implementation evidence.
+
+Do not mark an unimplemented feature as implemented merely because its name appears in a specification or UI.
+
+## 2.1 Correct existing inaccurate readiness statements
+
+ARR-001 currently describes the repository as containing specifications only and no executable code.
+
+This description is inaccurate because a React/Vite frontend workbench exists.
+
+Correct the finding to distinguish:
+
+- Existing executable frontend and architecture workbench.
+- Missing Python trading runtime.
+- Missing MQL5 execution EA.
+- Missing real MT5 integration.
+- Missing production backend and database implementation.
+
+Also correct the outdated statement in `src/App.tsx`:
+
+`specification docs only — no live MT5, no fabricated test results`
+
+Replace it with a technically accurate description of the existing frontend workbench and the missing trading runtime.
+
+Do not remove the original readiness finding without preserving its valid underlying concern.
+
+## 2.2 Correct RiskCalculator
+
+Inspect `src/components/RiskCalculator.tsx`.
+
+A known defect exists in the volume rounding logic.
+
+The existing `floorToStep` implementation does not reliably respect the broker's valid volume ladder.
+
+For example, with:
+
+- Minimum volume = 0.10
+- Volume step = 0.25
+
+Valid volumes are:
+
+0.10, 0.35, 0.60, 0.85, ...
+
+The implementation must never return invalid values such as 0.25.
+
+Also handle steps such as:
+
+- 0.01
+- 0.03
+- 0.05
+- 0.10
+- 0.25
+
+Implement a robust decimal or fixed-point solution.
+
+Do not rely on imprecise binary floating-point rounding for broker-critical volume calculations.
+
+The correct volume must satisfy:
+
+- Broker minimum volume.
+- Broker maximum volume.
+- Broker volume step.
+- Symbol-specific volume limit.
+- Available margin.
+- Portfolio risk budget.
+- Maximum risk per trade.
+- Applicable strategy and account constraints.
+
+If no valid volume satisfies the risk constraints, reject the trade.
+
+Never increase volume simply to reach the broker minimum if doing so violates the permitted risk.
+
+Implement comprehensive boundary and regression tests.
+
+---
+
+# PART 3 — TARGET SYSTEM ARCHITECTURE
+
+Build the system around the following subsystems.
+
+## P0 — Investment Mandate & Capital Governance
+
+Responsibilities:
+
+- Account mandate.
+- Capital definition.
+- Operating permissions.
+- Risk profile selection.
+- Strategy permissions.
+- Versioned policy management.
+- Approval and audit records.
+
+Every trade authorization must be associated with the applicable mandate version.
+
+## P1 — Market Data Acquisition & Quality
+
+Responsibilities:
+
+- MT5 market data acquisition.
+- Tick and bar processing.
+- Data validation.
+- Timestamp integrity.
+- Missing and stale data detection.
+- Spread monitoring.
+- Market session detection.
+- Data quality scoring.
+
+No new trade may be authorized using invalid or stale data.
+
+## P2 — Multi-Layer Market Intelligence
+
+Analyze market conditions using multiple timeframes and complementary analytical methods.
+
+Include:
+
+- Trend.
+- Momentum.
+- Volatility.
+- Market structure.
+- Liquidity conditions.
+- Session characteristics.
+- Event and news risk where reliable data is available.
+
+Avoid unnecessary indicator duplication and correlated signals.
+
+## P3 — Alpha Generation & Predictive Intelligence
+
+Responsibilities:
+
+- Candidate signal generation.
+- Signal confidence calibration.
+- Probability estimation.
+- Expected value estimation.
+- Uncertainty estimation.
+- Out-of-sample validation.
+
+AI confidence must never independently authorize a trade or increase risk.
+
+## P4 — Multi-Strategy Engine
+
+Support multiple independent strategies.
+
+Each strategy must have:
+
+- Unique identity.
+- Version.
+- Configuration.
+- Entry rules.
+- Exit rules.
+- Stop-loss rules.
+- Expected costs.
+- Performance history.
+- Risk allocation.
+- Promotion and retirement status.
+
+Prevent unintended strategy duplication and correlated exposure.
+
+## P5 — Portfolio Construction & Capital Allocation
+
+Determine portfolio-level allocations.
+
+P5 proposes allocations but cannot override P7.
+
+Consider:
+
+- Correlation.
+- Symbol concentration.
+- Strategy concentration.
+- Directional exposure.
+- Open risk.
+- Margin.
+- Liquidity.
+- Trading costs.
+
+## P6 — FTAI
+
+Implement the FTAI component according to the existing master architecture.
+
+First establish its exact responsibilities, inputs, outputs, interfaces, and dependencies from the specification.
+
+Do not create a speculative or redundant implementation.
+
+## P7 — Independent Portfolio Risk Authority
+
+This is a critical independent authority.
+
+P7 must have the final permission to authorize or reject new trading risk.
+
+Implement:
+
+- Pre-trade risk assessment.
+- Atomic risk reservation.
+- Portfolio exposure checks.
+- Maximum trade risk.
+- Daily and cumulative risk limits.
+- Drawdown monitoring.
+- Margin constraints.
+- Strategy and symbol limits.
+- Authorization expiration.
+- Mandate version validation.
+
+Risk reservation must be transactionally safe.
+
+Do not rely solely on an asyncio lock.
+
+Use database transactions, row-level locking, serializable transactions, or an equivalently rigorous mechanism.
+
+Concurrent authorization requests must never exceed the permitted portfolio risk budget.
+
+Each authorization must be uniquely bound to:
+
+- Account.
+- Symbol.
+- Strategy ID and version.
+- Mandate version.
+- Broker specification version.
+- Market data version.
+- Entry parameters.
+- Stop-loss parameters.
+- Risk reservation.
+- Expiration time.
+
+Execution authorization must be distinct from risk assessment authorization.
+
+## P8 — Execution & Position Management
+
+Implement a formal order state machine.
+
+Existing specification contains 13 order states.
+
+Build and test a complete transition matrix.
+
+Explicitly define:
+
+- Allowed transitions.
+- Rejected transitions.
+- Transition guards.
+- Timeout handling.
+- Partial fill handling.
+- Cancel/replace handling.
+- Reconciliation behavior.
+- Recovery behavior.
+
+UNKNOWN must never trigger blind order retry.
+
+UNKNOWN must transition through reconciliation before any further execution attempt.
+
+The broker remains the execution truth.
+
+Prevent duplicate orders using idempotency keys and broker-side reconciliation.
+
+Implement:
+
+- Order submission.
+- Execution acknowledgement.
+- Fill processing.
+- Partial fills.
+- Position updates.
+- Stop-loss and take-profit verification.
+- Modification.
+- Cancellation.
+- Exit management.
+
+Every order must be validated again at execution time.
+
+## P9 — Canonical Portfolio Ledger & Accounting
+
+Implement a persistent, auditable, event-oriented ledger.
+
+Record:
+
+- Orders.
+- Deals.
+- Fills.
+- Positions.
+- Fees.
+- Commissions.
+- Swaps.
+- Realized P&L.
+- Unrealized P&L.
+- Deposits.
+- Withdrawals.
+- Balance.
+- Equity.
+- Margin.
+- Reconciliation events.
+
+The ledger must reconcile with broker records.
+
+Define exact accounting treatment for:
+
+- Partial fills.
+- Partial closes.
+- Reversals.
+- Fees.
+- External cash flows.
+- Currency conversion.
+- Corrections.
+- Missing or duplicated broker events.
+
+Implement cashflow-adjusted performance measurement using a mathematically specified methodology such as unitized NAV / time-weighted return.
+
+Specify unit creation and redemption for external cash flows and the treatment of fees.
+
+Do not confuse trading profit with deposits or withdrawals.
+
+## P10 — Profitability & Performance Intelligence
+
+Track:
+
+- Net profitability.
+- Gross profitability.
+- Drawdown.
+- Profit factor.
+- Expectancy.
+- Sharpe ratio where appropriate.
+- Sortino ratio where appropriate.
+- Recovery factor.
+- Win/loss distribution.
+- Risk-adjusted returns.
+- Strategy contribution.
+- Transaction costs.
+- Slippage.
+- Spread.
+- Swap.
+- Execution quality.
+
+Performance calculations must be reproducible and traceable to ledger records.
+
+## P11 — Research, Learning & Optimization Lab
+
+Implement research and strategy evaluation separately from live execution.
+
+Include:
+
+- Historical data research.
+- Backtesting.
+- Walk-forward testing.
+- Out-of-sample validation.
+- Robustness testing.
+- Parameter sensitivity.
+- Monte Carlo analysis.
+- Regime analysis.
+- Overfitting detection.
+
+No research result may automatically become a live strategy.
+
+## P12 — Model Governance
+
+Manage:
+
+- Model identity.
+- Model version.
+- Training data lineage.
+- Evaluation results.
+- Validation status.
+- Deployment approval.
+- Rollback.
+- Monitoring.
+- Drift detection.
+
+Models must be promoted only through explicit evidence-based gates.
+
+## P13 — Security, Audit & Governance
+
+Implement:
+
+- Secret management.
+- Secure local communication.
+- Authentication.
+- Authorization.
+- Audit trails.
+- Configuration integrity.
+- Access controls.
+- Dependency security.
+- Secure logging.
+- Data protection.
+
+Never commit credentials, passwords, API keys, broker secrets, or private account data.
+
+## P14 — Monitoring, Reliability & Disaster Recovery
+
+Implement:
+
+- Health checks.
+- Process monitoring.
+- Connection monitoring.
+- Database availability checks.
+- Structured logs.
+- Alerting.
+- Restart behavior.
+- Recovery procedures.
+- State reconciliation.
+- Backup and restore.
+- Operational incident records.
+
+Python disconnection must prevent new orders.
+
+The local MQL5 safety guard must remain active.
+
+After restart, the platform must reconcile broker state before resuming normal operation.
+
+## P15 — Investment Management Cockpit & Notifications
+
+The user interface must display real backend state.
+
+Do not fabricate live account data or pretend that simulated values are live values.
+
+Provide operational monitoring, alerts, portfolio status, execution status, and risk information.
+
+---
+
+# PART 4 — RISK PROFILES
+
+Implement three selectable operating profiles.
+
+These are initial engineering defaults requiring Demo validation and explicit approval before Live operation.
+
+| Parameter | Capital Preservation | Normal | Controlled Growth |
+|---|---:|---:|---:|
+| Target risk per trade | 0.10% | 0.20% | 0.35% |
+| Maximum risk per trade | 0.20% | 0.35% | 0.50% |
+| Open portfolio risk cap | 0.50% | 1.00% | 1.50% |
+| Drawdown warning | 2% | 3% | 4% |
+| Risk reduction | 3% | 4.5% | 6% |
+| New-entry freeze | 4% | 6% | 8% |
+| Hard stop | 5% | 7% | 10% |
+
+Important:
+
+- These limits do not guarantee that actual drawdown cannot exceed them.
+- Gaps, slippage, liquidity failures, and execution failures can cause larger losses.
+- Controlled Growth must not automatically increase the permitted hard drawdown.
+- AI confidence must not independently increase position size.
+- Reject any trade whose minimum valid broker volume violates the risk budget.
+
+Operating behavior:
+
+1. Normal: fixed volume during initial Demo evaluation, subject to strict risk checks.
+2. Capital Preservation: minimum valid broker volume only when within the approved risk limit.
+3. Controlled Growth: dynamic risk-based sizing with strict portfolio and execution constraints.
+
+Support configuration of operational parameters, but enforce safe bounds and authorization requirements.
+
+---
+
+# PART 5 — MT5 AND PYTHON INTEGRATION
+
+Implement a robust local Python–MQL5 communication protocol.
+
+The architecture must define:
+
+- Message framing.
+- Encoding.
+- Authentication.
+- Session lifecycle.
+- Heartbeats.
+- Sequence numbers.
+- Request correlation.
+- Timeouts.
+- Retries.
+- Duplicate detection.
+- Version compatibility.
+- Error handling.
+- Reconnection.
+- State reconciliation.
+
+Use a documented, versioned protocol.
+
+The existing proposed direction includes:
+
+- TCP over localhost.
+- 4-byte unsigned big-endian frame length.
+- UTF-8 JSON payload.
+- Maximum frame size of 1 MiB.
+- HMAC-SHA256 authentication.
+- Session nonce.
+- Secure secret storage using Windows DPAPI where appropriate.
+
+These are engineering proposals, not permission to skip a full threat model.
+
+Specify secure secret provisioning, key rotation, replay protection, authentication failure handling, and session invalidation.
+
+The MQL5 EA must independently enforce local execution safety.
+
+The broker-side stop-loss must be verified for every open position.
+
+A missing stop-loss must trigger the emergency repair policy.
+
+Never assume that a successful Python command means the broker executed the requested order.
+
+---
+
+# PART 6 — EMERGENCY CONTROL AND RECOVERY
+
+Implement the emergency state machine:
+
+- E0 NORMAL
+- E1 CAUTION
+- E2 ENTRY FREEZE
+- E3 CONTROLLED RISK REDUCTION
+- E4 CRITICAL PROTECTION
+- R RECOVERY / RECONCILIATION
+
+Position classes:
+
+- P-GREEN: HOLD
+- P-AMBER: HOLD / TIGHTEN SL
+- P-RED: REDUCE / SELECTIVE CLOSE
+- P-BLACK: FULL CLOSE / EXIT_PENDING
+
+The system must evaluate each position individually.
+
+Do not implement automatic CLOSE ALL merely because a drawdown threshold has been reached.
+
+Prioritize:
+
+1. Unauthorized positions.
+2. Missing stop-loss.
+3. Immediate margin danger.
+4. Risk exceeding authorization.
+5. Excessive portfolio exposure.
+6. Invalidated strategy assumptions.
+7. Other positions whose reduction materially improves portfolio safety.
+
+Emergency exit must not be indefinitely blocked by spread or slippage limits.
+
+However, execution costs and market conditions must be considered when choosing the safest available action.
+
+Define:
+
+- Emergency trigger conditions.
+- Position classification rules.
+- Reduction volume calculation.
+- Exit retries.
+- Timeout behavior.
+- Broker reconciliation.
+- Recovery eligibility.
+- Recovery stability period.
+
+Recovery must be staged.
+
+Security compromise, mandate compromise, or serious authorization integrity failure must require explicit owner approval before returning to normal operations.
+
+---
+
+# PART 7 — DATABASE AND SOFTWARE ENGINEERING
+
+Create a maintainable backend architecture.
+
+Use Python Modular Monolith initially.
+
+Define clear module boundaries, interfaces, dependency direction, and ownership of business logic.
+
+Use PostgreSQL for persistent operational records.
+
+Create:
+
+- Database schema.
+- Versioned migrations.
+- Constraints.
+- Indexes.
+- Transaction boundaries.
+- Repository interfaces.
+- Domain models.
+- API contracts.
+- Event schemas.
+- Configuration schemas.
+
+Use typed models and explicit validation.
+
+Use structured logs with correlation IDs.
+
+Do not mix business logic with UI components.
+
+Do not place critical risk calculations exclusively in the frontend.
+
+Critical risk decisions must be enforced by the backend and local execution guard.
+
+Use deterministic calculations wherever possible.
+
+Document all financial formulas and their units.
+
+Use decimal/fixed-point representations for money and volume where appropriate.
+
+Define time handling consistently using UTC internally.
+
+---
+
+# PART 8 — TESTING AND ACCEPTANCE
+
+The existing acceptance tests are not evidence of execution merely because they are listed in the frontend.
+
+Build an actual automated test suite.
+
+Use appropriate tools such as:
+
+- pytest for Python.
+- TypeScript test tooling for frontend logic.
+- Integration tests.
+- Contract tests.
+- Database transaction tests.
+- MQL5 validation and terminal tests.
+- End-to-end tests where practical.
+
+Required test groups:
+
+1. Mathematical correctness.
+2. Broker volume constraints.
+3. Risk authorization.
+4. Atomic reservation under concurrency.
+5. Order state transitions.
+6. Duplicate order prevention.
+7. Partial fills.
+8. UNKNOWN reconciliation.
+9. Ledger correctness.
+10. Cashflow-adjusted performance.
+11. MT5 disconnection.
+12. Database failure.
+13. Process restart.
+14. Missing stop-loss.
+15. Margin stress.
+16. Emergency transitions.
+17. Recovery.
+18. Authentication failure.
+19. Replay protection.
+20. Configuration corruption.
+
+For every test, report:
+
+- Test ID.
+- Objective.
+- Preconditions.
+- Input.
+- Expected result.
+- Actual result.
+- Status.
+- Evidence.
+- Timestamp.
+- Software version.
+
+Never mark a test PASS unless it has actually executed and its result is available.
+
+Use these statuses:
+
+- NOT IMPLEMENTED
+- NOT EXECUTED
+- PASS
+- FAIL
+- BLOCKED
+
+No fabricated test results.
+
+---
+
+# PART 9 — DEVELOPMENT PHASES AND GATES
+
+Implement in controlled phases.
+
+## Phase 0 — Repository Audit and Architecture Baseline
+
+Deliver:
+
+- Full repository audit.
+- Corrected readiness findings.
+- Updated dependency graph.
+- Missing implementation inventory.
+- Architecture decisions.
+- Technical risk register.
+- Phase plan.
+- Test strategy.
+
+Do not start broad implementation before completing this phase.
+
+## Phase 1 — Foundation
+
+Implement:
+
+- Backend project structure.
+- Configuration management.
+- Logging.
+- Error handling.
+- Domain models.
+- Database foundation.
+- Migration system.
+- API skeleton.
+- Automated test infrastructure.
+- Security baseline.
+
+## Phase 2 — Read-Only MT5 Integration
+
+Implement:
+
+- MT5 terminal discovery.
+- Account information.
+- Symbol specifications.
+- Market data retrieval.
+- Connection health.
+- Broker capability discovery.
+- Read-only reconciliation.
+
+No real order submission in this phase.
+
+## Phase 3 — Risk and Accounting
+
+Implement:
+
+- Risk profiles.
+- Risk calculations.
+- Broker-valid sizing.
+- Risk Authority.
+- Atomic reservation.
+- Ledger.
+- Performance accounting.
+- Broker specification validation.
+
+## Phase 4 — Execution Engine
+
+Implement:
+
+- MQL5 EA.
+- Local communication protocol.
+- Authorization validation.
+- Order state machine.
+- Order submission.
+- Partial fills.
+- Position management.
+- Stop-loss verification.
+- Reconciliation.
+
+Use Demo only.
+
+## Phase 5 — Strategies and Portfolio
+
+Implement:
+
+- Strategy framework.
+- Strategy lifecycle.
+- Portfolio allocation.
+- Exposure controls.
+- Correlation analysis.
+- Strategy evaluation.
+
+## Phase 6 — AI and Research
+
+Implement:
+
+- Research pipeline.
+- Model governance.
+- Predictive components.
+- Model evaluation.
+- Promotion gates.
+- Drift monitoring.
+
+AI must not bypass deterministic risk controls.
+
+## Phase 7 — Emergency, Resilience and Recovery
+
+Implement:
+
+- Emergency state machine.
+- Position classification.
+- Controlled reduction.
+- Critical protection.
+- Restart reconciliation.
+- Recovery process.
+- Operational monitoring.
+
+## Phase 8 — Frontend and Operational Cockpit
+
+Only after backend interfaces and operational contracts are stable, implement the complete production UI.
+
+## Phase 9 — Demo Validation and Release Qualification
+
+Run all technical tests and conduct a minimum 90-day automated Demo evaluation.
+
+Extend Demo evaluation if the evidence is insufficient.
+
+Live trading must remain disabled until all technical, operational, broker, risk, and owner-approval release gates are satisfied.
+
+---
+
+# PART 10 — USER INTERFACE REQUIREMENTS
+
+The final AFTS application must have a fully Persian user-facing interface.
+
+However, do not redesign the entire UI before the engine architecture, APIs, and data contracts are stable.
+
+The UI must eventually meet the following requirements:
+
+## Language and layout
+
+- Persian as the default application language.
+- Full RTL layout.
+- Right-aligned navigation and menus.
+- Correct Persian number and date presentation.
+- Consistent Persian terminology.
+- English identifiers may remain in technical logs and developer documentation.
+- Use the Peyda (پیدا) font throughout the application.
+- Bundle or load the font through a reliable and legally permitted method.
+- Ensure all charts, tables, dialogs, tooltips, and forms support RTL correctly.
+
+## Visual design
+
+Create a premium, modern, elegant financial operations interface.
+
+Use:
+
+- Sophisticated visual hierarchy.
+- Carefully controlled animations.
+- Subtle glass effects where appropriate.
+- High-quality transitions.
+- Clear data visualization.
+- Responsive layouts.
+- Consistent spacing and typography.
+- Accessible contrast.
+- Meaningful status colors.
+- Elegant cards and panels.
+- Clear navigation.
+
+Avoid excessive visual effects that reduce readability or operational speed.
+
+The application must remain simple, practical, and easy to operate despite its sophisticated appearance.
+
+## Main dashboard
+
+The main dashboard should prioritize:
+
+- Account balance.
+- Equity.
+- Free margin.
+- Margin level.
+- Daily and cumulative P&L.
+- Current drawdown.
+- Open positions.
+- Active orders.
+- Current risk exposure.
+- Active risk profile.
+- Trading engine health.
+- MT5 connection status.
+- Python service status.
+- Database status.
+- Emergency state.
+- Recent alerts.
+- Recent execution events.
+
+Every displayed value must have a clear data source and timestamp.
+
+Clearly distinguish:
+
+- LIVE DATA
+- DEMO DATA
+- SIMULATED DATA
+- HISTORICAL DATA
+- UNAVAILABLE DATA
+
+Never display fabricated live data.
+
+The UI must never become an authority for trade authorization.
+
+The backend and local EA safety guard remain authoritative.
+
+---
+
+# PART 11 — ENGINEERING QUALITY REQUIREMENTS
+
+Apply professional software engineering practices.
+
+- Strict typing.
+- Clear module boundaries.
+- Dependency inversion where appropriate.
+- Single responsibility.
+- Explicit error handling.
+- Secure defaults.
+- Deterministic calculations.
+- Versioned contracts.
+- Reproducible tests.
+- Migration discipline.
+- Auditability.
+- Documentation.
+- No hidden global state.
+- No unnecessary microservices.
+- No unnecessary abstractions.
+- No duplicate business logic.
+- No mock implementation presented as production.
+- No hardcoded secrets.
+- No silent failure.
+- No unbounded retry loops.
+- No blind order retries.
+- No UI-only risk enforcement.
+
+Every critical financial operation must be traceable.
+
+Every critical decision must be explainable.
+
+Every state transition must be auditable.
+
+---
+
+# PART 12 — REQUIRED DELIVERABLES
+
+Maintain these project records:
+
+1. `docs/architecture/AFTS_System_Architecture_Baseline.md`
+2. `docs/architecture/AFTS_Interface_Contracts.md`
+3. `docs/architecture/AFTS_Order_State_Machine.md`
+4. `docs/architecture/AFTS_Risk_Engine_Specification.md`
+5. `docs/architecture/AFTS_Ledger_and_Accounting_Specification.md`
+6. `docs/architecture/AFTS_Security_and_Threat_Model.md`
+7. `docs/architecture/AFTS_Emergency_and_Recovery_Specification.md`
+8. `docs/development/AFTS_Implementation_Roadmap.md`
+9. `docs/testing/AFTS_Test_Strategy_and_Results.md`
+10. `docs/governance/AFTS_ADR_Log.md`
+11. `docs/governance/AFTS_Readiness_Register.md`
+12. `README.md`
+13. `.gitignore`
+14. `.env.example`
+
+Create additional files only when justified.
+
+Keep documentation synchronized with actual implementation.
+
+---
+
+# PART 13 — HOW YOU MUST WORK
+
+Follow these rules strictly:
+
+1. Inspect before modifying.
+2. Never assume that a documented feature is implemented.
+3. Never delete existing architecture decisions without documenting the reason.
+4. Never silently change financial risk parameters.
+5. Never fabricate test results.
+6. Never use mock data as live data.
+7. Never implement live trading before Demo and release gates.
+8. Never weaken risk controls to make tests pass.
+9. Never prioritize visual design over engine correctness.
+10. Never make unnecessary architecture complexity.
+11. Prefer sound engineering decisions over repeatedly asking the owner about routine technical details.
+12. Clearly identify decisions that genuinely require owner approval.
+13. Keep all work reproducible and version-controlled.
+14. Maintain backward compatibility where reasonable and document breaking changes.
+15. Use small, reviewable implementation steps.
+
+If a requirement is ambiguous, document the ambiguity, select the safest defensible engineering default where possible, and identify any decision that requires explicit owner approval.
+
+Do not claim the entire project is complete merely because one phase is complete.
+
+Do not modify the default `main` branch directly.
+
+Use a dedicated development branch and provide a clear change summary.
+
+---
+
+# PART 14 — IMMEDIATE EXECUTION INSTRUCTION
+
+Start with Phase 0.
+
+Do not immediately attempt to generate the entire software platform.
+
+Your first response must contain:
+
+1. Confirmation of repository access.
+2. Actual repository structure.
+3. Architecture and implementation gap analysis.
+4. Corrected readiness findings.
+5. Existing code defects.
+6. Missing subsystems.
+7. Dependency graph.
+8. Recommended implementation sequence.
+9. Critical technical decisions.
+10. Owner decisions that cannot responsibly be assumed.
+11. A concrete Phase 1 implementation plan.
+
+Do not claim to have modified files or executed tests unless those actions actually occurred.
+
+After Phase 0 is complete, present the findings and wait for approval before beginning broad implementation.
+
+Once approval is granted, execute one phase at a time, update documentation, run tests, report evidence, and proceed only when the phase exit criteria are satisfied.
+
+The ultimate objective is a reliable, autonomous, risk-controlled MT5 investment and trading platform — not merely a visually impressive dashboard or a collection of code files.
+
+**Engineering correctness and capital protection are the highest priorities.**
