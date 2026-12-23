@@ -1,3 +1,5 @@
+> **اعلامیه هم‌ترازی معماری (Document Hierarchy Notice — v1.2):** این سند با نقشه راه رسمی ۷ فازی (`ADR-0001` و `docs/development/AFTS_Implementation_Roadmap.md`) هم‌تراز شده است. برای جزئیات دقیق محاسبات `Decimal`، `Atomic Reservation`، `Dual Drawdown`، ماتریس ۱۳ وضعیت `P8`، و مدل تهدید `IFC-07` به اسناد Canonical در `docs/architecture/` مراجعه شود.
+
 # AFTS Master Software Development Prompt
 
 ## Gemini / Google AI Studio --- نسخه 1.1
@@ -103,7 +105,7 @@ Repository را بررسی کن. ماژول خالی و نمایشی نساز. �
 تست موجود را برای سبز شدن Build حذف یا تضعیف نکن. کد غیرمرتبط را
 بازنویسی نکن. تغییرات را کوچک و قابل Rollback نگه دار.
 
-# 8. Phase 0 -- Foundation
+# 8. Phase 1 -- Engineering Foundation & Governance Infrastructure
 
 پیاده‌سازی: - Repository foundation - Python package - Frontend
 foundation - Configuration validation - Environment management -
@@ -116,7 +118,7 @@ Acceptance: - Application starts. - Database health verified. -
 Configuration validation works. - Tests execute. - CI executes. - No
 secret committed. - Startup/shutdown controlled.
 
-# 9. Phase 1 -- MT5 Read-only Gateway
+# 9. Phase 2 -- MT5 Read-only Gateway & Broker Intelligence (P1.5)
 
 اولین اولویت، ارتباط واقعی و Read-only با MT5 است. هنوز معامله خودکار را
 فعال نکن.
@@ -157,7 +159,7 @@ rejected. - Duplicate messages detected. - Python disconnect detected. -
 EA does not block terminal. - Reconnect tested. - No order can be
 placed.
 
-# 10. Phase 2 -- Broker Discovery, Mandate, Risk and Ledger
+# 10. Phase 3 -- Investment Mandate, Risk Authority & Canonical Ledger (P0, P7, P9)
 
 P1.5: - Extract actual account and symbol properties. - Build Broker
 Capability Profile. - Version the profile. - Detect specification
@@ -202,7 +204,7 @@ Deposits and withdrawals must not be classified as trading P&L.
 Acceptance: all RSK, LOT, CFG and accounting tests in the architecture
 document.
 
-# 11. Phase 3 -- Execution Engine
+# 11. Phase 4 -- Execution, Emergency Protection & Recovery (P8 + P14)
 
 Implement formal Order State Machine.
 
@@ -218,7 +220,7 @@ Unknown status must trigger reconciliation, never blind retry.
 
 Broker execution is authoritative for filled volume and price.
 
-# 12. Phase 4 -- Portfolio and Strategy Engine
+# 12. Phase 5C & 5D -- Strategy Engine & Portfolio Construction (P4, P5)
 
 Create typed Strategy Signal contract.
 
@@ -234,7 +236,7 @@ Stress risk - Risk budget
 
 P5 proposes; P7 approves or rejects.
 
-# 13. Phase 5 -- Market Intelligence and AI
+# 13. Phase 5A, 5B & 5E -- Data Quality, Market Intelligence & AI (P1, P2, P3)
 
 Implement: - Trend - Momentum - Volatility - Market structure -
 Liquidity proxies - Multi-timeframe - Correlation - Event risk - Regime
@@ -248,7 +250,7 @@ Uncalibrated confidence must not be presented as a true probability.
 LLM cannot: - Change Mandate - Increase risk limits - Place orders -
 Bypass P7 - Modify emergency policy - Authorize Live
 
-# 14. Phase 6 -- FTAI
+# 14. Phase 5F -- FTAI Advisory Intelligence (P6)
 
 Implement eight advisory roles defined in architecture.
 
@@ -259,7 +261,7 @@ Independent Challenge must critique the other advisors.
 
 Unified Assessment has no execution authority.
 
-# 15. Phase 7 -- Dashboard
+# 15. Phase 6 -- Operational Governance & Final Persian UI (P10–P15)
 
 Implement actual-data dashboard pages: - Overview - Account - Market
 Monitor - Strategies - Portfolio - Risk Center - Orders - Positions -
@@ -274,7 +276,7 @@ Report - Reconciliation - View Logs
 
 All commands require backend authorization and audit.
 
-# 16. Phase 8 -- Reliability and Recovery
+# 16. Phase 4 & Phase 6 -- Reliability, Recovery & DR (P14)
 
 Test: - Python crash - EA crash - MT5 crash - Windows restart - Internet
 loss - Broker disconnect - Database failure - Unknown order - Partial
@@ -283,7 +285,7 @@ SL - Emergency event - Backup restore
 
 Do not resume new trades before successful reconciliation.
 
-# 17. Phase 9 -- Research and Demo
+# 17. Phase 5G & Phase 7 -- Research Validation & 90-Day Demo Qualification
 
 Implement: - Historical data ingestion - Backtesting - OOS -
 Walk-forward - Purged/embargo - Monte Carlo - Cost sensitivity -

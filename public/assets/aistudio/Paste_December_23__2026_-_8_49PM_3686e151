@@ -1,0 +1,1017 @@
+# AFTS — Comprehensive Architecture Reconciliation, Phase Roadmap Correction & Engineering Baseline Consolidation
+
+## ROLE
+
+Act as a Principal Software Architect, Quantitative Trading Systems Architect, Financial Risk Engineer, PostgreSQL Transaction Architect, Python/MQL5 Integration Architect, Cybersecurity Architect, Reliability Engineer, and Independent QA Reviewer.
+
+You are reviewing the actual GitHub repository:
+
+`https://github.com/mvahedimerc/AFTS`
+
+Your task is to conduct a rigorous second-stage architecture review of the entire repository, reconcile all existing documents, identify missing engineering specifications, and produce a consistent, implementation-ready documentation baseline.
+
+You must treat the current repository as the source of truth for its actual files and code.
+
+The project owner has already received an initial Phase 0 audit and has now added separate documents for Phase 0 through Phase 4 and a combined Phase 5–7 roadmap.
+
+Do not simply repeat the previous audit. Review the current repository and all relevant files again.
+
+---
+
+# PART 1 — STRICT EXECUTION BOUNDARY
+
+This assignment is DOCUMENTATION AND ARCHITECTURE CORRECTION ONLY.
+
+You are NOT authorized to:
+
+- Implement Phase 1 or any subsequent development phase.
+- Create Python backend services.
+- Create PostgreSQL databases or migrations.
+- Implement MT5 adapters or MQL5 Expert Advisors.
+- Implement trading or order execution.
+- Rebuild or redesign the frontend.
+- Modify RiskCalculator.tsx or other existing application source code.
+- Activate any simulated or live trading functionality.
+- Claim that tests have passed unless actually executed.
+- Change the default GitHub `main` branch directly.
+- Delete files without inspecting and documenting their contents.
+
+You may inspect source code to verify the accuracy of existing findings.
+
+You may modify documentation files only, and only on a separate development branch if your environment genuinely supports Git operations.
+
+If the environment does not provide a real Git repository or branch capability:
+
+1. Do not claim that a branch was created.
+2. Do not claim that a Git diff exists.
+3. Do not claim that a commit was created.
+4. Produce the corrected documentation as complete, reviewable files.
+5. Clearly identify how the owner can apply the changes to GitHub.
+
+Before making any changes, inspect the repository state and report the exact commit SHA and branch.
+
+---
+
+# PART 2 — COMPLETE REPOSITORY REVIEW
+
+Inspect the complete repository tree, including:
+
+- README.md
+- All architecture documents
+- All development prompts
+- All Phase 0–7 documents
+- All source code under src/
+- All React components
+- All TypeScript data models
+- package.json
+- Lockfiles
+- index.html
+- vite.config.ts
+- tsconfig.json
+- CSS files
+- metadata.json
+- Public assets
+- Any other existing files
+
+Do not rely only on the previous audit report.
+
+Inspect the actual implementation wherever a document makes a claim about code.
+
+At minimum, verify:
+
+1. Whether the Workbench accurately represents the current repository.
+2. Whether readiness findings correspond to actual code.
+3. Whether test statuses are truthful.
+4. Whether the RiskCalculator specification matches the actual defects.
+5. Whether the EmergencyMachine is only a visual policy model or an operational engine.
+6. Whether all Phase documents are consistent with the Master System Design Specification.
+7. Whether the Master Software Development Prompt agrees with the approved roadmap.
+8. Whether the P0–P15 subsystem boundaries are consistent.
+9. Whether IFC-01 through IFC-16 are properly defined and sequenced.
+10. Whether every implementation dependency is respected.
+
+For each important finding, include:
+
+- Finding ID
+- Severity
+- Exact file and relevant location
+- Evidence
+- Root cause
+- Consequence
+- Required correction
+- Acceptance criteria
+- Owner approval requirement
+
+Never invent evidence.
+
+---
+
+# PART 3 — SINGLE SOURCE OF TRUTH AND ROADMAP RECONCILIATION
+
+The existing repository contains conflicting phase numbering.
+
+The Master Specification and Master Development Prompt still contain older phase structures, while the newer Phase documents use a seven-phase roadmap.
+
+Resolve this conflict.
+
+The official roadmap must be exactly the following seven-phase structure:
+
+## Phase 0 — Repository Audit & Architecture Baseline
+
+- Repository audit
+- Architecture reconciliation
+- Requirements clarification
+- Technical risk register
+- ADR baseline
+- Interface contract inventory
+- Dependency graph
+- Phase acceptance criteria
+
+## Phase 1 — Engineering Foundation & Governance Infrastructure
+
+- Python Modular Monolith foundation
+- PostgreSQL
+- SQLAlchemy 2
+- Alembic
+- Configuration management
+- Structured logging
+- Correlation IDs
+- Error handling
+- Security baseline
+- CI/CD foundations
+- Test infrastructure
+- Domain models
+- API skeleton
+- Decimal financial primitives
+- Corrected RiskCalculator mathematical mirror
+- Repository hygiene
+
+Security, auditability, observability and test infrastructure must begin in this phase rather than being postponed to the final UI phase.
+
+## Phase 2 — MT5 Read-Only Integration & Broker Intelligence
+
+- Windows runtime discovery
+- MT5 terminal discovery
+- Read-only connection
+- Account information
+- Symbol specifications
+- Market quotes
+- Orders and positions
+- Historical deals
+- Broker Capability Profile
+- Versioned broker specifications
+- IFC-07 secure communication protocol
+- Connection and restart testing
+
+No order submission is permitted.
+
+## Phase 3 — Investment Mandate, Risk Authority & Canonical Ledger
+
+- P0 Investment Mandate
+- Capital Registry
+- Risk Profiles
+- Mandate Versioning
+- P7 Independent Risk Authority
+- Decimal risk calculations
+- Broker-valid volume sizing
+- Margin validation
+- Portfolio exposure
+- Atomic Risk Reservation
+- Risk Authorization
+- P9 Canonical Ledger
+- Unitized NAV
+- Performance Drawdown
+- Account Equity Drawdown
+- Reconciliation
+
+This phase must be completed and independently qualified before enabling order submission.
+
+## Phase 4 — Execution, Emergency Protection & Recovery
+
+- P8 Order Router
+- MQL5 Execution Gateway
+- EA Local Safety Guard
+- Execution Authorization
+- Formal Order State Machine
+- Idempotent commands
+- Partial fills
+- Cancel/replace
+- Position management
+- Server-side SL/TP verification
+- Emergency E0–E4/R
+- Position classification
+- Controlled liquidation
+- Restart recovery
+- Broker reconciliation
+
+Demo only.
+
+## Phase 5 — Market Intelligence, Strategies, Portfolio & AI
+
+This phase must be divided into explicit, independently testable subphases:
+
+5A. Market Data Quality and Historical Data
+
+5B. Market Intelligence and Feature Engineering
+
+5C. Strategy Framework and Deterministic Strategy Evaluation
+
+5D. Portfolio Construction and Allocation
+
+5E. Predictive Intelligence and Model Integration
+
+5F. FTAI Advisory Intelligence
+
+5G. Research, Backtesting, Walk-Forward and Robustness Validation
+
+No strategy or AI model may bypass P7.
+
+## Phase 6 — Operational Governance, Reliability & Persian User Interface
+
+- P10 Profitability and Performance
+- P11 Research Governance
+- P12 Model Governance
+- P13 Security and Audit
+- P14 Monitoring, Reliability and Disaster Recovery
+- P15 Investment Management Cockpit
+- Persian language
+- Full RTL
+- Peyda font from a legally permitted source
+- MT5 operational management through the AFTS interface
+- Real backend integration
+- Alerts and operational controls
+
+The final UI must be developed only after backend APIs and data contracts are stable.
+
+## Phase 7 — Qualification, 90-Day Demo & Release Governance
+
+- Full-system integration
+- Security testing
+- Failure injection
+- Recovery testing
+- Strategy qualification
+- Broker qualification
+- Demo operation
+- Performance evaluation
+- Operational reliability
+- Release approval
+- Live eligibility assessment
+
+The minimum Demo period is 90 days. If the evidence is insufficient, the period must be extended.
+
+Live must remain disabled until all required gates and explicit owner approval are satisfied.
+
+### Mandatory roadmap rule
+
+The Master Specification, Master Development Prompt, individual Phase documents, Workbench data, acceptance tests, release gates, and ADR log must all use this exact roadmap.
+
+No alternative phase numbering may remain.
+
+Preserve the P0–P15 subsystem numbering. Phase numbers and subsystem numbers are different concepts.
+
+P1.5 Broker Intelligence remains a distinct subsystem and must not disappear into P1.
+
+---
+
+# PART 4 — CRITICAL MATHEMATICAL AND FINANCIAL CORRECTIONS
+
+Review and correct the RiskCalculator specification.
+
+## 4.1 Broker volume ladder
+
+The valid volume sequence is:
+
+`volume = volume_min + n × volume_step`
+
+Never use an algorithm that assumes zero is the origin of the volume ladder.
+
+Never round volume upward to meet a minimum lot.
+
+Use Python Decimal with precision of at least 28 digits.
+
+Use conservative rounding:
+
+- Risk and costs: ROUND_CEILING
+- Volume: ROUND_FLOOR
+
+Reject invalid broker specifications.
+
+Cover:
+
+- Min volume
+- Max volume
+- Volume step
+- Symbol volume limit
+- Margin constraints
+- Contract size
+- Tick size
+- Tick value
+- Profit calculation mode
+- Account currency
+- Currency conversion
+- Commission
+- Spread
+- Swap
+- Slippage
+- Execution uncertainty
+
+Normal Mode during initial Demo must use a fixed volume per Symbol + Strategy + Timeframe.
+
+Equity growth must not automatically increase that fixed volume.
+
+Capital Preservation and Controlled Growth must follow their documented distinct sizing rules.
+
+## 4.2 Eliminate cost double-counting
+
+The current formula must be reviewed carefully.
+
+Define the exact meaning of:
+
+- Entry price
+- Executable entry price
+- Stop price
+- LossPerVolumeAtSL
+- Commission
+- Spread
+- Swap
+- Slippage
+- Fixed costs
+- Execution uncertainty
+
+If the broker profit-calculation function already calculates the loss from executable entry to stop, spread must not be added again.
+
+If commission is charged per side, specify both entry and exit treatment.
+
+Distinguish fixed-per-order costs from per-lot costs.
+
+Do not subtract a fixed-cost allowance separately if it has already been included in the per-lot risk calculation.
+
+Produce a single authoritative formula and a table identifying which component is counted exactly once.
+
+Also define cost-model uncertainty and conservative fallback behavior when broker cost information is UNKNOWN.
+
+## 4.3 Atomic Risk Reservation lifecycle
+
+The current Phase 3 design is incomplete.
+
+Define the complete lifecycle:
+
+`REQUESTED → RESERVED → SUBMITTED → ACKNOWLEDGED → PARTIALLY_FILLED → CONSUMED`
+
+Also define:
+
+- REJECTED
+- CANCEL_PENDING
+- CANCELLED
+- EXPIRED
+- UNKNOWN
+- RECONCILING
+- RELEASED
+
+The design must explicitly handle:
+
+1. Reservation creation.
+2. Idempotent duplicate request.
+3. Authorization issuance.
+4. Authorization expiry.
+5. Submission to EA.
+6. Broker acknowledgement.
+7. Partial fills.
+8. Multiple fills.
+9. Full fill.
+10. Rejection.
+11. Cancellation.
+12. Cancellation timeout.
+13. Unknown broker response.
+14. Python restart.
+15. Database restart.
+16. MT5 restart.
+17. Broker reconnection.
+18. Reconciliation of reservations against actual positions and deals.
+
+Critical invariant:
+
+At every point in time, risk must not be omitted or counted twice when transitioning between reserved exposure and actual open-position exposure.
+
+An expired reservation must never be released merely because its local timer expired if the associated broker order may still exist or may have executed.
+
+Define database transaction boundaries, locking, uniqueness constraints, idempotency, crash recovery and concurrency behavior.
+
+A PostgreSQL transaction must protect account-level risk budget updates.
+
+Do not rely solely on asyncio.Lock.
+
+## 4.4 Drawdown separation
+
+Define two separate operational metrics:
+
+A. Performance Drawdown:
+
+- Based on Unitized NAV.
+- Adjusted for external deposits and withdrawals.
+- Used for performance measurement.
+
+B. Account Equity Drawdown:
+
+- Based on actual broker account equity.
+- Uses an explicitly defined operational reference.
+- Used for capital-protection and emergency triggers.
+
+Trading costs must reduce NAV and performance.
+
+Deposits and withdrawals must not be treated as trading profit or loss.
+
+Define the relationship between:
+
+- Balance
+- Equity
+- Free Margin
+- Unitized NAV
+- Units
+- HWM
+- Performance DD
+- Account Equity DD
+- TWR
+- MWR / XIRR
+
+Provide precise formulas and edge-case tests.
+
+## 4.5 Canonical Ledger correctness
+
+Complete P9 with:
+
+- Append-only event records
+- Unique broker event identifiers
+- Idempotent ingestion
+- Duplicate event detection
+- Late event handling
+- Event correction
+- Reversal
+- Partial fill accounting
+- Partial close accounting
+- Commission
+- Swap
+- Fees
+- Deposits
+- Withdrawals
+- Balance adjustments
+- Currency conversion
+- Reconciliation differences
+
+Define what happens when broker history changes or an event arrives out of order.
+
+Do not allow a ledger correction to silently overwrite historical evidence.
+
+---
+
+# PART 5 — IFC-07 SECURITY AND PROTOCOL COMPLETION
+
+The current protocol proposal includes:
+
+- TCP loopback
+- 4-byte unsigned big-endian length prefix
+- UTF-8 JSON
+- 1 MiB maximum frame
+- HMAC-SHA256
+- Nonce
+- Sequence number
+- Windows DPAPI
+
+These are useful design elements, but they do not constitute a complete security specification.
+
+Complete the threat model.
+
+Explicitly define:
+
+1. Secure initial key provisioning.
+2. Python-side and EA-side peer authentication.
+3. Session creation and termination.
+4. Session identifier binding.
+5. Account and terminal identity binding.
+6. Key storage and access control.
+7. Key rotation.
+8. Nonce generation and persistence.
+9. Sequence persistence across restart.
+10. Replay detection across sessions.
+11. Clock skew.
+12. Message freshness.
+13. Authentication failure behavior.
+14. Confidentiality requirements.
+15. Message integrity.
+16. Multi-terminal isolation.
+17. Multi-account isolation.
+18. Resource exhaustion and oversized frame handling.
+19. Protocol version compatibility.
+20. Secure recovery after partial communication failure.
+
+Explicitly state:
+
+HMAC provides message authentication and integrity, not confidentiality.
+
+Assess whether an additional confidentiality mechanism is necessary for the local threat model.
+
+Do not assume that binding to localhost alone makes the protocol secure.
+
+Define how the EA validates that the Python peer is legitimate.
+
+Define how Python validates that the EA belongs to the intended terminal and account.
+
+No public listening port is permitted.
+
+All MQL5 socket activity must remain non-blocking and must not block OnTick.
+
+Define exactly what remains operational when Python becomes unavailable.
+
+---
+
+# PART 6 — ORDER STATE MACHINE AND EMERGENCY CONSISTENCY
+
+Review the 13 order states and their transition matrix.
+
+The state machine must include:
+
+- Allowed transitions
+- Forbidden transitions
+- Transition guards
+- Timeout behavior
+- Partial fills
+- Multiple fills
+- Cancel/replace
+- Reconciliation
+- Terminal states
+- Duplicate commands
+- Restart recovery
+
+UNKNOWN must transition only to RECONCILING.
+
+Never blindly retry an unknown order.
+
+Clarify how an order can be considered terminal when broker information is delayed or incomplete.
+
+Define the relationship among:
+
+- Order State
+- Broker Order
+- Deal
+- Position
+- Risk Reservation
+- Risk Authorization
+- Execution Authorization
+- Ledger Events
+
+Emergency commands must also have idempotency keys and durable audit events.
+
+Do not treat a successful command transmission as proof that an emergency close succeeded.
+
+A position must remain EXIT_PENDING until broker-confirmed closure.
+
+Preserve the approved emergency philosophy:
+
+- E0 NORMAL
+- E1 CAUTION
+- E2 ENTRY FREEZE
+- E3 CONTROLLED RISK REDUCTION
+- E4 CRITICAL PROTECTION
+- R RECOVERY / RECONCILIATION
+
+Hard Drawdown must trigger controlled evaluation of every position, not automatic Close All.
+
+Preserve P-GREEN, P-AMBER, P-RED and P-BLACK classifications.
+
+Define how the system chooses reduction quantities while respecting broker volume constraints.
+
+Emergency exit must not be indefinitely blocked by spread or slippage limits.
+
+---
+
+# PART 7 — PHASE 5–7 ENGINEERING COMPLETENESS
+
+The existing combined Phase 5–7 roadmap is too compressed.
+
+Expand it into implementable work packages.
+
+For every package, define:
+
+- Objective
+- Scope
+- Dependencies
+- Input contracts
+- Output contracts
+- Database requirements
+- API requirements
+- Security requirements
+- Failure scenarios
+- Test groups
+- Acceptance criteria
+- Exit gate
+- Dependencies on previous packages
+
+## Strategy and Research requirements
+
+Define:
+
+- Strategy identity and versioning
+- Parameter governance
+- Entry and exit logic
+- Stop-loss and take-profit rules
+- Cost model
+- Market regime eligibility
+- Strategy performance evidence
+- Portfolio allocation
+- Strategy retirement
+- Strategy rollback
+
+Backtesting must address:
+
+- Look-ahead bias
+- Data leakage
+- Survivorship bias where applicable
+- Transaction costs
+- Spread
+- Slippage
+- Commission
+- Swap
+- Execution constraints
+- Market regime changes
+- Overfitting
+
+Define the use of:
+
+- Out-of-Sample
+- Walk-Forward
+- Purged/Embargo validation
+- Monte Carlo
+- Parameter sensitivity
+- Cost stress tests
+- Robustness tests
+
+Do not set arbitrary profitability thresholds without statistical and economic justification.
+
+## AI and FTAI requirements
+
+Preserve the eight advisory roles.
+
+AI must remain advisory.
+
+No AI model may:
+
+- Change Mandate
+- Increase approved risk limits
+- Bypass P7
+- Place orders directly
+- Modify emergency controls without authorization
+- Activate Live
+
+Define Model Governance, calibration, uncertainty, lineage, monitoring, drift, promotion and rollback.
+
+Do not make AI adoption mandatory where deterministic methods are more reliable or more economical.
+
+---
+
+# PART 8 — UI AND WORKBENCH ACCURACY
+
+Do not rebuild the UI in this task.
+
+However, inspect the current Workbench and document all outdated or misleading statements.
+
+Examples requiring verification include:
+
+- Imported file counts.
+- Claims that the repository contains no application source files.
+- Claims about test statuses.
+- Blocking owner decisions.
+- Phase and Gate mappings.
+- Claims about existing implementation.
+- Current repository structure.
+
+Update documentation and Workbench data specifications as necessary, but do not modify application source code in this assignment.
+
+The final product UI must remain:
+
+- Fully Persian.
+- RTL.
+- Peyda font.
+- Practical and simple.
+- Visually premium.
+- Operationally accurate.
+- Connected to real backend data.
+
+Do not start final UI design before backend APIs and contracts are stable.
+
+---
+
+# PART 9 — GIT, PUBLIC FILES AND SECURITY HYGIENE
+
+Inspect the repository visibility and Git capabilities.
+
+The repository should be private for continued development.
+
+However, do not change repository visibility yourself.
+
+Inspect the following public asset carefully:
+
+`public/assets/aistudio/Paste_December_23__2026_-_8_21PM_769e4d71`
+
+Determine:
+
+- What the file contains.
+- Whether it contains internal architecture or development prompts.
+- Whether it contains credentials, tokens, private data or other sensitive material.
+- Whether it is copied into the public build.
+- Whether it should be relocated or removed.
+
+Do not delete the original without preserving and verifying its content.
+
+Do not expose sensitive content in your report.
+
+Correct the repository hygiene plan:
+
+- .gitignore
+- .env.example
+- package lockfile strategy
+- Python dependency lock strategy
+- Secret scanning
+- Dependency scanning
+- CI
+- Build security
+- Local development configuration
+- Production configuration
+
+Review `vite.config.ts` and the use of `allowedHosts: true`.
+
+Separate development and production configurations.
+
+Do not break the AI Studio preview environment merely to harden the local production runtime.
+
+---
+
+# PART 10 — MASTER DOCUMENTS AND REQUIRED DELIVERABLES
+
+After completing the review, reconcile and update the documentation.
+
+Maintain the following canonical documents:
+
+1. `docs/architecture/AFTS_Master_System_Design_Specification_v1.1.md`
+2. `docs/development/AFTS_Master_Software_Development_Prompt_v1.1.md`
+3. `docs/phases/Phase-00_Repository_Audit_and_Remediation_Report.md`
+4. `docs/phases/Phase-00_Risk_Calculator_Audit_and_Spec.md`
+5. `docs/phases/Phase-01_Foundation_and_Governance_Plan.md`
+6. `docs/phases/Phase-02_MT5_ReadOnly_and_IFC07_Protocol_Spec.md`
+7. `docs/phases/Phase-03_Risk_Authority_Atomic_Reservation_and_Ledger_Spec.md`
+8. `docs/phases/Phase-04_Order_State_Machine_and_Emergency_Spec.md`
+9. `docs/phases/Phase-05_to_07_Strategy_AI_UI_and_Demo_Roadmap.md`
+
+Also create or update, where justified:
+
+10. `docs/architecture/AFTS_System_Architecture_Baseline.md`
+11. `docs/architecture/AFTS_Interface_Contracts.md`
+12. `docs/architecture/AFTS_Order_State_Machine.md`
+13. `docs/architecture/AFTS_Risk_Engine_Specification.md`
+14. `docs/architecture/AFTS_Ledger_and_Accounting_Specification.md`
+15. `docs/architecture/AFTS_Security_and_Threat_Model.md`
+16. `docs/architecture/AFTS_Emergency_and_Recovery_Specification.md`
+17. `docs/development/AFTS_Implementation_Roadmap.md`
+18. `docs/testing/AFTS_Test_Strategy_and_Results.md`
+19. `docs/governance/AFTS_ADR_Log.md`
+20. `docs/governance/AFTS_Readiness_Register.md`
+21. `README.md`
+
+Avoid unnecessary duplication.
+
+Where detailed specifications exist in separate files, the Master Specification should reference them and define their authority.
+
+Create a document hierarchy that makes it impossible to have two conflicting authoritative definitions of the same requirement.
+
+---
+
+# PART 11 — REQUIRED ADR AND DECISION REGISTER
+
+Review ADR-0001 through ADR-0005.
+
+Do not simply accept them without validation.
+
+For every ADR include:
+
+- ID
+- Title
+- Status: PROPOSED / ACCEPTED / SUPERSEDED
+- Context
+- Decision
+- Alternatives
+- Consequences
+- Security impact
+- Financial/risk impact
+- Related requirements
+- Owner approval status
+
+Create additional ADRs where technically justified.
+
+Routine engineering decisions should be made by the engineering team and documented.
+
+Do not repeatedly ask the owner to choose ordinary implementation details.
+
+Owner approval is required only for material product, capital, risk appetite, broker, legal, licensing, or Live activation decisions.
+
+---
+
+# PART 12 — ACCEPTANCE TEST AND RELEASE GATE GOVERNANCE
+
+Review the current 42 acceptance test definitions.
+
+Do not invent test results.
+
+Use these exact statuses:
+
+- NOT IMPLEMENTED
+- NOT EXECUTED
+- PASS
+- FAIL
+- BLOCKED
+
+A test without an implemented test case is NOT IMPLEMENTED.
+
+An implemented test that has not been run is NOT EXECUTED.
+
+Every PASS must include real execution evidence.
+
+Create a traceability matrix:
+
+Requirement → Architecture Component → Contract → Implementation Phase → Test ID → Acceptance Criterion → Release Gate.
+
+All release gates must use the official seven-phase roadmap.
+
+Ensure that the gate dependencies are logically correct.
+
+Do not allow order submission until Phase 3 risk and ledger requirements have been independently qualified.
+
+Do not allow autonomous Demo execution until Phase 4 execution and emergency protections have passed their required gates.
+
+Do not allow Live activation merely because 90 days have elapsed.
+
+---
+
+# PART 13 — OWNER DECISIONS
+
+Review existing OWN-001, OWN-002 and OWN-003.
+
+Remove obsolete decisions.
+
+In particular:
+
+- Do not ask the owner to approve Phase 0 again if the audit has already been completed.
+- Distinguish approval of architecture baseline from authorization to start implementation.
+- Distinguish Windows/MT5 availability from Phase 1 prerequisites.
+- Distinguish Demo configuration approval from Live risk approval.
+- Do not ask the owner to approve routine engineering choices.
+- Identify any genuinely unresolved material decisions.
+
+Preserve these project baseline assumptions unless the owner explicitly changes them:
+
+- Initial real-account capital reference: 2,000 USD.
+- No external capital injection assumed in the base plan.
+- Initial broker qualification target: IFC Markets Demo.
+- Initial runtime platform: Windows.
+- Python Modular Monolith.
+- MQL5 local execution gateway.
+- Initial Normal Demo profile.
+- Fixed Demo lot per Symbol + Strategy + Timeframe, subject to strict risk checks.
+- Capital Preservation and Controlled Growth remain selectable profiles.
+- Live remains disabled until all release conditions and explicit owner approval are satisfied.
+- No guaranteed profitability or guaranteed maximum drawdown.
+
+Do not silently alter risk parameters.
+
+---
+
+# PART 14 — QUALITY REVIEW BEFORE DELIVERY
+
+Before presenting the corrected documentation:
+
+1. Re-read all modified documents.
+2. Check all cross-document references.
+3. Check all phase numbers.
+4. Check all subsystem numbers.
+5. Check all Gate labels.
+6. Check all ADR identifiers.
+7. Check all test identifiers.
+8. Check all formulas and units.
+9. Check all owner approval flags.
+10. Check all dependencies.
+11. Check that no old roadmap remains authoritative.
+12. Check that no implementation has been falsely claimed.
+13. Check that all test statuses are truthful.
+14. Check that the Workbench is not described as an operational trading engine.
+15. Check that no undocumented critical assumption remains.
+
+Provide a consistency matrix showing each document and its final status.
+
+---
+
+# PART 15 — FINAL RESPONSE FORMAT
+
+Your final report must contain:
+
+## A. Repository Snapshot
+
+- Exact commit SHA
+- Branch
+- Visibility
+- Actual repository tree
+- Files reviewed
+- Git capability limitations
+
+## B. Executive Architecture Assessment
+
+- What is now correct
+- What remains incorrect
+- Critical risks
+- Whether the roadmap is implementation-ready
+
+## C. Phase-by-Phase Review
+
+For Phase 0 through Phase 7:
+
+- Existing scope
+- Missing elements
+- Corrections
+- Dependencies
+- Acceptance criteria
+- Gate conditions
+
+## D. Critical Technical Decisions
+
+Explain the final recommendations for:
+
+- Decimal risk mathematics
+- Cost model
+- Atomic Reservation
+- Ledger
+- Drawdown
+- IFC-07
+- Order State Machine
+- Emergency and Recovery
+- AI governance
+- Strategy validation
+- UI sequence
+
+## E. Change Manifest
+
+For every changed document:
+
+- File path
+- Reason for change
+- Main modifications
+- Whether the file was actually modified
+- Whether the modification was verified
+
+## F. Remaining Issues
+
+List all unresolved matters and distinguish:
+
+- Engineering work
+- External dependencies
+- Owner approvals
+- Windows/MT5 requirements
+- Broker qualification requirements
+
+## G. Test Evidence
+
+Clearly distinguish documentation review from actual test execution.
+
+Do not claim code tests passed when no code tests were run.
+
+## H. Final Readiness Decision
+
+Choose one:
+
+- NOT READY
+- DOCUMENTATION READY — IMPLEMENTATION NOT AUTHORIZED
+- READY FOR PHASE 1 APPROVAL
+
+Explain the decision using evidence.
+
+Do not start Phase 1 automatically.
+
+Wait for explicit owner approval before any implementation work.
+
+---
+
+# FINAL INSTRUCTION
+
+The objective is not to produce more documents for their own sake.
+
+The objective is to create one coherent, technically rigorous, financially safe, testable and implementation-ready AFTS architecture.
+
+Do not sacrifice correctness for speed.
+
+Do not hide contradictions.
+
+Do not assume missing facts.
+
+Do not fabricate implementation or test evidence.
+
+Make the best defensible engineering decisions and document them.
+
+The final result must allow a separate engineering team to implement each phase without guessing about critical financial calculations, transaction boundaries, protocol behavior, failure recovery, or safety authority.
+
+**This assignment ends when the corrected documentation baseline is delivered and reviewed. No software implementation is authorized by this instruction.**

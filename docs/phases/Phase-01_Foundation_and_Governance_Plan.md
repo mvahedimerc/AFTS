@@ -1,69 +1,68 @@
-# Phase 1 — برنامه اجرایی Foundation و حاکمیت معماری
+# Phase 1 — برنامه اجرایی Engineering Foundation (منطبق با نقشه راه رسمی ۷ فازی)
 
-**وضعیت:** برنامه آماده تصویب — اجرا نشده (`Gate A: BLOCKED`).
-**پیش‌نیاز:** تأیید مالک بر گزارش‌های `Phase-00` و تعیین روش مدیریت Git (`ARR-012`).
-
----
-
-## 1. تصمیم‌های معماری قفل‌شده (ADR Log پیشنهادی)
-
-| کد | موضوع | تصمیم مهندسی |
-|---|---|---|
-| `ADR-0001` | نقشه راه واحد (رفع `CNF-001`) | ترتیب رسمی ۷ فاز: `0 Audit` → `1 Foundation` → `2 MT5 Read-only` → `3 Risk & Ledger` → `4 Execution & Emergency` → `5 Strategy/Portfolio/AI` → `6 Governance + Persian UI` → `7 90-day Demo`. |
-| `ADR-0002` | محاسبات مالی و حجم | `decimal.Decimal` با `ROUND_FLOOR` برای حجم و `ROUND_CEILING` برای ریسک/هزینه؛ نردبان `MinVolume + n × VolumeStep`. |
-| `ADR-0003` | همزمانی Atomic Risk Reservation | تراکنش PostgreSQL با `SELECT ... FOR UPDATE` روی `account_risk_state` + `idempotency_key UNIQUE`؛ ممنوعیت اتکای تنها به `asyncio.Lock`. |
-| `ADR-0004` | پروتکل `Python–MQL5` (`IFC-07`) | Loopback `127.0.0.1` + `4-byte uint32 BE` + UTF-8 JSON (max 1 MiB) + `HMAC-SHA256` + Rotating Nonce + Windows DPAPI. |
-| `ADR-0005` | حسابداری Cashflow-Adjusted | `Unitized NAV` + `TWR` برای Drawdown و `MWR (XIRR)` جداگانه؛ Append-only `ledger_events`. |
+**وضعیت:** آماده بررسی مالک پس از تأیید Baseline Phase 0 — **هنوز اجرا نشده است.**
+**پیش‌نیاز:** تصویب صریح Baseline Phase 0 (`Gate A`) و مشخص‌شدن نحوه همگام‌سازی Git (`ARR-012`).
 
 ---
 
-## 2. ساختار هدف مخزن در Phase 1 (Python Modular Monolith)
+## 1. دامنه دقیق Phase 1 (شامل پایه‌های Observability و Recovery)
 
-```text
-AFTS/
-├── pyproject.toml                (Python 3.12+, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic, pytest, ruff, mypy)
-├── .gitignore                    (حفاظت از .env, DB, logs, keys, MT5 data)
-├── .env.example                  (بدون هیچ Secret)
-├── .github/workflows/ci.yml      (ruff, mypy, pytest, tsc, vitest, secret scan)
-├── apps/
-│   └── api/                      (FastAPI app: /health, /ready, Correlation ID middleware, error handlers)
-├── core/
-│   ├── config/                   (Pydantic Settings validation, fail-closed startup)
-│   ├── logging/                  (Structured JSON logging + secret redaction + correlation_id)
-│   ├── domain/                   (Typed Decimal value objects, UTC timestamps, UUIDs)
-│   └── risk/                     (Decimal volume ladder + trade risk formula pure functions)
-├── database/
-│   ├── models/                   (SQLAlchemy 2 ORM baseline)
-│   └── migrations/               (Alembic environment & initial schema)
-├── contracts/
-│   └── schemas/                  (JSON Schema baselines for IFC-01..16)
-├── tests/
-│   ├── unit/                     (Risk Decimal ladder, config validation, logging redaction)
-│   └── integration/              (DB health, Alembic upgrade/downgrade)
-├── src/                          (Workbench فعلی — فقط اصلاح ARR-001/RiskCalculator + افزودن vitest)
-└── docs/                         (اسناد مرجع v1.1 + Phase Reports + ADR)
-```
+طبق دستور رسمی معماری، **پایه‌های Observability، Structured Logging، Health Checks و Recovery از همین فاز شروع می‌شوند** و به Phase 6 موکول نمی‌شوند.
 
----
+### چه چیزهایی در Phase 1 ساخته می‌شوند:
+1. **پاک‌سازی و بهداشت مخزن:**
+   - ایجاد `.gitignore` سخت‌گیرانه (حفاظت از `.env`، دیتابیس محلی، لاگ‌ها، کلیدها و داده‌های MT5).
+   - ایجاد `.env.example` بدون هیچ Secret.
+   - تثبیت `npm` (`package-lock.json`) و حذف `bun.lock` (`ARR-017`).
+   - جابه‌جایی `public/assets/aistudio/Paste_December_23__2026_-_8_21PM_769e4d71` از مسیر عمومی `public/` به `docs/archive/` (همراه با بررسی عدم حضور در `dist/` — رفع `ARR-014`).
+   - بازنویسی واقعی `README.md` (وضعیت واقعی، تفکیک AI Studio / Windows MT5).
+2. **پایه Python Modular Monolith (`pyproject.toml`):**
+   - `core/config/` — اعتبارسنجی تنظیمات با Pydantic v2 و رفتار Fail-Closed در خطای پیکربندی.
+   - `core/logging/` — لاگ ساختاریافته JSON با `correlation_id`, `utc_timestamp` و Redaction خودکار کلیدها/رمزها.
+   - `core/domain/` — انواع `Decimal`, `UTC`, `UUID` و قرارداد وضعیت تست‌ها (5 وضعیت).
+   - `apps/api/` — FastAPI skeleton با `/health` (liveness)، `/ready` (readiness شامل DB ping)، middleware `correlation_id` و مدیریت متمرکز خطا.
+   - `core/monitoring/` — پایه‌های Watchdog/heartbeat hook و Graceful Shutdown (hook برای Restart Reconciliation در فازهای بعد).
+3. **زیرساخت Database Foundation (اسکلت بدون پیاده‌سازی کامل منطق Phase 3):**
+   - SQLAlchemy 2 Async engine + اتصال PostgreSQL.
+   - Alembic config + migration اولیه کنترل سلامت.
+4. **پایه CI و تست خودکار:**
+   - `.github/workflows/ci.yml` شامل `ruff`، `mypy`، `pytest`، `tsc --noEmit`، `vitest` و Secret Scan.
+   - افزودن `vitest` به `package.json`.
+   - اصلاح محدود و دقیق `src/components/RiskCalculator.tsx` (منطبق با `ADR-0002` و `TST-VOL-01..11`) و به‌روزرسانی متن `ARR-001` در `src/data/aftsSpec.ts` و `src/App.tsx` (بدون بازطراحی UI فارسی).
 
-## 3. تغییرات تنظیمی و بهداشت مخزن در Phase 1
-- اصلاح متن‌های قدیمی در `src/data/aftsSpec.ts` (`ARR-001`، فیلدهای `Root Cause` و `Acceptance Criteria`، وضعیت `NOT IMPLEMENTED`) و `src/App.tsx` (خطوط 99، 145، 176).
-- اصلاح دقیق `src/components/RiskCalculator.tsx` بر اساس سند `Phase-00_Risk_Calculator_Audit_and_Spec.md` و افزودن `vitest` برای تست‌های مرزی.
-- پاک‌سازی فایل پیوست از مسیر عمومی `public/assets/aistudio/`.
-- یکپارچه‌سازی `npm` (`package-lock.json`) و حذف `bun.lock`.
-- بازنویسی `README.md` واقعی با تفکیک دقیق وضعیت فعلی، محیط AI Studio و محیط Windows MT5.
+### چه چیزهایی در Phase 1 ساخته **نمی‌شوند**:
+- اتصال MT5 و MQL5 EA (متعلق به Phase 2).
+- پیاده‌سازی کامل `P7 Risk Authority`، `Atomic Risk Reservation` و `P9 Ledger` (متعلق به Phase 3).
+- `Order State Machine` اجرایی و `Emergency Controller` واقعی (متعلق به Phase 4).
+- استراتژی‌ها، مدل‌های هوش مصنوعی و FTAI (متعلق به Phase 5).
+- بازطراحی نهایی UI فارسی/RTL با فونت Peyda (متعلق به Phase 6).
 
 ---
 
-## 4. معیارهای خروج (`Phase 1 Exit Criteria`)
-1. `ruff`, `mypy`, `pytest` و `tsc`/`vitest` همگی با خروجی واقعی سبز باشند.
-2. FastAPI بالا بیاید، `/health` و `/ready` (اتصال واقعی PostgreSQL) پاسخ معتبر بدهند.
-3. Migrationهای Alembic از صفر (`upgrade head`) و بازگشت (`downgrade base`) بدون خطا اجرا شوند.
-4. Secret Scan عبور کند و هیچ Secret یا رمز MT5 در مخزن نباشد.
-5. لاگ ساختاریافته Correlation ID داشته باشد و اطلاعات حساس را Redact کند.
-6. تمام تست‌های مرزی حجم (`TST-VOL-01` تا `TST-VOL-09`) در Python و TypeScript پاس شوند.
+## 2. تصمیم‌های ADR مرتبط
+ارجاع کامل به `/docs/governance/AFTS_ADR_Log.md`:
+- `ADR-0001`: نقشه راه رسمی ۷ فازی (`ACCEPTED` — `AFTS_Implementation_Roadmap.md`)
+- `ADR-0002`: `Decimal` و مدل هزینه بدون Double-Counting
+- `ADR-0003`: تراکنش PostgreSQL و چرخه عمر کامل `Atomic Risk Reservation`
+- `ADR-0004`: پروتکل محلی `IFC-07` و مدل تهدید چندلایه ۲۰‌گانه
+- `ADR-0005`: دو معیار مستقل `Performance Drawdown` و `Account Equity Drawdown`
+- `ADR-0006`: استقلال Backend مرجع از Frontend نمایشی
+- `ADR-0007`: Mandate مصوب `Normal Mode` با حجم ثابت Demo
+- `ADR-0008`: مرز مشورتی AI/FTAI و عدم وابستگی اجباری به AI
 
-### تفکیک محیط اجرا در Phase 1
-- **قابل اجرا در AI Studio:** تنظیمات فایل‌ها، `tsc`/`vitest`، و (در صورت نصب Python) `pytest`/`ruff`/`mypy` واحد.
-- **نیازمند PostgreSQL (محلی یا CI):** تست واقعی Migrationهای Alembic و `/ready`.
-- **نیازمند Windows:** هیچ‌کدام در Phase 1 اجباری نیست (از Phase 2 شروع می‌شود).
+---
+
+## 3. معیارهای پذیرش Phase 1 (`Acceptance Criteria`)
+1. `ruff check` و `mypy` روی کد Python بدون خطا عبور کنند.
+2. `pytest` اجرا شود و تست‌های Config Fail-Closed، Logging Redaction و Correlation ID سبز شوند.
+3. FastAPI بالا بیاید و `/health` (200) و `/ready` (200 با DB متصل، 503 هنگام قطع DB) پاسخ واقعی دهند.
+4. Alembic `upgrade head` و `downgrade base` روی PostgreSQL واقعی اجرا و ثبت شوند.
+5. `tsc --noEmit` و `vitest` (شامل `TST-VOL-01..11`) سبز شوند.
+6. Secret Scan عبور کند و خروجی `dist/` هیچ مستند داخلی از `public/assets/aistudio/` نداشته باشد.
+7. Graceful Shutdown بدون خطا و بدون رهاکردن اتصال DB انجام شود.
+8. تمام گزارش‌های اجرای تست با یکی از ۵ وضعیت استاندارد (`NOT IMPLEMENTED`, `NOT EXECUTED`, `PASS`, `FAIL`, `BLOCKED`) و همراه با خروجی واقعی ثبت شوند.
+
+### تفکیک محیط تست در Phase 1
+- **قابل اجرا در AI Studio:** `tsc`, `vitest`, `vite build`, بررسی `dist/`, و تست‌های واحد Python (در صورت نصب Python 3.12+ در کانتینر).
+- **نیازمند PostgreSQL (محلی یا CI):** تست واقعی `/ready` و Migrationهای Alembic.
+- **نیازمند Windows + MT5:** در Phase 1 الزامی نیست (شروع از Phase 2).

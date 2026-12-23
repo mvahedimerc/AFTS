@@ -1,0 +1,117 @@
+# AFTS — Canonical Risk Engine Specification (`P7`)
+
+**Status:** AUTHORITATIVE SPECIFICATION — Implementation scheduled for Phase 1 (Decimal primitives + corrected calculator mirror) and Phase 3 (authoritative `P7` backend service).
+**Authority:** `ADR-0002`, `ADR-0006`.
+**Critical Boundary:** Frontend calculators are illustrative mirrors only. Final risk decisions execute exclusively in Python `P7` and are re-verified locally by the MQL5 EA Safety Guard.
+
+---
+
+## 1. Numeric Precision & Conservative Rounding
+
+- **Arithmetic:** Python `decimal.Decimal` with precision **`>= 28` significant digits** (never IEEE-754 binary `float` or epsilon hacks like `+ 1e-9`).
+- **Rounding Policy:**
+  - Costs, fees, buffers, required margin, and risk estimates: **`ROUND_CEILING`** (conservative upper bound).
+  - Position volumes and reduction volumes: **`ROUND_FLOOR`** (conservative lower bound).
+- **Timestamp & Currency:** All timestamps in UTC; all risk monetary values converted to `account_currency` using verified, timestamped FX quotes on the conservative side (`Bid`/`Ask` against the position).
+
+---
+
+## 2. Broker Volume Ladder (Never Zero-Originated)
+
+Valid volume set for every instrument:
+```text
+V = { volume_min + n × volume_step | n ∈ ℤ, n >= 0, V <= min(volume_max, symbol_volume_limit) }
+```
+- **Forbidden:** Assuming `0` is the ladder origin (e.g., `floor(v / step) * step`). With `volume_min = 0.10` and `volume_step = 0.25`, valid volumes are `0.10, 0.35, 0.60, 0.85, ...` — `0.25` is **INVALID**.
+- **Forbidden:** `Math.round(1 / step)` (fails for non-unit fractions such as `0.03`, yielding `33` instead of exact Decimal division).
+- **Forbidden:** Rounding upward to meet `volume_min` when `volume_min` breaches the risk or margin budget (`LOT-001`).
+
+Exact ladder floor function:
+```text
+floor_to_ladder(upper_bound, volume_min, volume_step):
+  if volume_step <= 0 or volume_min < 0 or upper_bound < volume_min:
+      return REJECT_LOT_001
+  n = floor((upper_bound - volume_min) / volume_step)   # exact Decimal integer floor
+  v = volume_min + n * volume_step
+  assert (v - volume_min) % volume_step == Decimal('0')
+  assert v <= upper_bound
+  return v
+```
+
+---
+
+## 3. Single Authoritative Risk Formula & Zero Double-Counting Cost Model
+
+### Authoritative Total Risk Formula
+```text
+R_trade(V) = fixed_order_costs
+           + V × (loss_per_lot_at_sl
+                + entry_spread_adjustment_per_lot
+                + exit_spread_adjustment_per_lot
+                + commission_per_lot_entry
+                + commission_per_lot_exit
+                + swap_allowance_per_lot
+                + slippage_buffer_per_lot
+                + exec_uncertainty_buffer_per_lot)
+```
+*(Fixed per-order costs are added **outside** the per-lot term and must NEVER also be baked into any per-lot component.)*
+
+### Exactly-Once Cost Accounting Matrix
+
+| Component | Meaning | Basis A: `EXECUTABLE_PRICE_BASIS` (Preferred: MT5 `OrderCalcProfit(entry_exec, sl_exec)`) | Basis B: `MID_OR_SIGNAL_PRICE_BASIS` | Counted Exactly Once Rule |
+|---|---|---|---|---|
+| **Entry Price** | Expected fill quote | BUY: `Ask` / SELL: `Bid` | Reference/Mid quote | Must be explicitly tagged on every `RiskAssessment` |
+| **Stop Trigger Price** | Broker stop execution trigger | BUY: `Bid` / SELL: `Ask` | Reference SL price | Side-matched with entry |
+| **LossPerVolumeAtSL** | Loss for `1.00` lot from Entry to SL | Computed via MT5 `OrderCalcProfit` or verified `tick_size`/`tick_value`/`contract_size`/`profit_calc_mode` + FX conversion | Distance-based estimate | **Never** use a universal `pip_value` formula |
+| **Entry Spread** | Half-spread / full-spread cost on entry | **`0`** (already embedded in executable quote spread) | `0.5 × spread_entry` (or full `1.0×` if exit is `0`) | Zero double-count enforced by schema validator |
+| **Exit Spread** | Spread cost when SL executes | **`0`** if BUY SL evaluated at `Bid` & SELL SL evaluated at `Ask`; add adjustment **only** if widening buffer is modeled separately | `0.5 × spread_exit` (if entry is `0.5×`) | Explicitly separated from Slippage |
+| **Commission (per lot)** | Broker volume fee | `commission_entry_per_lot + commission_exit_per_lot` | Same | Per-side rates stored separately in `P1.5` |
+| **Fixed Min Commission** | Ticket-level floor fee | `fixed_order_costs` (added once, NOT multiplied by `V`) | Same | Outside `V × (...)` term |
+| **Swap Allowance** | Financing for planned horizon | `holding_days × adverse_swap_rate` incl. triple-swap day (`0` if strictly intraday & enforced) | Same | Converted to `account_currency` |
+| **Slippage Buffer** | Adverse execution deviation beyond quote | `min(0.10 × ATR_14, 0.25 × StopDistance, StrategyLimit)` converted to currency | Same | Normal entry vs emergency exit separated |
+| **Execution Uncertainty** | Gap/latency/requote/cost-model uncertainty buffer | Positive buffer (`ROUND_CEILING`) when broker cost data has measured variance or partial availability | Same | Higher conservative buffer if commission is inferred |
+
+### Fallback & `UNKNOWN` Broker Specification Policy
+- **Hard Reject (`REJECT_INVALID_BROKER_SPEC`):** If ANY of `volume_min`, `volume_max`, `volume_step`, `symbol_volume_limit`, `contract_size`, `tick_size`, `tick_value`, `profit_calculation_mode`, `account_currency_fx_rate`, or `stops_level` is `UNKNOWN`, stale, zero (where positive required), or invalid.
+- **Cost-Model Uncertainty:** If `commission` is temporarily not exposed directly by MT5 API but has been empirically measured on the same account/symbol in `P1.5`, tag as `ESTIMATED_MEASURED` with explicit `exec_uncertainty_buffer`. If neither exposed nor measured → `UNKNOWN` → **Fail Closed (`REJECT_UNKNOWN_COST`)**.
+
+---
+
+## 4. Three Risk Profiles & Owner-Approved Normal Demo Mandate
+
+Reference base capital: **USD 2,000** (no external capital injection assumed). All values are Demo engineering defaults requiring validation before Live.
+
+| Parameter | Capital Preservation | Normal (Approved Demo Default) | Controlled Growth |
+|---|---:|---:|---:|
+| Target risk / trade | `0.10%` (`$2.00`) | `0.20%` (`$4.00`) | `0.35%` (`$7.00`) |
+| Max risk / trade | `0.20%` (`$4.00`) | `0.35%` (`$7.00`) | `0.50%` (`$10.00`) |
+| Open portfolio risk cap | `0.50%` (`$10.00`) | `1.00%` (`$20.00`) | `1.50%` (`$30.00`) |
+| DD warning (`E1`) | `2.0%` | `3.0%` | `4.0%` |
+| Risk reduction threshold | `3.0%` | `4.5%` | `6.0%` |
+| New entry freeze (`E2`) | `4.0%` | `6.0%` | `8.0%` |
+| Hard protection (`E3`) | `5.0%` | `7.0%` | `10.0%` |
+
+### Profile Sizing Rules
+1. **Normal Mode (Demo):** Uses an explicitly configured **`fixed_demo_lot` per `Symbol + Strategy + Timeframe`**. Equity growth **must NOT** automatically increase this volume (`LOT-003`). Before every authorization, verify exact ladder membership, `[volume_min, min(volume_max, symbol_volume_limit)]`, `R_trade(fixed_demo_lot) <= min(max_risk_per_trade, remaining_portfolio_budget)`, and `margin <= free_margin_after_buffer`. If invalid or over budget → **REJECT** (never silently switch profiles or substitute a different volume).
+2. **Capital Preservation:** Uses `volume_min` **only** if `R_trade(volume_min)` and margin pass all caps.
+3. **Controlled Growth:** Dynamic risk-based sizing floored onto the exact broker ladder using `min(target_bound, max_bound, margin_bound, volume_max, symbol_volume_limit)`. AI confidence alone **never** increases volume or risk limits.
+
+---
+
+## 5. Spread/MAD Gate & Cold Start Policy (`ARR-009`)
+- Entry gate: `SpreadLimit = min(StrategyCostLimit, MedianSpread + 3 × MAD)` (valid only when `sample_count >= spread_min_samples`, configurable default `100` valid quotes per `symbol + session` — **not** a universal constant).
+- `sample_count < spread_min_samples` → explicit `COLD_START` → `NO_TRADE` (no fabricated thresholds).
+- `MAD == 0` → `LOW_VARIANCE_FALLBACK` using conservative `StrategyCostLimit`.
+- Emergency exits (`E3/E4`) are **never** indefinitely vetoed by spread/slippage limits.
+
+---
+
+## 6. Known Defects in Current Workbench `src/components/RiskCalculator.tsx` (Unmodified in Phase 0)
+Verified by direct inspection:
+1. Lines 5–9 (`floorToStep`): no `volume_min` offset (`0.10/0.25` returns invalid `0.25`).
+2. Line 7 (`Math.round(1 / step)`): `0.03` becomes factor `33`, yielding `0.030303...`.
+3. Line 8 (`Math.floor(value * factor + 1e-9) / factor`): binary float + epsilon rounding risk.
+4. Line 54 (`effectiveMaxAllowed / perLotRisk`): division by zero (`Infinity` / `NaN`).
+5. Lines 51–54: `normal` mode scales dynamically with `equity` (violates `LOT-003`).
+6. Missing `volume_max`, `symbol_volume_limit`, `margin`, `fixed_order_costs`, `profit_calc_mode`, FX rate, and price-basis spread tag.
+7. Line 357: hardcoded `.toFixed(2)` hides 3-decimal step precision.

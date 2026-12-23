@@ -1,77 +1,49 @@
-# Phase 2 — مشخصات اتصال Read-Only به MT5، پروتکل `IFC-07` و کشف قابلیت بروکر (`P1.5`)
+# Phase 2 — مشخصات کامل اتصال Read-Only به MT5، مدل تهدید `IFC-07` و `P1.5`
 
-**وضعیت:** سند طراحی مرجع — اجرا نشده (نیازمند عبور از `Phase 1` و دسترسی به ماشین **Windows + MT5 Demo**).
+**نسخه سند:** 1.1 (بازبینی‌شده — `ADR-0004`)
+**وضعیت:** سند طراحی مرجع — اجرا نشده (نیازمند **Windows + MT5 Demo** پس از عبور از Phase 1).
 **قانون مطلق:** در این فاز **هیچ سفارش واقعی یا آزمایشی ارسال نمی‌شود.**
 
----
-
-## 1. پروتکل محلی `Python–MQL5` (`IFC-07`)
-
-### لایه انتقال و Framing
-- **آدرس:** فقط `127.0.0.1` (Loopback). بازکردن پورت عمومی یا Bind روی `0.0.0.0` مطلقاً ممنوع است.
-- **Framing:** پیشوند طول **4 بایت `uint32` Big-Endian** + بدنه **UTF-8 JSON**.
-- **سقف طول فریم:** `1 MiB` (`1,048,576` بایت). هر فریم بزرگ‌تر فوراً رد و نشست قطع می‌شود.
-- **زمان‌بندی MQL5:** تمام خواندن/نوشتن Socket باید **Non-blocking** و درون `OnTimer` انجام شود. مسدودکردن `OnTick` ممنوع است.
-
-### فیلدهای اجباری Envelope
-```json
-{
-  "protocol_version": "1.0",
-  "message_id": "uuid-v4",
-  "correlation_id": "uuid-v4",
-  "session_id": "uuid-v4",
-  "sequence": 42,
-  "timestamp_utc": "2026-12-23T12:00:00.000Z",
-  "nonce": "hex-32-chars",
-  "message_type": "GET_ACCOUNT_INFO",
-  "payload": {},
-  "mac": "hmac-sha256-hex"
-}
-```
-
-### امنیت، Threat Model و Session Lifecycle
-- **نگهداری Secret:** کلید اشتراکی در **Windows DPAPI** (یا Secret Store محلی معادل) ذخیره می‌شود؛ قرارگرفتن در Git، `.env` کامیت‌شده، Frontend یا Log ممنوع است.
-- **احراز هویت Handshake:** تبادل `HELLO` → `CHALLENGE (server_nonce)` → `AUTH (HMAC-SHA256)` → `AUTH_OK`. بدون اتمام Handshake هیچ پیامی پردازش نمی‌شود.
-- **Replay Protection:** ترکیب `nonce` یک‌بارمصرف + `sequence` اکیداً صعودی + پنجره زمانی معتبر (`±30s` قابل تنظیم). پیام تکراری با کد `ERR_DUPLICATE_OR_REPLAY` رد و لاگ می‌شود.
-- **Key Rotation:** امکان چرخش کلید با دوره نگهداری دو کلید موقت فقط هنگام بازنشست‌سازی نشست و با Audit Event.
-- **مدیریت خطا و Disconnect:**
-  - ACK Timeout: `2 ثانیه` (هدف مهندسی).
-  - قطع Python → `EA Local Guard` بلافاصله ورود جدید را ممنوع، مجوزهای منقضی را رد، و SL/TP سمت سرور را حفظ می‌کند.
-  - Reconnect با Exponential Backoff + Jitter و **Reconciliation کامل پیش از بازگشت به وضعیت عادی**.
+> **هشدار امنیتی:** `HMAC-SHA256` به‌تنهایی معماری امنیت کامل نیست. ادعای امنیت رمزنگاری فقط پس از تکمیل Threat Model زیر **و** عبور از Cross-Language Contract Tests بین Python و MQL5 مجاز است.
 
 ---
 
-## 2. پیام‌های مجاز Read-Only در Phase 2
-1. `HEARTBEAT`
-2. `GET_ACCOUNT_INFO`
-3. `GET_SYMBOLS`
-4. `GET_SYMBOL_INFO`
-5. `GET_TICK`
-6. `GET_POSITIONS`
-7. `GET_ORDERS`
-8. `GET_HISTORY`
+## 1. مشخصات کامل امنیت و Threat Model پروتکل `IFC-07` (`Sec 2.4`)
 
-هر پیام اجرایی (`SEND_ORDER`, `MODIFY_POSITION`, `CLOSE_POSITION`, ...) در Phase 2 باید به‌صورت سخت‌افزاری/نرم‌افزاری با `ERR_READ_ONLY_MODE` رد شود.
-
----
-
-## 3. کشف قابلیت‌های واقعی بروکر (`P1.5 — Broker Capability Profile`)
-
-هنگام اتصال به MT5 (هدف اولیه: **IFC Markets Demo**)، موارد زیر مستقیماً از ترمینال استخراج و نسخه‌بندی می‌شوند:
-- ارز حساب، اهرم (`leverage`)، حالت مارجین (`hedging/netting`)، `margin_call` و `stop_out` (در صورت ارائه).
-- فهرست نمادها و مجوزهای معامله (`trade_mode`).
-- `contract_size`، `tick_size`، `tick_value` و `profit_calculation_mode`.
-- `volume_min`، `volume_max`، `volume_step`، `volume_limit`.
-- `spread`، `execution_mode`، `filling_modes`، `stops_level`، `freeze_level`.
-- `swap_long`، `swap_short` و نحوه محاسبه؛ `commission` (در صورت ارائه یا اندازه‌گیری).
-- ساعات معاملاتی (`sessions`).
-
-**قاعده طلایی:** هر ویژگی که MT5 ارائه نمی‌کند باید **`UNKNOWN`** باقی بماند — هیچ عددی حدس زده نمی‌شود. اگر نسخه `BrokerCapabilityProfile` تغییر کند، تمام مجوزهای ریسک وابسته به نسخه قبلی باطل و مجدداً ارزیابی می‌شوند (`RSK-004`).
+| مؤلفه امنیتی | الزام قطعی معماری |
+|---|---|
+| **1. Secret Provisioning** | تولید کلید با CSPRNG (حداقل 256 بیت) خارج از مخزن کد و حین استقرار محلی؛ ممنوعیت مطلق ذخیره در Git، Frontend، `.env` کامیت‌شده یا Log. |
+| **2. Windows DPAPI Protection** | رمزنگاری کلید با `CryptProtectData` در حساب کاربری اختصاصی سرویس Windows (کمترین سطح دسترسی) با ACL محدود روی فایل ذخیره‌شده. |
+| **3. EA-Side Peer Authentication** | احراز هویت **متقابل (Mutual Challenge-Response)**: هم Python و هم MQL5 EA باید دانش کلید مشترک را روی Nonce تصادفی طرف مقابل اثبات کنند. بدون موفقیت دوطرفه، هیچ فرمانی پذیرفته نمی‌شود. |
+| **4. Session Creation & Invalidation** | Handshake صریح (`HELLO → CHALLENGE → AUTH → AUTH_OK`) با TTL محدود نشست؛ ابطال فوری با `CLOSE`، خطای MAC، گسست `seq`، قطع TCP یا تغییر کلید. |
+| **5. Nonce Lifecycle** | Nonce 128-بیتی CSPRNG یک‌بارمصرف برای هر Handshake و هر پیام حساس؛ نگهداری کش محدود (bounded) تا پایان نشست و رد فوری تکراری‌ها. |
+| **6. Sequence Persistence** | شمارنده دوگانه **`session_epoch` + `sequence`** به‌صورت پایدار (durable) روی دیسک/DB؛ Restart نباید شمارنده را به صفر/بازه قبلی برگرداند. |
+| **7. Replay Prevention Across Restarts** | `session_epoch` اکیداً صعودی است؛ پیام‌های متعلق به `epoch` قدیمی یا `seq <= last_accepted_seq` حتی پس از Crash/Restart بلافاصله رد می‌شوند. |
+| **8. Timestamp & Clock-Skew Policy** | تمام زمان‌ها `UTC ISO-8601`؛ پنجره پذیرش پیش‌فرض `±30 ثانیه` (قابل تنظیم). پرش ساعت یا اختلاف بیشتر از آستانه → **Fail Closed** و ثبت هشدار `P14`. |
+| **9. Request Correlation** | فیلدهای اجباری `message_id`، `correlation_id`، `causation_id` و (برای فرمان‌های تغییر وضعیت) `idempotency_key`. |
+| **10. Timeouts** | Handshake: `5s` · Heartbeat/ACK: `2s` · Read-only Query: `5s` · Initial Execution Response (فاز ۴): `10s`. |
+| **11. Error Codes استاندارد** | `ERR_AUTH_FAILED`, `ERR_REPLAY`, `ERR_STALE_EPOCH`, `ERR_SEQ_GAP`, `ERR_CLOCK_SKEW`, `ERR_FRAME_TOO_LARGE`, `ERR_SCHEMA_INVALID`, `ERR_READ_ONLY_MODE`, `ERR_UNAUTHORIZED_ACCOUNT`, `ERR_SESSION_EXPIRED`, `ERR_DUPLICATE_IDEMPOTENCY`, `ERR_INTERNAL`. |
+| **12. Key Rotation** | چرخش کنترل‌شده با پنجره کوتاه دوکلیدی فقط هنگام چرخش برنامه‌ریزی‌شده (با Audit Event)؛ در ظن به افشا → ابطال فوری تک‌مرحله‌ای و قفل سیستم تا تأیید مالک. |
+| **13. Multi-Terminal / Account Isolation** | هر ترمینال MT5 و حساب دارای **پورت محلی، کلید DPAPI، `session_epoch` و نگاشت اجباری `account_login + broker_server`** مجزا است؛ EA هر پیامی را که با `ACCOUNT_LOGIN`/`ACCOUNT_SERVER` خودش نخواند با `ERR_UNAUTHORIZED_ACCOUNT` رد می‌کند. |
+| **14. Localhost-Only Binding** | Bind انحصاری روی `127.0.0.1`؛ ممنوعیت `0.0.0.0`؛ راستی‌آزمایی آدرس همتا (peer IP) در هر دو سمت و تأیید قانون Firewall. |
+| **15. Sensitive Data Confidentiality** | رمزنگاری at-rest با DPAPI. **محدودیت آشکار:** TCP Loopback ساده در برابر Malware یا کاربر Administrator روی همان میزبان Windows محرمانگی کامل ندارد؛ بنابراین جداسازی حساب کاربری OS، DACL سخت‌گیرانه و (در صورت نیاز) ارتقا به Named Pipe ACL یا mTLS محلی در نقشه راه امنیت ثبت می‌شود. |
+| **16. Auth Failure Behavior** | Fail Closed و قطع فوری اتصال؛ Backoff نمایی و محدودیت نرخ (Lockout موقت) پس از N شکست پیاپی؛ صدور هشدار بحرانی `P13/P14`. در رخدادهای مکرر یا ظن دست‌کاری → **قفل سیستم تا تأیید صریح مالک.** |
+| **17. Cross-Language Contract Tests** | مجموعه بردارهای تست مشترک (canonical UTF-8 JSON، `4-byte uint32 BE`، سقف `1 MiB`، سریال‌سازی ارقام مالی به‌صورت `string`، HMAC، Nonce/Epoch/Replay و کدهای خطا) باید **هم در Python و هم در MQL5** اجرا و تطبیق داده شوند. |
 
 ---
 
-## 4. تست‌های پذیرش (`Gate B` — روی Windows واقعی)
-- `CON-001` تا `CON-006`: قطع/وصل Python، قطع/وصل MT5–Broker، بازیابی، پیام تکراری، مجوز منقضی، رفتار `EA Local Guard`.
-- `RSK-004`: تغییر ساختگی/واقعی مشخصات نماد و ابطال مجوز قبلی.
-- اثبات اینکه هیچ سفارشی در حالت Read-Only قابل ارسال نیست.
-- اثبات عدم مسدودشدن ترمینال MT5 (`OnTick` بدون وقفه).
+## 2. پیام‌های مجاز Read-Only و کشف قابلیت بروکر (`P1.5`)
+
+- پیام‌های مجاز: `HEARTBEAT`, `GET_ACCOUNT_INFO`, `GET_SYMBOLS`, `GET_SYMBOL_INFO`, `GET_TICK`, `GET_POSITIONS`, `GET_ORDERS`, `GET_HISTORY`.
+- تمام پیام‌های اجرایی (`SEND_ORDER`, `MODIFY_POSITION`, `CLOSE_POSITION`, ...) با `ERR_READ_ONLY_MODE` رد می‌شوند.
+- `P1.5` مشخصات واقعی حساب و نمادها را مستقیم از MT5 می‌گیرد (`account_currency`, `leverage`, `margin_mode`, `stop_out`, `contract_size`, `tick_size`, `tick_value`, `profit_calculation_mode`, `volume_min/max/step/limit`, `spread`, `execution_mode`, `filling_modes`, `stops/freeze level`, `swap`, `commission`, `sessions`).
+- هر فیلد ناموجود **`UNKNOWN`** می‌ماند؛ هر تغییر نسخه باعث ابطال مجوزهای وابسته (`RSK-004`) می‌شود.
+- **زمان‌بندی MQL5:** ارتباط کاملاً Non-blocking درون `OnTimer`؛ هیچ انتظاری درون `OnTick`.
+
+---
+
+## 3. معیارهای خروج (`Gate B` — روی Windows واقعی)
+- پاس‌شدن تست‌های `CON-001` تا `CON-006` و `RSK-004`.
+- پاس‌شدن بردارهای تست مشترک `IFC-07` در هر دو سمت Python و MQL5.
+- اثبات مسدودبودن کامل ارسال سفارش در حالت Read-Only.
+- اثبات استخراج واقعی `P1.5` از حساب **IFC Markets Demo** بدون فرض مقادیر ثابت.

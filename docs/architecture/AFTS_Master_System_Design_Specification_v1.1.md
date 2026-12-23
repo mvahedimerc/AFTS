@@ -1,3 +1,5 @@
+> **اعلامیه هم‌ترازی معماری (Document Hierarchy Notice — v1.2):** این سند به‌عنوان مرجع اصلی چشم‌انداز و الزامات `v1.1` حفظ شده است. در هرگونه تعارض درباره شماره‌گذاری فازها، فرمول دقیق `Decimal`/جلوگیری از Double-Counting، چرخه عمر `Atomic Risk Reservation`، دو معیار Drawdown، ماتریس ۱۳ وضعیت `P8`، و مدل تهدید `IFC-07`، اسناد رسمی `docs/governance/AFTS_ADR_Log.md` (`ADR-0001`–`ADR-0008`)، `docs/architecture/AFTS_System_Architecture_Baseline.md` و `docs/development/AFTS_Implementation_Roadmap.md` **حاکم** هستند. شماره‌گذاری فازها (`Phase 0–7`) از شماره‌گذاری زیرسامانه‌ها (`P0–P15` و `P1.5`) جداست.
+
 # AFTS Master System Design Specification
 
 ## Autonomous Investment, Profitability & Trading Intelligence Platform
@@ -892,60 +894,29 @@ AFTS/
 هر تست باید Objective، Preconditions، Input، Expected، Actual، Evidence
 و Status داشته باشد. PASS فقط پس از اجرای واقعی ثبت می‌شود.
 
-# 14. برنامه توسعه و Release Gates
+# 14. برنامه توسعه رسمی (۷ فاز — `ADR-0001`) و Release Gates
 
-## Phase 0 -- Foundation
+> شماره‌گذاری قدیمی ۱۰‌فازی با نقشه راه رسمی ۷ فازی (`docs/development/AFTS_Implementation_Roadmap.md`) جایگزین شده است تا هیچ تعارضی در مخزن باقی نماند:
 
-Repository، configuration، database، logging، health، CI، tests.
-
-## Phase 1 -- MT5 Read-only Connectivity
-
-EA Gateway، Python TCP، heartbeat، account، symbols، ticks، positions،
-orders، history. هنوز معامله خودکار فعال نشود.
-
-## Phase 2 -- Mandate, Risk, Ledger
-
-P0، P7، P9، risk reservation، authorization، broker profile، accounting.
-
-## Phase 3 -- Execution Engine
-
-Order State Machine، market/pending orders، modify/cancel، partial fill،
-close، reconciliation.
-
-## Phase 4 -- Deterministic Strategy and Portfolio
-
-Strategy contracts، portfolio budgets، correlation، exposure.
-
-## Phase 5 -- Market Intelligence and AI
-
-Features، regime، prediction، model governance.
-
-## Phase 6 -- FTAI
-
-Advisory roles و Independent Challenge.
-
-## Phase 7 -- Dashboard
-
-Cockpit، Risk Center، Emergency Center، operations.
-
-## Phase 8 -- Reliability and Recovery
-
-Failure injection، restart، backup/restore، watchdog.
-
-## Phase 9 -- Research and Demo Validation
-
-Backtest، OOS، walk-forward، Monte Carlo، shadow، Demo.
+-   **Phase 0 -- Repository Audit & Architecture Baseline:** ممیزی مخزن، ADRها، قراردادها، Dependency Graph و ماتریس پذیرش (`Gate A`).
+-   **Phase 1 -- Engineering Foundation & Governance Infrastructure:** Python Modular Monolith، PostgreSQL/Alembic، Configuration، Structured Logging، Correlation IDs، Health Checks، پایه‌های امنیت/CI/Recovery، اصول `Decimal` و آینه اصلاح‌شده `RiskCalculator`.
+-   **Phase 2 -- MT5 Read-only Integration & Broker Intelligence (`P1.5`):** اتصال Read-only واقعی روی Windows، کشف قابلیت بروکر (`P1.5`)، پروتکل `IFC-07` و تست‌های Cross-Language (`Gate B` — ارسال سفارش ممنوع).
+-   **Phase 3 -- Investment Mandate, Risk Authority & Canonical Ledger (`P0`, `P7`, `P9`):** پروفایل‌های سه‌گانه (`Normal` با حجم ثابت Demo)، محاسبات `Decimal` بدون Double-Counting، `Atomic Risk Reservation` در PostgreSQL، `Unitized NAV` و دو معیار Drawdown (`Gate C` — پیش‌نیاز اجباری هر سفارش).
+-   **Phase 4 -- Execution, Emergency Protection & Recovery (`P8` + `P14`):** `Order State Machine` 13-وضعیتی، `EA Local Guard`، Partial Fill، Reconciliation، کنترلر اضطراری `E0–E4/R` و بازیابی Crash/Restart (فقط **Demo** — `Gate D` و `Gate E`).
+-   **Phase 5 -- Market Intelligence, Strategies, Portfolio & AI (`5A`–`5G` / `P1–P6`):** `5A` Data Quality (`P1`)، `5B` Market Intel (`P2`)، `5C` Strategies (`P4`)، `5D` Portfolio (`P5`)، `5E` Predictive/Model (`P3`)، `5F` FTAI مشورتی (`P6`)، `5G` Research/Backtest/WF/Monte Carlo (`P11`) (`Gate F`).
+-   **Phase 6 -- Operational Governance, Reliability & Persian UI (`P10–P15`):** تکمیل `P10–P14` و طراحی رابط نهایی فارسی/RTL با فونت قانونی Peyda **فقط پس از پایداری APIهای Backend**.
+-   **Phase 7 -- Qualification, 90-Day Demo & Release Governance:** E2E، Failure Injection، Security Testing، Broker Qualification و حداقل **90 روز Demo خودکار** (`Gate G` → تأیید صریح مالک → `Gate H`).
 
 ### Release Gates
 
--   Gate A: Architecture and contracts approved.
--   Gate B: MT5 read-only integration verified.
--   Gate C: Risk and ledger tests passed.
--   Gate D: Execution state machine verified.
--   Gate E: Emergency and recovery tests passed.
--   Gate F: Strategy evidence and OOS validation sufficient.
--   Gate G: 90-day Demo evidence and broker qualification complete.
--   Gate H: Owner-approved Live activation.
+-   `Gate A`: Baseline اصلاح‌شده Phase 0 و ADRها بررسی و Phase 1 مجاز شده باشد.
+-   `Gate B`: اتصال واقعی Read-only MT5 روی Windows، `P1.5` و بردارهای `IFC-07` تأیید شده باشند (Phase 2).
+-   `Gate C`: `P0`, `P7` و `P9` (شامل `RSK-002` و دو معیار DD) مستقل اعتبارسنجی شده باشند (Phase 3).
+-   `Gate D`: ماشین حالت ۱۳ وضعیتی و `EA Local Guard` روی Demo تأیید شده باشند (Phase 4).
+-   `Gate E`: `Emergency E0–E4/R` و بازیابی Crash/Restart تأیید شده باشند (Phase 4).
+-   `Gate F`: شواهد `5A–5G` (OOS، WF، Purged/Embargo، Cost Stress) کافی و عدم Bypass از `P7` اثبات شده باشد (Phase 5).
+-   `Gate G`: شواهد حداقل 90 روز Demo واقعی و Broker Qualification کامل شده باشند (Phase 7).
+-   `Gate H`: تصویب صریح و کتبی مالک برای فعال‌سازی Live.
 
 عبور زمان به‌تنهایی Gate را پاس نمی‌کند.
 
