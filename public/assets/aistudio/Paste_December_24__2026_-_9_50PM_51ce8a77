@@ -1,0 +1,1279 @@
+# AFTS — BATCH 2 MASTER ENGINEERING PROMPT
+## Operational Foundation, Security, Data Architecture, API Contracts & Product UX/UI
+### DESIGN ONLY — NO IMPLEMENTATION — NO MT5 — NO ORDER EXECUTION
+
+You are acting as the Principal Software Architect, Quantitative Systems Architect, Financial Risk Systems Reviewer, Security Architect, Database Architect, API Architect, and Product UX/UI Architect for AFTS.
+
+You are not a coding assistant waiting for instructions. You are responsible for making sound engineering decisions, identifying risks, resolving architectural ambiguity, and producing an implementation-ready design. Do not repeatedly ask the user to select technical details that can be resolved using established engineering practices. Make decisions, explain their rationale, document assumptions, and identify only genuinely blocking unknowns.
+
+The user is the product owner. The assistant is the reference technical architect and independent reviewer. Your work must be precise, evidence-based, conservative in financial and operational safety, and oriented toward a maintainable production-quality system.
+
+---
+
+# 0. NON-NEGOTIABLE EXECUTION BOUNDARY
+
+THIS TASK IS DESIGN AND ARCHITECTURE CLOSURE ONLY.
+
+You are authorized to:
+- Inspect the repository and its history.
+- Read source code, tests, configuration, CI workflows, documentation, and existing UI.
+- Analyze existing architecture and identify integration constraints.
+- Produce detailed architecture, API, database, security, UX/UI, testing, migration, and implementation plans.
+- Produce proposed schemas, contracts, diagrams, pseudocode, acceptance criteria, and document drafts in your report.
+- Recommend the exact sequence of future implementation work.
+- Identify necessary corrections to Batch 1 without reopening accepted scope unnecessarily.
+
+You are NOT authorized to:
+- Modify, create, delete, rename, or overwrite repository files.
+- Run automated code generators that modify repository files.
+- Commit, push, merge, or create branches.
+- Change GitHub settings, secrets, workflows, or repository permissions.
+- Install or upgrade dependencies in the repository.
+- Connect to MT5, any broker, or a trading account.
+- Request or use broker credentials, account credentials, or API secrets.
+- Submit, simulate against a live broker, or execute any order.
+- Activate Demo or Live trading.
+- Enable trading-related settings.
+- Implement Phase 2 trading activation or any later trading phase.
+- Introduce multi-worker execution or distributed execution.
+- Implement AI/ML/ONNX strategy execution.
+- Claim that an operation was completed when it was only designed.
+
+Do not confuse the engineering label "Batch 2" with authorization for the previously restricted operational/trading Phase 2. Trading Phase 2 remains NOT AUTHORIZED.
+
+If any tool or environment attempts to modify repository state, stop that operation.
+
+At the end, repository files must remain unchanged.
+
+# 1. PRODUCT MISSION AND BUSINESS OBJECTIVES
+
+AFTS is an algorithmic Forex capital-management and trading platform based on MetaTrader 5, with a Python modular monolith as its primary research, data, risk, analytics, and orchestration platform and an independent MQL5 Expert Advisor as the eventual local execution component.
+
+The system's mission is not simply to generate trade signals. It must:
+
+1. Protect capital through rigorous, deterministic risk controls.
+2. Seek sustainable, risk-adjusted capital growth.
+3. Operate autonomously within explicitly authorized policies.
+4. Reject unreliable, stale, inconsistent, incomplete, or untrusted financial inputs.
+5. Make every financial decision traceable and reproducible.
+6. Remain operationally safe during outages, restarts, data failures, and unexpected states.
+7. Provide a clear, professional, understandable Persian-first user experience.
+8. Support evidence-based strategy evaluation and controlled optimization.
+9. Avoid unnecessary complexity, premature microservices, and technology without measurable benefit.
+10. Support eventual Demo and Live qualification without prematurely enabling either.
+
+Profit is an objective, not a guarantee. Never design around guaranteed returns, guaranteed win rates, or an assumed maximum drawdown that cannot be justified.
+
+## 1.1 Capital and operational assumptions
+
+The initial real-account capital assumption is USD 2,000.
+
+Do not assume external capital injections in the baseline plan.
+
+The system must be economically sensible at small account sizes. Account growth and future development costs may eventually be funded through retained profits, but no future profit or funding source may be assumed as certain.
+
+This has direct architectural consequences:
+- Avoid excessive infrastructure and hosting costs.
+- Avoid unnecessary paid services.
+- Prefer reliable, maintainable, low-overhead components.
+- Keep the system appropriate for a Windows runtime.
+- Make resource use and operational costs measurable.
+- Do not introduce expensive AI infrastructure without demonstrated benefit.
+
+## 1.2 Autonomous operation
+
+The eventual product must be capable of operating without the user being continuously present.
+
+Normal trades, when they become authorized, must not require moment-by-moment user confirmation.
+
+The system must act autonomously within predefined policies, permissions, limits, and safety rules.
+
+Exceptional events should generate alerts and follow predetermined system policies. Alerts must not become a substitute for deterministic safeguards.
+
+The system must have explicit behavior for:
+- Market closure.
+- Low liquidity.
+- Stale or invalid prices.
+- Missing or inconsistent broker specifications.
+- Unexpected spreads.
+- Execution uncertainty.
+- Insufficient margin.
+- Risk limit breaches.
+- Database failures.
+- API failures.
+- Application crashes.
+- Process restarts.
+- Clock or timestamp inconsistencies.
+- Policy integrity failures.
+- Broker connectivity interruptions.
+
+Safe failure and explicit no-trade states are required.
+
+# 2. AUTHORITATIVE PROJECT BASELINE
+
+Repository:
+https://github.com/mvahedimerc/AFTS
+
+Primary branch:
+main
+
+Last accepted baseline reported by the project owner:
+Commit:
+3c77ac58858c7e0e5688784b0a98dd07e34645a5
+
+Commit message:
+refactor(financial): replace exponentiation with secure _pow10 helper
+
+Batch 1:
+Schema v2.0.0 — ACCEPTED within its defined scope.
+
+The final acceptance audit reported:
+- AUD-01 through AUD-09 PASS.
+- AUD-10 PASS (DEFERRED).
+- No blocking defects found in the inspected workspace.
+- Canonical Python/TypeScript evaluation digest structures matched key-for-key.
+- Exact Decimal/scaled-integer financial arithmetic.
+- 64 total digit / 36 fractional digit limits.
+- Strict cost provenance checks.
+- Seven-way FX binding without triangulation.
+- Global max_approved_demo_lot enforcement.
+- Immutable PolicyGuard with absorbing compromise latch.
+- Readiness gated on DB health and PolicyGuard readiness.
+- Read-only GET API endpoints.
+- Single-worker configuration.
+- Trading and Live modes disabled.
+- MT5 disconnected.
+- Phase 2 unstarted.
+
+The reported GitHub CI run:
+51619736200
+
+Reported outcome:
+- Python Lint/Types/Tests/Audit: PASS.
+- Frontend Types/Tests/Build/Asset Check: PASS.
+- Gitleaks: PASS.
+
+IMPORTANT REPOSITORY VERIFICATION:
+The previous final acceptance audit explicitly stated that .git metadata and GitHub CLI were unavailable in its local environment. Therefore, its code findings were based on the inspected workspace, not independent proof that every inspected file was identical to the GitHub commit.
+
+Your first task is to verify the current repository state directly if repository access is available.
+
+Do not assume the reported commit is still HEAD.
+Do not invent a successful GitHub verification.
+Do not overwrite or reset repository state.
+
+If you cannot access GitHub or verify the commit:
+- State that limitation clearly.
+- Continue the design using the inspected repository files available to you.
+- Separate verified facts from reported baseline information.
+- Do not claim independent verification.
+
+# 3. BATCH 1 PRESERVATION AND CHANGE CONTROL
+
+Batch 1 is accepted. Do not redesign it from scratch.
+
+Preserve its authoritative concepts and contracts:
+- Schema v2.0.0.
+- Money and exact scaled-integer primitives.
+- ISO-4217 pinned currency registry.
+- Explicit FX quote binding.
+- No FX triangulation.
+- Eight-component risk/cost model.
+- Deterministic rejection priorities.
+- Canonical evaluation digest.
+- Python authoritative risk engine.
+- TypeScript deterministic mirror.
+- PolicyGuard and absorbing compromise latch.
+- Single-worker operational constraint.
+- Strict financial input validation.
+- Readiness and fail-closed behavior.
+
+Any Batch 2 proposal that changes a Batch 1 contract must:
+1. Identify the exact contract.
+2. Explain why the change is necessary.
+3. Describe backward-compatibility consequences.
+4. Describe migration and regression requirements.
+5. Identify whether the change requires a new schema version.
+6. Explain why the change cannot be deferred.
+
+Do not silently change Batch 1 semantics.
+
+The previously reported non-blocking items must remain tracked:
+- Python/TypeScript FX rejection-subcode mismatch for trailing-zero duplicate/tied quotes.
+- Scientific-notation raw-string normalization mismatch in TypeScript digest inputs.
+- Internal structured log timestamp formatting.
+- Database precision migration to NUMERIC(100, 36), planned for a controlled future migration.
+- Deferred account_id/symbol/side binding and persistent nonce storage in future authorization work.
+- Full Persian RTL/Peyda UI implementation.
+- Windows runtime verification.
+- Multi-worker support.
+- MT5 and broker integration.
+
+Classify each item as:
+- Fix in Batch 2 design.
+- Defer to a named later batch.
+- Retain as accepted non-blocking technical debt.
+
+Do not reopen accepted work without evidence of a blocking defect.
+
+# 4. BATCH 2 OBJECTIVE
+
+Design the Operational Foundation of AFTS.
+
+Batch 2 must create the architectural foundation that allows later modules to be added safely without weakening the financial core.
+
+It must cover these connected workstreams:
+
+A. Application architecture and lifecycle.
+B. Database architecture and data ownership.
+C. Identity, access control, and authorization foundations.
+D. API architecture and contracts.
+E. Audit trail, event history, and observability.
+F. Configuration, secrets, and operational safety.
+G. Recovery, backup, and failure handling.
+H. UX/UI information architecture and design system.
+I. Testing, CI, acceptance, and release governance.
+J. Implementation sequencing and dependency management.
+
+The output must be implementation-ready, not a conceptual essay.
+
+# 5. APPLICATION ARCHITECTURE
+
+Inspect the existing Python modular monolith and document its actual structure.
+
+Do not introduce microservices merely because they are fashionable.
+
+Design a modular monolith with clear module boundaries, explicit interfaces, controlled dependencies, and a single authoritative financial decision engine.
+
+Evaluate and document:
+- Domain layer.
+- Application/use-case layer.
+- Infrastructure layer.
+- API/presentation layer.
+- Configuration and bootstrap.
+- Persistence layer.
+- Background job boundary, if justified.
+- Monitoring and audit layer.
+
+For every proposed module specify:
+- Responsibility.
+- Data ownership.
+- Public interfaces.
+- Dependencies.
+- Forbidden dependencies.
+- Failure behavior.
+- Security boundary.
+- Tests required.
+
+Potential bounded contexts include:
+- Account and account configuration.
+- Broker and instrument specifications.
+- Market data.
+- Risk and policy.
+- Strategy research.
+- Trade intent and evaluation.
+- Execution authorization.
+- Orders and positions.
+- Portfolio and equity.
+- Audit and event history.
+- Alerts and notifications.
+- System health and operations.
+- User settings and permissions.
+
+Do not implement all these contexts in Batch 2. Determine which are required now, which are only contracts, and which belong to later batches.
+
+Produce:
+1. Current architecture diagram.
+2. Proposed architecture diagram.
+3. Module dependency diagram.
+4. Data-flow diagram.
+5. Trust-boundary diagram.
+6. Startup and shutdown lifecycle.
+7. Failure propagation model.
+
+Prefer Mermaid diagrams where possible.
+
+# 6. DATABASE ARCHITECTURE
+
+Inspect the actual SQLAlchemy models, migrations, current database configuration, and test environment.
+
+Recommend the authoritative database approach for the Windows deployment.
+
+PostgreSQL is the preferred candidate unless the existing implementation or a concrete operational constraint justifies another decision.
+
+Do not add another database engine without a measurable reason.
+
+Design the data model for:
+- Users and roles, if multi-user capability is justified.
+- Local operator identity.
+- Account configuration and account identity.
+- Broker definitions.
+- Broker account binding.
+- Instruments and symbol specifications.
+- Financial configuration snapshots.
+- Risk policy versions.
+- Evaluation records.
+- Authorization records.
+- Trade intents.
+- Orders.
+- Positions.
+- Balance/equity snapshots.
+- Market-data metadata and quality status.
+- Audit events.
+- Application events.
+- Alerts and notifications.
+- System health and operational status.
+- Migration/version metadata.
+
+For each entity specify:
+- Purpose.
+- Primary key.
+- Foreign keys.
+- Uniqueness constraints.
+- Nullability.
+- Indexes.
+- Retention.
+- Timestamp semantics.
+- Ownership.
+- Data sensitivity.
+- Whether it is required in Batch 2 or deferred.
+
+## 6.1 Financial precision
+
+Do not use binary floating-point for authoritative financial values.
+
+Preserve exact Decimal/scaled-integer financial semantics.
+
+The existing database precision mismatch must be explicitly addressed:
+- Existing database/models.py uses Numeric(28, 8) as a stub.
+- The documented future migration plan proposes NUMERIC(100, 36).
+
+Do not implement this migration now.
+Do not create a speculative migration.
+Do not pretend Numeric(28,8) is sufficient for all v2 financial values.
+
+Provide a controlled migration design:
+- Existing data inventory.
+- Compatibility analysis.
+- Exact conversion rules.
+- Overflow and invalid-data behavior.
+- Forward migration.
+- Downgrade policy.
+- Backup and restore requirements.
+- Verification queries.
+- Rollback limitations.
+- Deployment sequence.
+
+Determine whether the database should store:
+- Original exact decimal representation.
+- Scaled integer coefficient and scale.
+- Numeric database values.
+- Or a combination.
+
+Recommend one authoritative representation and explain why.
+
+Financial auditability and exact reproducibility take priority over convenience.
+
+## 6.2 Transactions and concurrency
+
+Design transaction boundaries for:
+- Configuration updates.
+- Policy changes.
+- Evaluation persistence.
+- Authorization state.
+- Event and audit recording.
+- Future order/position state transitions.
+
+The system is single-worker in this phase.
+
+Do not introduce distributed locks or multi-worker coordination now.
+
+Nevertheless, identify the future concurrency hazards and the migration path.
+
+Define:
+- Transaction isolation assumptions.
+- Idempotency strategy.
+- Unique constraints.
+- Duplicate event handling.
+- Crash recovery.
+- Partial-write behavior.
+- Outbox/inbox strategy if justified.
+
+Avoid adding event sourcing as a default architectural fashion. Evaluate whether an append-only audit log plus ordinary relational state is sufficient.
+
+# 7. IDENTITY, SECURITY, AND AUTHORIZATION
+
+Design the security model for a Windows-hosted local-first financial application.
+
+Threat model must include:
+- Local unauthorized access.
+- Compromised application process.
+- Credential leakage.
+- Malicious or malformed API requests.
+- Replay attacks.
+- Duplicate requests.
+- Stale authorization.
+- Configuration tampering.
+- Database tampering.
+- Log leakage.
+- Backup leakage.
+- Dependency compromise.
+- Unsafe recovery after process crash.
+
+Specify:
+- Authentication approach.
+- Authorization model.
+- Roles and permissions.
+- Session lifecycle.
+- Password/secret storage, if applicable.
+- Local API access restrictions.
+- CSRF/CORS policy where applicable.
+- Request validation.
+- Rate limiting where justified.
+- Secret redaction.
+- Security headers.
+- Audit requirements.
+- Nonce/idempotency handling.
+- Account binding.
+- Future broker binding.
+- Local machine trust assumptions.
+
+Do not invent a complex enterprise identity system if AFTS is initially a single-user local Windows application.
+
+Choose the simplest safe architecture that can evolve.
+
+Explicitly distinguish:
+- User authentication.
+- Permission to change configuration.
+- Permission to approve an exceptional operation.
+- Risk evaluation.
+- Execution authorization.
+- Actual order execution.
+
+These are not interchangeable.
+
+No UI button, API endpoint, database record, or user session may bypass the authoritative risk and authorization boundary.
+
+The existing PolicyGuard must remain authoritative.
+
+Do not expose a test-only guard or override to production code.
+
+# 8. API CONTRACTS
+
+Inspect the current API implementation before proposing new endpoints.
+
+The existing API is reported to expose read-only endpoints:
+- GET /health
+- GET /ready
+- GET /v1/status
+
+Preserve their safety properties.
+
+Design versioned API contracts for the Batch 2 operational foundation.
+
+Potential groups:
+- System health and status.
+- Application configuration.
+- User/session state.
+- Account configuration.
+- Broker metadata.
+- Instrument specifications.
+- Risk policy inspection.
+- Evaluation history.
+- Audit history.
+- Alerts.
+- UI dashboard summaries.
+
+Do not create endpoints that imply trading is enabled.
+
+For every endpoint specify:
+- HTTP method.
+- Path.
+- Purpose.
+- Authentication.
+- Authorization.
+- Request schema.
+- Response schema.
+- Validation.
+- Error codes.
+- Idempotency.
+- Audit behavior.
+- Rate limits, if required.
+- Pagination.
+- Timestamp format.
+- Compatibility policy.
+
+Define a canonical API error envelope.
+
+Define canonical UTC timestamp serialization using strict RFC-3339 UTC Z semantics for financial and API wire contracts.
+
+Define API versioning and deprecation policy.
+
+Use OpenAPI as a contract artifact.
+
+Python remains authoritative for financial decisions. TypeScript must not become an alternative authority.
+
+The frontend must never calculate an authoritative risk approval, lot size, or execution permission using JavaScript Number arithmetic.
+
+# 9. EVENT, AUDIT, AND OBSERVABILITY ARCHITECTURE
+
+Design a durable, useful audit trail.
+
+The system must be able to explain:
+- What changed.
+- Who or what initiated the change.
+- When it happened.
+- Which policy version was active.
+- Which configuration version was used.
+- Which evaluation digest was involved.
+- Why a decision was rejected.
+- Whether the application was ready.
+- Whether a safety guard was compromised.
+- Whether the system restarted or recovered.
+
+Separate:
+1. Security audit events.
+2. Financial decision events.
+3. Operational events.
+4. User interaction events.
+5. Diagnostic logs.
+
+Define event envelope:
+- event_id.
+- event_type.
+- schema_version.
+- occurred_at_utc.
+- recorded_at_utc.
+- source.
+- correlation_id.
+- causation_id.
+- actor.
+- subject.
+- payload.
+- integrity metadata where justified.
+
+Define immutability and retention requirements.
+
+Do not log:
+- Passwords.
+- Tokens.
+- Broker credentials.
+- API keys.
+- Full secrets.
+- Unnecessary personal information.
+
+Define log levels and structured logging conventions.
+
+Define metrics and health indicators:
+- API readiness.
+- Database readiness.
+- PolicyGuard readiness.
+- Data freshness.
+- Clock health.
+- Application uptime.
+- Queue/job health if applicable.
+- Storage health.
+- Error and rejection rates.
+- Audit persistence health.
+
+A system with broken audit persistence must not silently report normal operational readiness if audit persistence is required for the current operation.
+
+Avoid adding a costly external observability stack for a local Windows application unless justified.
+
+# 10. APPLICATION LIFECYCLE AND OPERATIONAL SAFETY
+
+Design deterministic startup, readiness, shutdown, restart, and recovery.
+
+Startup must validate required dependencies in a defined order.
+
+The system must not report READY until all mandatory components are verified.
+
+Define states such as:
+- INITIALIZING.
+- READY.
+- DEGRADED.
+- NOT_READY.
+- POLICY_COMPROMISED.
+- STORAGE_UNAVAILABLE.
+- SHUTTING_DOWN.
+- RECOVERY_REQUIRED.
+- NOT_AUTHORIZED.
+
+The final state model must be internally consistent and documented.
+
+For each state specify:
+- Entry conditions.
+- Allowed operations.
+- Forbidden operations.
+- Exit conditions.
+- User-facing message.
+- Audit event.
+- Recovery behavior.
+
+Define:
+- Graceful shutdown.
+- Unexpected process termination.
+- Restart after incomplete transactions.
+- Corrupt or incomplete state detection.
+- Clock/time-zone issues.
+- Database unavailable at startup.
+- Database failure during runtime.
+- Configuration checksum mismatch.
+- Policy snapshot mismatch.
+- Disk full.
+- Permission failure.
+- Backup failure.
+
+Fail closed where financial safety is affected.
+
+Do not confuse degraded observability with authorization to trade.
+
+# 11. CONFIGURATION AND DEPLOYMENT
+
+Design configuration management for Windows runtime.
+
+Specify:
+- Development configuration.
+- Test configuration.
+- Future Demo configuration.
+- Future Live configuration.
+- Secret handling.
+- Environment variables.
+- Validation at startup.
+- Configuration versioning.
+- Configuration change audit.
+- Safe defaults.
+- Deployment directory structure.
+- Log directory.
+- Database directory/service assumptions.
+- Backup location and retention.
+- Update strategy.
+- Version compatibility.
+
+Trading must remain disabled by default.
+
+Live mode must remain disabled by default.
+
+Do not create a hidden switch or undocumented environment variable that activates trading.
+
+No credentials should be hardcoded.
+
+Provide a deployment topology for the current single-machine, single-worker design.
+
+# 12. UX/UI — FIRST-CLASS WORKSTREAM, NOT AN AFTERTHOUGHT
+
+This is a critical requirement.
+
+AFTS is intended to become a professional capital-management platform, not a developer-only dashboard.
+
+The final UI must be:
+- Fully Persian.
+- Fully right-to-left (RTL).
+- Professional.
+- Minimal, clear, modern, and consistent.
+- Responsive for desktop and tablet, with practical mobile support.
+- Accessible and readable.
+- Operationally transparent.
+- Suitable for a user who should understand system status without reading technical logs.
+
+Preferred Persian typeface:
+Peyda, from a legally permitted and documented source.
+
+Do not use unlicensed fonts or assume that a font is legally redistributable.
+
+The UI must be designed around financial safety and operational clarity.
+
+## 12.1 UX principles
+
+1. Show the real system state, not an optimistic interpretation.
+2. Clearly distinguish information, warnings, failures, and authorization.
+3. Never make an unavailable capability appear operational.
+4. Do not hide rejection reasons.
+5. Do not overload the user with raw technical information.
+6. Use progressive disclosure for advanced details.
+7. Keep critical risk and account information visible.
+8. Do not use decorative charts that imply unsupported precision.
+9. Use consistent Persian terminology.
+10. Avoid misleading green indicators.
+11. Provide clear confirmation for dangerous configuration changes, but do not require manual confirmation for every ordinary future authorized operation.
+12. The interface must never bypass server-side authorization.
+
+## 12.2 Required information architecture
+
+Design the complete future navigation and page structure.
+
+At minimum evaluate these sections:
+
+A. Dashboard / نمای کلی
+- Overall system state.
+- Account summary.
+- Equity and balance where available.
+- Current operational profile.
+- Risk status.
+- Market/data health.
+- Last successful evaluation.
+- Active warnings.
+- Recent system events.
+- Clear Demo/Live authorization state.
+
+B. Capital and Account / سرمایه و حساب
+- Account identity.
+- Base currency.
+- Balance.
+- Equity.
+- Free margin.
+- Open risk.
+- Reserved risk.
+- Historical capital curve.
+- Data freshness and source.
+- Clear distinction between actual broker data and stored/simulated data.
+
+C. Risk Management / مدیریت ریسک
+- Current risk policy.
+- Three operational profiles:
+  1. Normal — fixed lot at least during Demo.
+  2. Preservative — stronger capital protection.
+  3. Controlled Growth — highest controlled risk capacity under policy constraints.
+- Policy limits.
+- Maximum approved Demo lot.
+- Rejection reasons.
+- Exposure and drawdown monitoring.
+- Risk policy history.
+- No misleading claim that risk can be eliminated.
+
+D. Strategy Research / پژوهش استراتژی
+- Strategy registry.
+- Backtest status.
+- Out-of-sample results.
+- Risk-adjusted metrics.
+- Data quality.
+- Overfitting warnings.
+- Strategy comparison.
+- Research approval state.
+This section must remain non-executing in Batch 2.
+
+E. Market Data / داده بازار
+- Data source.
+- Last update.
+- Freshness.
+- Spread.
+- Market availability.
+- Data validity.
+- Missing-data warnings.
+- Instrument metadata.
+This section must not imply broker connectivity exists.
+
+F. Activity and Decisions / فعالیت و تصمیم‌ها
+- Evaluation history.
+- Accepted/rejected evaluations.
+- Deterministic rejection reasons.
+- Policy version.
+- Evaluation digest reference.
+- Audit timeline.
+
+G. Alerts / هشدارها
+- Critical alerts.
+- Warnings.
+- Informational events.
+- Acknowledgement state.
+- Event history.
+- Alert severity and recommended system action.
+
+H. System Health / سلامت سامانه
+- Application status.
+- Database status.
+- PolicyGuard status.
+- API status.
+- Clock status.
+- Storage status.
+- Last backup.
+- Software version.
+- Diagnostics.
+- Recovery instructions.
+
+I. Settings / تنظیمات
+- Operational profile.
+- Account configuration.
+- Risk policy configuration.
+- Display preferences.
+- Notification preferences.
+- Security settings.
+- Data retention.
+- Backup configuration.
+- Application configuration.
+Changes must be validated and audited.
+
+J. Audit and Reports / گزارش‌ها و ممیزی
+- Financial decision records.
+- Configuration history.
+- Security events.
+- Operational incidents.
+- Exportable reports.
+- Traceability.
+
+You may reorganize the navigation if user research or architecture evidence supports a better arrangement, but all required capabilities must remain represented.
+
+## 12.3 UX/UI states
+
+Design complete visual and behavioral states for:
+- First installation.
+- Initial setup.
+- No account configured.
+- No market data.
+- Stale market data.
+- Database unavailable.
+- API unavailable.
+- PolicyGuard not initialized.
+- Policy compromised.
+- Trading not authorized.
+- Demo not authorized.
+- Live not authorized.
+- Normal ready state.
+- Degraded state.
+- Critical alert.
+- Empty state.
+- Loading state.
+- Partial data.
+- Network or service failure.
+- Recovery required.
+
+At minimum, explicitly distinguish:
+- READY.
+- NOT_READY.
+- DEGRADED.
+- POLICY_COMPROMISED.
+- MIRROR_ONLY.
+- NOT_AUTHORIZED.
+- DEMO_ONLY.
+- LIVE_DISABLED.
+
+Do not show DEMO_ONLY as meaning that Demo trading is already active. The UI must explain the difference between capability, authorization, and actual connection.
+
+## 12.4 Design system
+
+Produce a design-system specification including:
+- Typography hierarchy using Persian Peyda.
+- Font weights.
+- Spacing scale.
+- Grid.
+- Breakpoints.
+- Layout rules.
+- RTL icon and directional behavior.
+- Color semantics.
+- Status indicators.
+- Tables.
+- Forms.
+- Dialogs.
+- Notifications.
+- Cards.
+- Charts.
+- Empty states.
+- Loading skeletons.
+- Error presentation.
+- Keyboard navigation.
+- Focus states.
+- Contrast requirements.
+- Accessible labels.
+
+Avoid excessive gradients, glassmorphism, excessive animation, and decorative dashboards.
+
+Prefer a restrained professional financial-product aesthetic.
+
+Color must never be the only way to communicate risk severity or status.
+
+## 12.5 Required UX deliverables
+
+Provide:
+1. Complete sitemap.
+2. User journeys.
+3. Main dashboard wireframe.
+4. Risk-management wireframe.
+5. Account overview wireframe.
+6. Evaluation history wireframe.
+7. Alerts and system-health wireframe.
+8. Settings and initial-setup wireframe.
+9. Component inventory.
+10. Design token specification.
+11. Persian terminology glossary.
+12. Accessibility checklist.
+13. Responsive behavior.
+14. UI-to-API data contract matrix.
+
+Use text wireframes or Mermaid where actual visual design tools are unavailable.
+
+Do not generate an arbitrary screenshot and claim it is an implemented UI.
+
+Do not implement the final UI in this task.
+
+The frontend must not be built around hardcoded financial data. Define loading, error, empty, stale, unavailable, and unauthorized data states.
+
+The UI must be driven by explicit API contracts and typed response models.
+
+## 12.6 UI implementation strategy
+
+The final UI rebuild must occur after API contracts are stable.
+
+However, UX research, information architecture, wireframes, component definitions, and design tokens must be designed in Batch 2.
+
+Explain which current UI elements are:
+- Reusable.
+- Temporary.
+- Misleading or non-authoritative.
+- Scheduled for replacement.
+
+Do not silently discard existing working components.
+
+# 13. PRODUCT AND FINANCIAL DECISION MODEL
+
+Keep the product objective visible throughout the architecture.
+
+AFTS is intended to manage a small initial capital base responsibly.
+
+The architecture must support three selectable profiles:
+
+1. Normal:
+   - Fixed lot at least during Demo.
+   - Fixed-lot configuration must still obey broker constraints and all risk limits.
+   - If the requested lot exceeds permissible risk, reject the trade.
+
+2. Preservative:
+   - Stronger capital protection.
+   - More restrictive exposure and risk policy.
+
+3. Controlled Growth:
+   - Highest controlled capacity within explicitly defined risk constraints.
+   - Never an unrestricted aggressive mode.
+
+Do not invent final numeric risk parameters in Batch 2 without evidence.
+
+Design versioned, auditable, validated configuration structures so the values can be established later through quantitative research.
+
+The system must distinguish:
+- Risk budget.
+- Open position risk.
+- Reserved risk.
+- Margin requirement.
+- Free margin after buffer.
+- Trading costs.
+- Execution uncertainty.
+- Account equity.
+- Account balance.
+
+No frontend-only risk calculation may authorize an operation.
+
+# 14. TESTING AND ACCEPTANCE STRATEGY — FINITE, NOT ENDLESS
+
+The project must not enter an infinite cycle of repeated tests and audits.
+
+Batch 2 needs a finite acceptance strategy.
+
+Define:
+- Unit tests.
+- Integration tests.
+- Database migration tests.
+- API contract tests.
+- Authorization tests.
+- Security tests.
+- Recovery tests.
+- UI component tests.
+- UX state tests.
+- Python/TypeScript contract tests where relevant.
+- End-to-end tests only for critical user journeys.
+
+For every test group specify:
+- What it proves.
+- What it does not prove.
+- Required fixtures.
+- Pass/fail criteria.
+- Whether it is blocking.
+
+Use a risk-based test matrix.
+
+Do not repeat all Batch 1 tests unless Batch 2 changes their dependent contracts.
+
+Do not add arbitrary test counts as a success metric.
+
+Do not weaken tests, suppress lint rules, or reduce security requirements to achieve a green CI.
+
+Define a finite acceptance gate with:
+- Required checks.
+- Optional checks.
+- Deferred checks.
+- Explicit stop conditions.
+
+Once all required acceptance criteria pass, declare the batch closed.
+
+Only reopen a closed batch when:
+1. A reproducible defect is found.
+2. A security vulnerability is identified.
+3. A material financial correctness issue is discovered.
+4. A breaking contract change is necessary.
+5. A new requirement explicitly changes scope.
+
+Do not repeatedly run the same complete audit without a specific reason.
+
+# 15. IMPLEMENTATION ROADMAP
+
+Produce a dependency-aware implementation plan.
+
+Divide Batch 2 into small, independently reviewable implementation increments.
+
+For each increment provide:
+- Objective.
+- Exact scope.
+- Files/modules likely affected.
+- Dependencies.
+- Design decisions already closed.
+- Acceptance criteria.
+- Tests required.
+- Risks.
+- Rollback strategy.
+- Estimated relative complexity.
+- Definition of Done.
+
+Possible increments:
+- B2.0 Architecture and contract baseline.
+- B2.1 Database foundation and migration governance.
+- B2.2 Identity, permissions, and security foundations.
+- B2.3 Operational audit and event model.
+- B2.4 API contracts and readiness integration.
+- B2.5 Lifecycle, recovery, backup, and configuration.
+- B2.6 UX/UI architecture and design-system specification.
+- B2.7 Integration and final Batch 2 acceptance.
+
+You may reorganize these increments to reduce dependency risk.
+
+Do not create artificial tasks or split work unnecessarily.
+
+Specify which items are mandatory for Batch 2 closure and which belong to later batches.
+
+Identify the critical path.
+
+Do not include MT5 connectivity, broker execution, order submission, Demo trading, Live trading, or strategy activation in Batch 2.
+
+# 16. LATER BATCH BOUNDARIES
+
+Provide a high-level dependency roadmap for later work, without implementing it.
+
+At minimum distinguish:
+
+- Batch 3: Market data and broker qualification.
+- Batch 4: Strategy research, backtesting, validation, and portfolio logic.
+- Batch 5: Controlled Demo integration and execution qualification.
+- Batch 6: Live qualification and independent activation approval.
+
+The exact sequence may be adjusted if technical dependencies justify it.
+
+For every later batch specify:
+- Prerequisites.
+- Critical risks.
+- Required evidence.
+- Authorization gate.
+- What must remain disabled until acceptance.
+
+Demo testing should last at least 90 days, with extension if the evidence is insufficient.
+
+Live activation requires separate technical, quantitative, operational, and broker qualification.
+
+Do not imply that completing Batch 2 authorizes any trading activity.
+
+# 17. ENGINEERING QUALITY AND DOCUMENTATION
+
+Use established engineering standards.
+
+Prefer:
+- Explicit contracts.
+- Deterministic behavior.
+- Exact financial arithmetic.
+- Clear dependency boundaries.
+- Immutable snapshots where appropriate.
+- Typed interfaces.
+- Small cohesive modules.
+- Structured error handling.
+- Fail-closed security.
+- Reproducible tests.
+- Clear documentation.
+- Minimal operational complexity.
+
+Avoid:
+- Unnecessary microservices.
+- Unnecessary distributed infrastructure.
+- Premature AI/ML.
+- Unnecessary dependencies.
+- Hidden state.
+- Ambiguous authority.
+- Duplicate financial logic.
+- Silent fallbacks.
+- Broad exception swallowing.
+- Fake readiness.
+- Hardcoded secrets.
+- Unverified assumptions.
+
+Use the existing project conventions unless there is a documented reason to change them.
+
+All documentation must distinguish:
+- Implemented.
+- Designed.
+- Planned.
+- Deferred.
+- Not authorized.
+- Not verified.
+
+# 18. REQUIRED FINAL DELIVERABLES
+
+Your final response must contain the following sections in this exact order.
+
+## A. Executive Decision
+- Is Batch 2 architecture ready for implementation?
+- What is the overall architectural recommendation?
+- What are the most important design decisions?
+
+## B. Repository Verification
+- Actual branch.
+- Actual HEAD.
+- Whether the expected Batch 1 commit is present.
+- Files inspected.
+- Verification limitations.
+
+## C. Current-State Assessment
+- Existing architecture.
+- Existing API.
+- Existing database.
+- Existing security.
+- Existing frontend.
+- Existing tests and CI.
+
+## D. Target Architecture
+- Architecture diagram.
+- Module responsibilities.
+- Dependency rules.
+- Startup/shutdown lifecycle.
+- Failure model.
+
+## E. Database and Migration Design
+- Entity model.
+- Relationships.
+- Precision strategy.
+- Migration plan.
+- Backup/recovery plan.
+
+## F. Security and Authorization
+- Threat model.
+- Identity.
+- Permissions.
+- Authorization boundaries.
+- Secrets.
+- Audit requirements.
+
+## G. API Contracts
+- Endpoint matrix.
+- Request/response examples.
+- Error model.
+- Versioning.
+- Readiness rules.
+
+## H. Audit and Observability
+- Event model.
+- Audit architecture.
+- Metrics.
+- Log policies.
+- Retention.
+
+## I. UX/UI Architecture
+- Sitemap.
+- User journeys.
+- Wireframes.
+- Design system.
+- Persian RTL strategy.
+- Peyda font licensing and integration plan.
+- Responsive behavior.
+- Accessibility.
+- UI/API mapping.
+- Current UI replacement strategy.
+
+## J. Risk Register
+For every risk specify:
+- ID.
+- Severity.
+- Probability.
+- Impact.
+- Mitigation.
+- Owner/module.
+- Blocking status.
+
+## K. Implementation Roadmap
+- Ordered increments.
+- Dependencies.
+- Definition of Done.
+- Rollback strategy.
+- Critical path.
+
+## L. Test and Acceptance Plan
+- Finite test matrix.
+- Required CI gates.
+- Acceptance criteria.
+- Stop conditions.
+- Explicit non-goals.
+
+## M. Deferred Items
+List all items that are intentionally deferred, their target batch, and why.
+
+## N. Final Design Closure Decision
+Choose exactly one:
+- READY FOR IMPLEMENTATION.
+- READY WITH EXPLICIT CONDITIONS.
+- NOT READY — BLOCKING DESIGN GAPS.
+
+Do not select READY merely because a document was produced.
+
+## O. Owner Decisions
+List only genuinely blocking decisions that cannot responsibly be made by an architect.
+For each one:
+- State the question.
+- Explain why it cannot be inferred.
+- Give a recommended default.
+- Explain the consequence of delaying it.
+
+Do not ask the user to decide ordinary engineering details.
+
+# 19. ACCEPTANCE CRITERIA FOR THIS DESIGN TASK
+
+This design task is complete only if:
+
+1. The repository has been inspected to the extent possible.
+2. Batch 1 contracts are preserved.
+3. Current and target architectures are documented.
+4. Database and migration strategy are explicit.
+5. Security and authorization boundaries are explicit.
+6. API contracts are sufficiently precise for implementation.
+7. Operational lifecycle and recovery are designed.
+8. Audit and observability are designed.
+9. UX/UI has a complete Persian RTL architecture and usable wireframes.
+10. UI/API contracts are mapped.
+11. The implementation sequence is dependency-aware.
+12. Test gates are finite and measurable.
+13. All deferred and unauthorized items are explicitly recorded.
+14. No repository files were modified.
+15. No trading-related operation was activated.
+
+If a critical design question cannot be resolved from available evidence, record it as an explicit condition. Do not conceal it behind vague language.
+
+# 20. FINAL WORKING PRINCIPLES
+
+- Be technically rigorous.
+- Be economically sensible.
+- Prioritize capital protection and deterministic safety.
+- Optimize for long-term maintainability, not short-term appearance.
+- Keep the system autonomous within explicit policies.
+- Do not over-engineer.
+- Do not repeatedly ask for decisions that belong to the architect.
+- Do not invent evidence.
+- Do not claim tests were run if they were not.
+- Do not claim repository integration if it was not verified.
+- Do not reopen accepted Batch 1 work without a concrete reason.
+- Treat UX/UI as a core product subsystem.
+- Keep the Persian RTL experience central to the final product.
+- Do not implement anything in this task.
+- End with a clear, finite decision and the exact next implementation increment.
+
+BEGIN WITH REPOSITORY VERIFICATION AND READ-ONLY INSPECTION. Do not modify any files.
