@@ -373,6 +373,21 @@ def convert_currency_ceiling(
     )
 
 
+def _pow10(exp: int) -> int:
+    """Return exact integer 10**exp for non-negative exp (forbids negative exponents)."""
+    if exp < 0:
+        raise InternalRiskInvariantError(f"Negative decimal scale exponent: {exp}.")
+    result = 1
+    base = 10
+    remaining = exp
+    while remaining > 0:
+        if remaining & 1:
+            result *= base
+        base *= base
+        remaining >>= 1
+    return result
+
+
 def exact_floor_ladder_steps(
     numerator: ScaledInt,
     denominator: ScaledInt,
@@ -396,8 +411,8 @@ def exact_floor_ladder_steps(
     v_i, v_s = volume_min.coeff, volume_min.scale
     s_i, s_s = volume_step.coeff, volume_step.scale
 
-    top = n_i * (10 ** (d_s + v_s + s_s)) - v_i * d_i * (10 ** (n_s + s_s))
-    bot = s_i * d_i * (10 ** (n_s + v_s))
+    top = n_i * _pow10(d_s + v_s + s_s) - v_i * d_i * _pow10(n_s + s_s)
+    bot = s_i * d_i * _pow10(n_s + v_s)
     if top < 0:
         return -1
     return top // bot
@@ -415,8 +430,8 @@ def scaled_is_on_volume_ladder(
         return False
     diff = scaled_sub(volume, volume_min)
     sc = max(diff.scale, volume_step.scale)
-    dc = diff.coeff * (10 ** (sc - diff.scale))
-    step_c = volume_step.coeff * (10 ** (sc - volume_step.scale))
+    dc = diff.coeff * _pow10(sc - diff.scale)
+    step_c = volume_step.coeff * _pow10(sc - volume_step.scale)
     return (dc % step_c) == 0
 
 

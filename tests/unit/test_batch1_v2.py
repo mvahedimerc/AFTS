@@ -37,6 +37,7 @@ from core.domain.models import (
     FixedCostSource,
     FixedOrderCostCategory,
     FxQuoteOrientation,
+    InternalRiskInvariantError,
     LossCalculationSource,
     MarginCalcMode,
     MarginCalculationSource,
@@ -53,11 +54,13 @@ from core.domain.models import (
 )
 from core.financial.decimal_math import (
     FinancialMathError,
+    ScaledInt,
     convert_currency_ceiling,
     exact_floor_ladder_steps,
     format_scaled_int,
     parse_scaled_int,
     parse_strict_utc_str,
+    scaled_is_on_volume_ladder,
     validate_currency_classification,
     validate_utc_datetime,
 )
@@ -370,7 +373,39 @@ class TestExactMathFxAndStrictUtc(unittest.TestCase):
                     parse_scaled_int(vec["volume_min"]),
                     parse_scaled_int(vec["volume_step"]),
                 )
+                self.assertEqual(type(steps), int)
                 self.assertEqual(str(steps), vec["expected_steps"])
+
+    def test_ladder_exact_int_bool_types_and_negative_scale_guard(self) -> None:
+        steps = exact_floor_ladder_steps(
+            parse_scaled_int("1.000000000000000000000000000000000000"),
+            parse_scaled_int("1.00"),
+            parse_scaled_int("0.01"),
+            parse_scaled_int("0.01"),
+        )
+        self.assertIs(type(steps), int)
+        self.assertEqual(steps, 99)
+
+        on_ladder = scaled_is_on_volume_ladder(
+            parse_scaled_int("0.03"),
+            parse_scaled_int("0.01"),
+            parse_scaled_int("0.01"),
+        )
+        off_ladder = scaled_is_on_volume_ladder(
+            parse_scaled_int("0.035"),
+            parse_scaled_int("0.01"),
+            parse_scaled_int("0.01"),
+        )
+        self.assertIs(on_ladder, True)
+        self.assertIs(off_ladder, False)
+
+        with self.assertRaises(InternalRiskInvariantError):
+            exact_floor_ladder_steps(
+                ScaledInt(coeff=1, scale=-5),
+                ScaledInt(coeff=1, scale=0),
+                ScaledInt(coeff=1, scale=2),
+                ScaledInt(coeff=1, scale=2),
+            )
 
     def test_strict_utc_wire_and_python_non_utc_zero_offset(self) -> None:
         fixture = json.loads(FIXTURE_V2_PATH.read_text(encoding="utf-8"))

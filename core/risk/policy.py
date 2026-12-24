@@ -151,7 +151,7 @@ def _canonicalize_value(val: Any) -> Any:
     if isinstance(val, (ProfileLimits, BrokerCurrencyExtension, BrokerSymbolMapping)):
         return {
             slot: _canonicalize_value(getattr(val, slot))
-            for slot in val.__slots__  # type: ignore[attr-defined]
+            for slot in val.__slots__
         }
     raise PolicyIntegrityError(
         f"Non-canonical mutable or unsupported type in policy: {type(val).__name__}"
@@ -161,7 +161,7 @@ def _canonicalize_value(val: Any) -> Any:
 def canonical_json_bytes_excluding_self_hash(policy: RiskGovernancePolicyV2) -> bytes:
     """Serialize policy canonically (RFC 8785 / JCS style), excluding self-field policy_sha256."""
     payload: dict[str, Any] = {}
-    for slot in policy.__slots__:  # type: ignore[attr-defined]
+    for slot in policy.__slots__:
         if slot == "policy_sha256":
             continue
         payload[slot] = _canonicalize_value(getattr(policy, slot))
