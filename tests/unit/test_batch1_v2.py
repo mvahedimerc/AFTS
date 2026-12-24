@@ -788,9 +788,8 @@ class TestPolicyIntegrityAndSingleWorkerLock(unittest.TestCase):
             {"UVICORN_WORKERS": "2"},
             {"GUNICORN_CMD_ARGS": "--workers 3"},
         ):
-            with self.subTest(env=bad_env):
-                with self.assertRaises(PolicyIntegrityError):
-                    validate_single_worker_configuration(bad_env)
+            with self.subTest(env=bad_env), self.assertRaises(PolicyIntegrityError):
+                validate_single_worker_configuration(bad_env)
 
         with tempfile.TemporaryDirectory() as tmp:
             lock_path = Path(tmp) / "afts.lock"
@@ -800,7 +799,7 @@ class TestPolicyIntegrityAndSingleWorkerLock(unittest.TestCase):
                     "from core.risk.policy import SingleInstanceLock; "
                     f"SingleInstanceLock(Path({str(lock_path)!r})).acquire()"
                 )
-                proc = subprocess.run(
+                proc = subprocess.run(  # noqa: S603  # fixed sys.executable temp-lock test
                     [sys.executable, "-c", code],
                     cwd=str(ROOT),
                     capture_output=True,

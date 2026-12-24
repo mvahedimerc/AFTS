@@ -12,6 +12,7 @@ Security model (Batch 1):
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import hmac
 import json
@@ -358,11 +359,10 @@ def validate_single_worker_configuration(env: Mapping[str, str] | None = None) -
         )
     for var_name in ("WEB_CONCURRENCY", "UVICORN_WORKERS", "GUNICORN_WORKERS"):
         raw = source.get(var_name)
-        if raw is not None and raw.strip() != "":
-            if raw.strip() != "1":
-                raise PolicyIntegrityError(
-                    f"MULTI_WORKER_NOT_AUTHORIZED_IN_BATCH_1: {var_name}={raw!r}"
-                )
+        if raw is not None and raw.strip() != "" and raw.strip() != "1":
+            raise PolicyIntegrityError(
+                f"MULTI_WORKER_NOT_AUTHORIZED_IN_BATCH_1: {var_name}={raw!r}"
+            )
     for cmd_var in ("GUNICORN_CMD_ARGS", "UVICORN_CMD_ARGS"):
         cmd_val = source.get(cmd_var, "")
         for match in WORKERS_ARG_RE.finditer(cmd_val):
@@ -408,10 +408,8 @@ class SingleInstanceLock:
             self._acquired = True
         except OSError as exc:
             if "fh" in locals() and fh is not None:
-                try:
+                with contextlib.suppress(OSError):
                     fh.close()
-                except OSError:
-                    pass
             raise PolicyIntegrityError(
                 f"SINGLE_INSTANCE_LOCK_FAILED: cannot acquire exclusive lock "
                 f"{self._lock_path}: {exc}"
@@ -490,10 +488,9 @@ class PolicyGuard:
         }
         self._compromise_event = event
         if self._on_compromise is not None:
-            try:
+            # Shutdown hook must never break the absorbing kill latch.
+            with contextlib.suppress(Exception):
                 self._on_compromise(dict(event))
-            except Exception:  # noqa: S110  # shutdown hook must never break latch
-                pass
 
     def initialize(
         self,
