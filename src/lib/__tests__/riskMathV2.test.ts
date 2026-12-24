@@ -33,7 +33,9 @@ import {
 const EVAL_NOW = '2026-12-24T12:00:00Z';
 const FRESH_TS = '2026-12-24T11:59:50Z';
 
-function buildTestPolicy(): RiskGovernancePolicyV2 {
+function buildTestPolicy(
+  overrides: Partial<RiskGovernancePolicyV2> = {}
+): RiskGovernancePolicyV2 {
   const base: RiskGovernancePolicyV2 = {
     schemaVersion: SCHEMA_VERSION_V2,
     policyVersion: 'test-policy-v2.0.0',
@@ -91,6 +93,7 @@ function buildTestPolicy(): RiskGovernancePolicyV2 {
         ddHardStopPct: '0.100',
       },
     },
+    ...overrides,
   };
   return deepFreeze({ ...base, policySha256: computePolicyContentSha256(base) });
 }
@@ -333,5 +336,191 @@ describe('Schema v2.0.0 End-to-End Parity & PolicyGuard Latch', () => {
     ).toThrow();
     expect(guard.getState()).toBe('COMPROMISED');
     expect(guard.acquireVerifiedSnapshot()).toBeNull();
+  });
+
+  it('AUD-02: evaluation digest changes when equity, openRisk, reservedRisk, costs, provenance, or brokerSpec change', () => {
+    const policy = buildTestPolicy();
+    const baseReq = buildEurGbpReq();
+    const baseRes = evaluateTradeRiskMirrorV2ForTest(baseReq, policy);
+    expect(baseRes.approved).toBe(true);
+    const baseDigest = baseRes.evaluationDigestSha256;
+
+    const eqChanged = evaluateTradeRiskMirrorV2ForTest(
+      { ...baseReq, equity: createMoney('2500.00', 'USD') },
+      policy
+    );
+    expect(eqChanged.evaluationDigestSha256).not.toBe(baseDigest);
+
+    const openChanged = evaluateTradeRiskMirrorV2ForTest(
+      { ...baseReq, openPositionRisk: createMoney('0.10', 'USD') },
+      policy
+    );
+    expect(openChanged.evaluationDigestSha256).not.toBe(baseDigest);
+
+    const resChanged = evaluateTradeRiskMirrorV2ForTest(
+      { ...baseReq, activeReservedRisk: createMoney('0.10', 'USD') },
+      policy
+    );
+    expect(resChanged.evaluationDigestSha256).not.toBe(baseDigest);
+
+    const provChanged = evaluateTradeRiskMirrorV2ForTest(
+      {
+        ...baseReq,
+        costs: {
+          ...baseReq.costs,
+          commissionEntryProvenance: {
+            ...baseReq.costs.commissionEntryProvenance,
+            sourceRef: 'fee-in-tampered',
+          },
+        },
+      },
+      policy
+    );
+    expect(provChanged.evaluationDigestSha256).not.toBe(baseDigest);
+
+    const specChanged = evaluateTradeRiskMirrorV2ForTest(
+      {
+        ...baseReq,
+        brokerSpec: {
+          ...baseReq.brokerSpec,
+          volumeMax: '12.00',
+        },
+      },
+      policy
+    );
+    expect(specChanged.evaluationDigestSha256).not.toBe(baseDigest);
+  });
+
+  it('AUD-04: rejects mismatched brokerId/symbol and blank provenance sourceRef/policyVersion', () => {
+    const policy = buildTestPolicy();
+    const baseReq = buildEurGbpReq();
+
+    const badBroker = evaluateTradeRiskMirrorV2ForTest(
+      {
+        ...baseReq,
+        costs: {
+          ...baseReq.costs,
+          commissionEntryProvenance: {
+            ...baseReq.costs.commissionEntryProvenance,
+            brokerId: 'other-broker',
+          },
+        },
+      },
+      policy
+    );
+    expect(badBroker.approved).toBe(false);
+    expect(badBroker.rejectionCode).toBe('REJECT_INVALID_BROKER_SPEC');
+    expect(badBroker.rejectionDetails[0].priorityRank).toBe(60);
+
+    const badSymbol = evaluateTradeRiskMirrorV2ForTest(
+      {
+        ...baseReq,
+        costs: {
+          ...baseReq.costs,
+          swapProvenance: {
+            ...baseReq.costs.swapProvenance,
+            symbol: 'EURUSD',
+          },
+        },
+      },
+      policy
+    );
+    expect(badSymbol.approved).toBe(false);
+    expect(badSymbol.rejectionCode).toBe('REJECT_INVALID_BROKER_SPEC');
+
+    const blankRef = evaluateTradeRiskMirrorV2ForTest(
+      {
+        ...baseReq,
+        costs: {
+          ...baseReq.costs,
+          fixedOrderCostItems: [
+            {
+              ...baseReq.costs.fixedOrderCostItems[0],
+              sourceRef: '   ',
+            },
+          ],
+        },
+      },
+      policy
+    );
+    expect(blankRef.approved).toBe(false);
+    expect(blankRef.rejectionCode).toBe('REJECT_UNKNOWN_COST');
+    expect(blankRef.rejectionDetails[0].priorityRank).toBe(151);
+
+    const blankPolicyVer = evaluateTradeRiskMirrorV2ForTest(
+      {
+        ...baseReq,
+        costs: {
+          ...baseReq.costs,
+          execUncertaintyProvenance: {
+            ...baseReq.costs.execUncertaintyProvenance,
+            policyVersion: '',
+          },
+        },
+      },
+      policy
+    );
+    expect(blankPolicyVer.approved).toBe(false);
+    expect(blankPolicyVer.rejectionCode).toBe('REJECT_UNKNOWN_COST');
+    expect(blankPolicyVer.rejectionDetails[0].priorityRank).toBe(151);
+  });
+
+  it('AUD-06: enforces maxApprovedDemoLot consistently across all three profiles', () => {
+    const cappedPolicy = buildTestPolicy({ maxApprovedDemoLot: '0.05' });
+    const baseReq = buildEurGbpReq();
+
+    const cgRes = evaluateTradeRiskMirrorV2ForTest(
+      {
+        ...baseReq,
+        profile: 'CONTROLLED_GROWTH',
+        equity: createMoney('10000.00', 'USD'),
+        freeMarginAfterBuffer: createMoney('9000.00', 'USD'),
+      },
+      cappedPolicy
+    );
+    expect(cgRes.approved).toBe(true);
+    expect(cgRes.approvedVolume).toBe('0.05');
+
+    const cpRej = evaluateTradeRiskMirrorV2ForTest(
+      {
+        ...baseReq,
+        profile: 'CAPITAL_PRESERVATION',
+        equity: createMoney('50000.00', 'USD'),
+        freeMarginAfterBuffer: createMoney('45000.00', 'USD'),
+        brokerSpec: {
+          ...baseReq.brokerSpec,
+          volumeMin: '0.10',
+        },
+      },
+      cappedPolicy
+    );
+    expect(cpRej.approved).toBe(false);
+    expect(cpRej.rejectionCode).toBe('REJECT_LOT_001');
+    expect(cpRej.rejectionDetails[0].fieldName).toBe('max_approved_demo_lot');
+
+    const cpOk = evaluateTradeRiskMirrorV2ForTest(
+      {
+        ...baseReq,
+        profile: 'CAPITAL_PRESERVATION',
+        equity: createMoney('50000.00', 'USD'),
+        freeMarginAfterBuffer: createMoney('45000.00', 'USD'),
+      },
+      cappedPolicy
+    );
+    expect(cpOk.approved).toBe(true);
+    expect(cpOk.approvedVolume).toBe('0.01');
+
+    const normRej = evaluateTradeRiskMirrorV2ForTest(
+      {
+        ...baseReq,
+        profile: 'NORMAL',
+        fixedDemoLot: '0.06',
+        equity: createMoney('50000.00', 'USD'),
+        freeMarginAfterBuffer: createMoney('45000.00', 'USD'),
+      },
+      cappedPolicy
+    );
+    expect(normRej.approved).toBe(false);
+    expect(normRej.rejectionCode).toBe('REJECT_FIXED_LOT_ABOVE_LIMIT');
   });
 });

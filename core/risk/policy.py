@@ -152,7 +152,9 @@ def _canonicalize_value(val: Any) -> Any:
             slot: _canonicalize_value(getattr(val, slot))
             for slot in val.__slots__  # type: ignore[attr-defined]
         }
-    raise PolicyIntegrityError(f"Non-canonical mutable or unsupported type in policy: {type(val).__name__}")
+    raise PolicyIntegrityError(
+        f"Non-canonical mutable or unsupported type in policy: {type(val).__name__}"
+    )
 
 
 def canonical_json_bytes_excluding_self_hash(policy: RiskGovernancePolicyV2) -> bytes:
@@ -211,7 +213,8 @@ def _validate_policy_semantics(policy: RiskGovernancePolicyV2) -> None:
     _assert_deep_immutable_types(policy)
     if policy.schema_version != SCHEMA_VERSION_V2:
         raise PolicyIntegrityError(
-            f"Unsupported policy schema_version: {policy.schema_version!r} (expected {SCHEMA_VERSION_V2!r})."
+            f"Unsupported policy schema_version: {policy.schema_version!r} "
+            f"(expected {SCHEMA_VERSION_V2!r})."
         )
     if type(policy.policy_version) is not str or not policy.policy_version.strip():
         raise PolicyIntegrityError("policy_version must be a non-empty string.")
@@ -230,7 +233,9 @@ def _validate_policy_semantics(policy: RiskGovernancePolicyV2) -> None:
         start_us = validate_utc_datetime(ext.effective_from_utc, field_name="effective_from_utc")
         end_us = validate_utc_datetime(ext.expires_at_utc, field_name="expires_at_utc")
         if end_us <= start_us:
-            raise PolicyIntegrityError("BrokerCurrencyExtension expires_at_utc <= effective_from_utc.")
+            raise PolicyIntegrityError(
+                "BrokerCurrencyExtension expires_at_utc <= effective_from_utc."
+            )
     for ttl_name in (
         "max_broker_spec_age_seconds",
         "max_fx_quote_age_seconds",
@@ -241,7 +246,10 @@ def _validate_policy_semantics(policy: RiskGovernancePolicyV2) -> None:
         val = getattr(policy, ttl_name)
         if type(val) is not int or val <= 0:
             raise PolicyIntegrityError(f"{ttl_name} must be positive int (not bool).")
-    if type(policy.min_exec_uncertainty_samples) is not int or policy.min_exec_uncertainty_samples < 1:
+    if (
+        type(policy.min_exec_uncertainty_samples) is not int
+        or policy.min_exec_uncertainty_samples < 1
+    ):
         raise PolicyIntegrityError("min_exec_uncertainty_samples must be int >= 1.")
     if policy.max_approved_demo_lot is not None:
         lot_s = parse_scaled_int(policy.max_approved_demo_lot, field_name="max_approved_demo_lot")
@@ -345,7 +353,8 @@ def validate_single_worker_configuration(env: Mapping[str, str] | None = None) -
     explicit_workers = source.get("AFTS_RISK_AUTHORITY_WORKERS")
     if explicit_workers is not None and explicit_workers.strip() != "1":
         raise PolicyIntegrityError(
-            f"MULTI_WORKER_NOT_AUTHORIZED_IN_BATCH_1: AFTS_RISK_AUTHORITY_WORKERS={explicit_workers!r}"
+            "MULTI_WORKER_NOT_AUTHORIZED_IN_BATCH_1: "
+            f"AFTS_RISK_AUTHORITY_WORKERS={explicit_workers!r}"
         )
     for var_name in ("WEB_CONCURRENCY", "UVICORN_WORKERS", "GUNICORN_WORKERS"):
         raw = source.get(var_name)
@@ -359,7 +368,8 @@ def validate_single_worker_configuration(env: Mapping[str, str] | None = None) -
         for match in WORKERS_ARG_RE.finditer(cmd_val):
             if int(match.group(1)) != 1:
                 raise PolicyIntegrityError(
-                    f"MULTI_WORKER_NOT_AUTHORIZED_IN_BATCH_1: {cmd_var} requests workers={match.group(1)}"
+                    "MULTI_WORKER_NOT_AUTHORIZED_IN_BATCH_1: "
+                    f"{cmd_var} requests workers={match.group(1)}"
                 )
 
 
@@ -403,7 +413,8 @@ class SingleInstanceLock:
                 except OSError:
                     pass
             raise PolicyIntegrityError(
-                f"SINGLE_INSTANCE_LOCK_FAILED: cannot acquire exclusive lock {self._lock_path}: {exc}"
+                f"SINGLE_INSTANCE_LOCK_FAILED: cannot acquire exclusive lock "
+                f"{self._lock_path}: {exc}"
             ) from exc
 
     def release(self) -> None:
@@ -506,7 +517,9 @@ class PolicyGuard:
                 if not anchor.expected_version.strip():
                     raise PolicyIntegrityError("TrustAnchor expected_version must be non-empty.")
                 if not SHA256_HEX_RE.fullmatch(anchor.expected_sha256):
-                    raise PolicyIntegrityError("TrustAnchor expected_sha256 must be 64 lowercase hex chars.")
+                    raise PolicyIntegrityError(
+                        "TrustAnchor expected_sha256 must be 64 lowercase hex chars."
+                    )
                 self._anchor = TrustAnchor(
                     expected_version=anchor.expected_version,
                     expected_sha256=anchor.expected_sha256,
@@ -517,11 +530,13 @@ class PolicyGuard:
                 computed = compute_policy_content_sha256(detached)
                 if not hmac.compare_digest(computed, self._anchor.expected_sha256):
                     raise PolicyIntegrityError(
-                        f"Policy SHA-256 mismatch against TrustAnchor ({computed} != {self._anchor.expected_sha256})."
+                        "Policy SHA-256 mismatch against TrustAnchor "
+                        f"({computed} != {self._anchor.expected_sha256})."
                     )
                 if detached.policy_version != self._anchor.expected_version:
                     raise PolicyIntegrityError(
-                        f"Policy version mismatch ({detached.policy_version!r} != {self._anchor.expected_version!r})."
+                        f"Policy version mismatch ({detached.policy_version!r} "
+                        f"!= {self._anchor.expected_version!r})."
                     )
                 self._policy = detached
                 self._state = PolicyState.VERIFIED
@@ -547,7 +562,9 @@ class PolicyGuard:
                 _validate_policy_semantics(self._policy)
                 computed = compute_policy_content_sha256(self._policy)
                 env_sha = source.get("AFTS_RISK_POLICY_SHA256")
-                if env_sha is not None and not hmac.compare_digest(env_sha, self._anchor.expected_sha256):
+                if env_sha is not None and not hmac.compare_digest(
+                    env_sha, self._anchor.expected_sha256
+                ):
                     self._trip_latch_locked("RUNTIME_TRUST_ANCHOR_DRIFT", env_sha)
                     return None
                 if not hmac.compare_digest(computed, self._anchor.expected_sha256):
@@ -592,7 +609,9 @@ class PolicyGuard:
                 raise PolicyIntegrityError("POLICY_OR_SNAPSHOT_CONTENT_COMPROMISED") from exc
 
             env_sha = source.get("AFTS_RISK_POLICY_SHA256")
-            if env_sha is not None and not hmac.compare_digest(env_sha, self._anchor.expected_sha256):
+            if env_sha is not None and not hmac.compare_digest(
+                env_sha, self._anchor.expected_sha256
+            ):
                 self._trip_latch_locked("RUNTIME_TRUST_ANCHOR_DRIFT", env_sha)
                 raise PolicyIntegrityError("TRUST_ANCHOR_DRIFT")
 
@@ -617,7 +636,9 @@ class PolicyGuard:
                 hmac.compare_digest(expected_policy_content_sha256, snap_sha)
                 and hmac.compare_digest(expected_eval_digest_sha256, recomputed_eval_digest)
             ):
-                self._trip_latch_locked("EVALUATION_RESULT_BINDING_MISMATCH", recomputed_eval_digest)
+                self._trip_latch_locked(
+                    "EVALUATION_RESULT_BINDING_MISMATCH", recomputed_eval_digest
+                )
                 raise PolicyIntegrityError("EVALUATION_RESULT_BINDING_MISMATCH")
 
             return commit_fn(snapshot, snap_sha)

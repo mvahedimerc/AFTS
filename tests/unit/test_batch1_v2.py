@@ -297,7 +297,11 @@ class TestIso4217AndRegistryParity(unittest.TestCase):
         self.assertEqual(len([c for c in py_codes if c.startswith("REJECT_")]), 36)
         self.assertEqual(len([c for c in py_codes if c.startswith("ERR_")]), 7)
         ts_src = TS_V2_PATH.read_text(encoding="utf-8")
-        match = re.search(r"RISK_REJECTION_CODES_V2 = Object\.freeze\(\[(.*?)\] as const\);", ts_src, re.S)
+        match = re.search(
+            r"RISK_REJECTION_CODES_V2 = Object\.freeze\(\[(.*?)\] as const\);",
+            ts_src,
+            re.S,
+        )
         self.assertIsNotNone(match)
         ts_codes = re.findall(r"'(REJECT_[A-Z0-9_]+|ERR_[A-Z0-9_]+)'", match.group(1))
         self.assertEqual(ts_codes, expected)
@@ -332,7 +336,10 @@ class TestIso4217AndRegistryParity(unittest.TestCase):
             effective_from_utc=datetime(2026, 12, 1, 0, 0, 0, tzinfo=UTC),
             expires_at_utc=datetime(2026, 12, 31, 0, 0, 0, tzinfo=UTC),
         )
-        policy = build_test_governance_policy(currency_extensions=(ext,), symbol_mappings=_mappings())
+        policy = build_test_governance_policy(
+            currency_extensions=(ext,),
+            symbol_mappings=_mappings(),
+        )
         self.assertEqual(
             validate_currency_classification(
                 "CNH",
@@ -416,6 +423,7 @@ class TestRiskEngineV2AndPriority(unittest.TestCase):
             fixed_demo_lot=None,
             broker_spec=_base_spec_v2(symbol="EURGBP", profit_currency="GBP", quote_currency="GBP"),
             costs=_base_costs_v2(
+                symbol="EURGBP",
                 loss_per_lot_at_sl=Money.from_str("100.00", "GBP"),
                 entry_spread_adj_per_lot=Money.from_str("6.00", "USD"),
                 entry_spread_provenance=SpreadAdjustmentProvenance(
@@ -481,8 +489,15 @@ class TestRiskEngineV2AndPriority(unittest.TestCase):
         req = _base_req_v2(
             equity=Money.from_str("10000.00", "USD"),
             free_margin_after_buffer=Money.from_str("9000.00", "USD"),
-            broker_spec=_base_spec_v2(symbol="USDJPY", profit_currency="JPY", quote_currency="JPY"),
-            costs=_base_costs_v2(symbol="USDJPY", loss_per_lot_at_sl=Money.from_str("15000", "JPY")),
+            broker_spec=_base_spec_v2(
+                symbol="USDJPY",
+                profit_currency="JPY",
+                quote_currency="JPY",
+            ),
+            costs=_base_costs_v2(
+                symbol="USDJPY",
+                loss_per_lot_at_sl=Money.from_str("15000", "JPY"),
+            ),
             fx_quotes=(jpy_quote,),
         )
         res = evaluate_trade_risk_v2_with_policy(req, policy=policy)
@@ -498,29 +513,51 @@ class TestRiskEngineV2AndPriority(unittest.TestCase):
     def test_fx_7way_binding_duplicate_and_conflict(self) -> None:
         policy = _base_policy()
         base_req = _base_req_v2(
-            broker_spec=_base_spec_v2(symbol="EURGBP", profit_currency="GBP", quote_currency="GBP"),
-            costs=_base_costs_v2(symbol="EURGBP", loss_per_lot_at_sl=Money.from_str("100.00", "GBP")),
+            broker_spec=_base_spec_v2(
+                symbol="EURGBP",
+                profit_currency="GBP",
+                quote_currency="GBP",
+            ),
+            costs=_base_costs_v2(
+                symbol="EURGBP",
+                loss_per_lot_at_sl=Money.from_str("100.00", "GBP"),
+            ),
         )
         bad_broker = evaluate_trade_risk_v2_with_policy(
             replace(base_req, fx_quotes=(_gbpusd_quote(broker_id="other-broker"),)),
             policy=policy,
         )
-        self.assertEqual(bad_broker.rejection_code, RiskRejectionCode.REJECT_FX_BROKER_BINDING_MISMATCH)
+        self.assertEqual(
+            bad_broker.rejection_code,
+            RiskRejectionCode.REJECT_FX_BROKER_BINDING_MISMATCH,
+        )
 
         q1 = _gbpusd_quote(quote_id="dup-1")
-        dup = evaluate_trade_risk_v2_with_policy(replace(base_req, fx_quotes=(q1, q1)), policy=policy)
+        dup = evaluate_trade_risk_v2_with_policy(
+            replace(base_req, fx_quotes=(q1, q1)),
+            policy=policy,
+        )
         self.assertEqual(dup.rejection_code, RiskRejectionCode.REJECT_DUPLICATE_FX_QUOTE)
 
         q2 = _gbpusd_quote(quote_id="dup-1", ask=Decimal("1.2750"))
-        conf = evaluate_trade_risk_v2_with_policy(replace(base_req, fx_quotes=(q1, q2)), policy=policy)
+        conf = evaluate_trade_risk_v2_with_policy(
+            replace(base_req, fx_quotes=(q1, q2)),
+            policy=policy,
+        )
         self.assertEqual(conf.rejection_code, RiskRejectionCode.REJECT_CONFLICTING_FX_QUOTE)
 
         q3 = _gbpusd_quote(quote_id="tie-2", ask=Decimal("1.2750"))
-        tie_conf = evaluate_trade_risk_v2_with_policy(replace(base_req, fx_quotes=(q1, q3)), policy=policy)
+        tie_conf = evaluate_trade_risk_v2_with_policy(
+            replace(base_req, fx_quotes=(q1, q3)),
+            policy=policy,
+        )
         self.assertEqual(tie_conf.rejection_code, RiskRejectionCode.REJECT_CONFLICTING_FX_QUOTE)
 
         q4 = _gbpusd_quote(quote_id="tie-same")
-        tie_amb = evaluate_trade_risk_v2_with_policy(replace(base_req, fx_quotes=(q1, q4)), policy=policy)
+        tie_amb = evaluate_trade_risk_v2_with_policy(
+            replace(base_req, fx_quotes=(q1, q4)),
+            policy=policy,
+        )
         self.assertEqual(tie_amb.rejection_code, RiskRejectionCode.REJECT_AMBIGUOUS_FX_QUOTE)
 
     def test_f003_zero_spread_confirmation_and_double_count(self) -> None:
@@ -586,7 +623,11 @@ class TestRiskEngineV2AndPriority(unittest.TestCase):
                 fixed_demo_lot=None,
                 equity=Money.from_str("500.00", "USD"),
                 free_margin_after_buffer=Money.from_str("1.00", "USD"),
-                broker_spec=_base_spec_v2(volume_min=Decimal("1.00"), volume_max=Decimal("10.00"), symbol_volume_limit=Decimal("0.50")),
+                broker_spec=_base_spec_v2(
+                    volume_min=Decimal("1.00"),
+                    volume_max=Decimal("10.00"),
+                    symbol_volume_limit=Decimal("0.50"),
+                ),
             ),
             policy=policy,
         )
@@ -606,7 +647,11 @@ class TestRiskEngineV2AndPriority(unittest.TestCase):
                 fixed_demo_lot=None,
                 equity=Money.from_str("100.00", "USD"),
                 free_margin_after_buffer=Money.from_str("1.00", "USD"),
-                broker_spec=_base_spec_v2(volume_min=Decimal("1.00"), volume_max=Decimal("10.00"), symbol_volume_limit=Decimal("0.50")),
+                broker_spec=_base_spec_v2(
+                    volume_min=Decimal("1.00"),
+                    volume_max=Decimal("10.00"),
+                    symbol_volume_limit=Decimal("0.50"),
+                ),
             ),
             policy=policy,
         )
@@ -617,7 +662,10 @@ class TestRiskEngineV2AndPriority(unittest.TestCase):
     def test_p02_p03_p04_p07_gates(self) -> None:
         policy = _base_policy()
         # P02 schema version mismatch
-        r_ver = evaluate_trade_risk_v2_with_policy(_base_req_v2(schema_version="1.0.0"), policy=policy)
+        r_ver = evaluate_trade_risk_v2_with_policy(
+            _base_req_v2(schema_version="1.0.0"),
+            policy=policy,
+        )
         self.assertEqual(r_ver.rejection_code, RiskRejectionCode.REJECT_SCHEMA_VERSION_MISMATCH)
 
         # P03 unhealthy clock
@@ -655,7 +703,11 @@ class TestPolicyIntegrityAndSingleWorkerLock(unittest.TestCase):
         with self.assertRaises(PolicyIntegrityError):
             bad_guard.initialize(
                 policy,
-                TrustAnchor(expected_version=policy.policy_version, expected_sha256="0" * 64, source_tag="BAD"),
+                TrustAnchor(
+                    expected_version=policy.policy_version,
+                    expected_sha256="0" * 64,
+                    source_tag="BAD",
+                ),
                 env={"AFTS_RISK_AUTHORITY_WORKERS": "1"},
             )
         self.assertEqual(bad_guard.state, PolicyState.COMPROMISED)
@@ -670,7 +722,9 @@ class TestPolicyIntegrityAndSingleWorkerLock(unittest.TestCase):
             policy.profile_limits[RiskProfile.NORMAL] = None  # type: ignore[index]
 
         # Snapshot content tamper with untouched snapshot.policy_sha256 MUST fail P7
-        snap, snap_sha = guard.acquire_verified_snapshot(env={"AFTS_RISK_AUTHORITY_WORKERS": "1"})  # type: ignore[misc]
+        acquired = guard.acquire_verified_snapshot(env={"AFTS_RISK_AUTHORITY_WORKERS": "1"})
+        self.assertIsNotNone(acquired)
+        snap, snap_sha = acquired  # type: ignore[misc]
         req = _base_req_v2()
         res = evaluate_trade_risk_v2_with_policy(req, policy=snap)
         object.__setattr__(snap, "max_fx_quote_age_seconds", 999999)
@@ -696,7 +750,9 @@ class TestPolicyIntegrityAndSingleWorkerLock(unittest.TestCase):
         anchor = TrustAnchor(policy.policy_version, policy.policy_sha256, "TEST")
         guard = PolicyGuard()
         guard.initialize(policy, anchor, env={"AFTS_RISK_AUTHORITY_WORKERS": "1"})
-        self.assertIsNone(guard.acquire_verified_snapshot(env={"AFTS_RISK_POLICY_SHA256": "f" * 64}))
+        self.assertIsNone(
+            guard.acquire_verified_snapshot(env={"AFTS_RISK_POLICY_SHA256": "f" * 64})
+        )
         self.assertEqual(guard.state, PolicyState.COMPROMISED)
 
     def test_concurrent_32_threads_against_policy_guard(self) -> None:
@@ -710,7 +766,10 @@ class TestPolicyIntegrityAndSingleWorkerLock(unittest.TestCase):
         def worker() -> None:
             nonlocal ok_count
             got = guard.acquire_verified_snapshot(env={"AFTS_RISK_AUTHORITY_WORKERS": "1"})
-            if got is not None and compute_policy_content_sha256(got[0]) == anchor.expected_sha256:
+            if (
+                got is not None
+                and compute_policy_content_sha256(got[0]) == anchor.expected_sha256
+            ):
                 with lock:
                     ok_count += 1
 
@@ -763,7 +822,11 @@ class TestStaticSecurityAndHygieneGuards(unittest.TestCase):
                 )
 
     def test_no_testing_module_imported_in_production_paths(self) -> None:
-        for py_file in (ROOT / "core" / "risk" / "engine.py", ROOT / "core" / "risk" / "policy.py"):
+        prod_files = (
+            ROOT / "core" / "risk" / "engine.py",
+            ROOT / "core" / "risk" / "policy.py",
+        )
+        for py_file in prod_files:
             self.assertNotIn("_testing", py_file.read_text(encoding="utf-8"))
         for py_file in (ROOT / "apps").rglob("*.py"):
             self.assertNotIn("_testing", py_file.read_text(encoding="utf-8"))
@@ -774,6 +837,294 @@ class TestStaticSecurityAndHygieneGuards(unittest.TestCase):
                 text = py_file.read_text(encoding="utf-8")
                 self.assertNotIn("import MetaTrader5", text)
                 self.assertNotIn("order_send(", text)
+
+
+class TestAuditCorrectiveRegressions(unittest.TestCase):
+    """Regression coverage for AUD-02, AUD-03, AUD-04, AUD-06, and AUD-07."""
+
+    def test_aud02_evaluation_digest_covers_all_material_fields(self) -> None:
+        policy = _base_policy()
+        base_req = _base_req_v2()
+        base_res = evaluate_trade_risk_v2_with_policy(base_req, policy=policy)
+        self.assertTrue(base_res.approved)
+        base_digest = base_res.evaluation_digest_sha256
+        self.assertIsNotNone(base_digest)
+
+        mutations = [
+            replace(base_req, equity=Money.from_str("6000.00", "USD")),
+            replace(base_req, open_position_risk=Money.from_str("1.00", "USD")),
+            replace(base_req, active_reserved_risk=Money.from_str("1.00", "USD")),
+            replace(base_req, free_margin_after_buffer=Money.from_str("4400.00", "USD")),
+            replace(base_req, fixed_demo_lot=Decimal("0.02")),
+            replace(
+                base_req,
+                broker_spec=replace(base_req.broker_spec, volume_max=Decimal("12.00")),
+            ),
+            replace(
+                base_req,
+                broker_spec=replace(base_req.broker_spec, symbol_volume_limit=Decimal("4.00")),
+            ),
+            replace(
+                base_req,
+                costs=replace(
+                    base_req.costs,
+                    commission_entry_provenance=replace(
+                        base_req.costs.commission_entry_provenance,
+                        source_ref="fee-in-tampered",
+                    ),
+                ),
+            ),
+            replace(
+                base_req,
+                costs=replace(
+                    base_req.costs,
+                    fixed_order_cost_items=(
+                        replace(
+                            base_req.costs.fixed_order_cost_items[0],
+                            source_ref="flat-tampered",
+                        ),
+                    ),
+                ),
+            ),
+        ]
+        for idx, mutated in enumerate(mutations):
+            with self.subTest(mutation_index=idx):
+                new_digest = compute_evaluation_digest_sha256(
+                    mutated,
+                    base_res,
+                    policy.policy_sha256,
+                )
+                self.assertNotEqual(new_digest, base_digest)
+
+    def test_aud03_expanded_decimal_bounds_money_and_scaled_int(self) -> None:
+        # Accepted boundaries
+        valid_cases = [
+            Decimal("1E+63"),
+            Decimal("0." + "0" * 35 + "1"),
+            Decimal("1" * 28 + "." + "0" * 36),
+        ]
+        for dec in valid_cases:
+            with self.subTest(valid=str(dec)):
+                m = Money(amount=dec, currency="USD")
+                self.assertEqual(m.amount, dec)
+                parse_scaled_int(dec, field_name="test")
+
+        # Rejected expanded-digit / scale overflows (including huge exponents in O(1))
+        invalid_cases = [
+            Decimal("1E+64"),
+            Decimal("1E+1000000"),
+            Decimal("0E-37"),
+            Decimal("0E+64"),
+            Decimal("1E-37"),
+            Decimal("1" * 29 + "." + "0" * 36),
+        ]
+        for dec in invalid_cases:
+            with self.subTest(invalid=str(dec)):
+                with self.assertRaises(ValueError):
+                    Money(amount=dec, currency="USD")
+                with self.assertRaises(FinancialMathError):
+                    parse_scaled_int(dec, field_name="test")
+
+    def test_aud04_cost_provenance_binding_and_non_empty_refs(self) -> None:
+        policy = _base_policy()
+        base_req = _base_req_v2()
+
+        # Mismatched broker_id/symbol on spread, commission, swap -> rank 60
+        mismatched_costs = [
+            replace(
+                base_req.costs,
+                entry_spread_provenance=replace(
+                    base_req.costs.entry_spread_provenance,
+                    broker_id="wrong-broker",
+                ),
+            ),
+            replace(
+                base_req.costs,
+                exit_spread_provenance=replace(
+                    base_req.costs.exit_spread_provenance,
+                    symbol="GBPUSD",
+                ),
+            ),
+            replace(
+                base_req.costs,
+                commission_entry_provenance=replace(
+                    base_req.costs.commission_entry_provenance,
+                    broker_id="wrong-broker",
+                ),
+            ),
+            replace(
+                base_req.costs,
+                commission_exit_provenance=replace(
+                    base_req.costs.commission_exit_provenance,
+                    symbol="GBPUSD",
+                ),
+            ),
+            replace(
+                base_req.costs,
+                swap_provenance=replace(
+                    base_req.costs.swap_provenance,
+                    symbol="GBPUSD",
+                ),
+            ),
+            replace(
+                base_req.costs,
+                fixed_order_cost_items=(
+                    replace(
+                        base_req.costs.fixed_order_cost_items[0],
+                        broker_id="wrong-broker",
+                    ),
+                ),
+            ),
+        ]
+        for idx, costs in enumerate(mismatched_costs):
+            with self.subTest(mismatch_index=idx):
+                res = evaluate_trade_risk_v2_with_policy(
+                    replace(base_req, costs=costs),
+                    policy=policy,
+                )
+                self.assertFalse(res.approved)
+                self.assertEqual(res.rejection_code, RiskRejectionCode.REJECT_INVALID_BROKER_SPEC)
+                self.assertEqual(res.rejection_details[0].priority_rank, 60)
+
+        # Empty/whitespace source_ref and policy_version -> rank 151 REJECT_UNKNOWN_COST
+        blank_ref_costs = [
+            replace(
+                base_req.costs,
+                entry_spread_provenance=replace(
+                    base_req.costs.entry_spread_provenance,
+                    source_ref="   ",
+                ),
+            ),
+            replace(
+                base_req.costs,
+                commission_entry_provenance=replace(
+                    base_req.costs.commission_entry_provenance,
+                    source_ref="",
+                ),
+            ),
+            replace(
+                base_req.costs,
+                swap_provenance=replace(base_req.costs.swap_provenance, source_ref=" "),
+            ),
+            replace(
+                base_req.costs,
+                slippage_provenance=replace(
+                    base_req.costs.slippage_provenance,
+                    source_ref="",
+                ),
+            ),
+            replace(
+                base_req.costs,
+                exec_uncertainty_provenance=replace(
+                    base_req.costs.exec_uncertainty_provenance,
+                    source_ref="",
+                ),
+            ),
+            replace(
+                base_req.costs,
+                exec_uncertainty_provenance=replace(
+                    base_req.costs.exec_uncertainty_provenance,
+                    policy_version="   ",
+                ),
+            ),
+            replace(
+                base_req.costs,
+                fixed_order_cost_items=(
+                    replace(base_req.costs.fixed_order_cost_items[0], source_ref=""),
+                ),
+            ),
+        ]
+        for idx, costs in enumerate(blank_ref_costs):
+            with self.subTest(blank_ref_index=idx):
+                res = evaluate_trade_risk_v2_with_policy(
+                    replace(base_req, costs=costs),
+                    policy=policy,
+                )
+                self.assertFalse(res.approved)
+                self.assertEqual(res.rejection_code, RiskRejectionCode.REJECT_UNKNOWN_COST)
+                self.assertEqual(res.rejection_details[0].priority_rank, 151)
+
+    def test_aud06_max_approved_demo_lot_enforced_all_three_profiles(self) -> None:
+        capped_policy = build_test_governance_policy(
+            symbol_mappings=_mappings(),
+            max_approved_demo_lot=Decimal("0.05"),
+        )
+        # CONTROLLED_GROWTH capped at 0.05 instead of larger risk-sized volume
+        cg_res = evaluate_trade_risk_v2_with_policy(
+            _base_req_v2(
+                profile=RiskProfile.CONTROLLED_GROWTH,
+                fixed_demo_lot=None,
+                equity=Money.from_str("10000.00", "USD"),
+                free_margin_after_buffer=Money.from_str("9000.00", "USD"),
+            ),
+            policy=capped_policy,
+        )
+        self.assertTrue(cg_res.approved)
+        self.assertEqual(cg_res.approved_volume, "0.05")
+
+        # CAPITAL_PRESERVATION rejected when volume_min > max_approved_demo_lot
+        cp_rej = evaluate_trade_risk_v2_with_policy(
+            _base_req_v2(
+                profile=RiskProfile.CAPITAL_PRESERVATION,
+                fixed_demo_lot=None,
+                equity=Money.from_str("50000.00", "USD"),
+                free_margin_after_buffer=Money.from_str("45000.00", "USD"),
+                broker_spec=_base_spec_v2(volume_min=Decimal("0.10"), volume_step=Decimal("0.01")),
+            ),
+            policy=capped_policy,
+        )
+        self.assertFalse(cp_rej.approved)
+        self.assertEqual(cp_rej.rejection_code, RiskRejectionCode.REJECT_LOT_001)
+        self.assertEqual(cp_rej.rejection_details[0].field_name, "max_approved_demo_lot")
+
+        # CAPITAL_PRESERVATION approved when volume_min <= max_approved_demo_lot
+        cp_ok = evaluate_trade_risk_v2_with_policy(
+            _base_req_v2(
+                profile=RiskProfile.CAPITAL_PRESERVATION,
+                fixed_demo_lot=None,
+                equity=Money.from_str("50000.00", "USD"),
+                free_margin_after_buffer=Money.from_str("45000.00", "USD"),
+                broker_spec=_base_spec_v2(volume_min=Decimal("0.01"), volume_step=Decimal("0.01")),
+            ),
+            policy=capped_policy,
+        )
+        self.assertTrue(cp_ok.approved)
+        self.assertEqual(cp_ok.approved_volume, "0.01")
+
+        # NORMAL rejected when fixed_demo_lot > max_approved_demo_lot
+        norm_rej = evaluate_trade_risk_v2_with_policy(
+            _base_req_v2(
+                profile=RiskProfile.NORMAL,
+                fixed_demo_lot=Decimal("0.06"),
+                equity=Money.from_str("50000.00", "USD"),
+                free_margin_after_buffer=Money.from_str("45000.00", "USD"),
+            ),
+            policy=capped_policy,
+        )
+        self.assertFalse(norm_rej.approved)
+        self.assertEqual(norm_rej.rejection_code, RiskRejectionCode.REJECT_FIXED_LOT_ABOVE_LIMIT)
+
+    def test_aud07_fixed_demo_lot_strict_decimal_type_guard(self) -> None:
+        policy = _base_policy()
+        bad_lots: tuple[object, ...] = (
+            "0.01",
+            0.01,
+            True,
+            1,
+            Decimal("0"),
+            Decimal("-0.01"),
+            Decimal("NaN"),
+        )
+        for bad in bad_lots:
+            with self.subTest(bad_lot=repr(bad)):
+                res = evaluate_trade_risk_v2_with_policy(
+                    _base_req_v2(fixed_demo_lot=bad),  # type: ignore[arg-type]
+                    policy=policy,
+                )
+                self.assertFalse(res.approved)
+                self.assertEqual(res.rejection_code, RiskRejectionCode.REJECT_INVALID_SPEC)
+                self.assertEqual(res.primary_cause, RejectionCause.FIXED_DEMO_LOT_INVALID_VALUE)
+                self.assertEqual(res.rejection_details[0].priority_rank, 190)
 
 
 if __name__ == "__main__":

@@ -105,6 +105,44 @@ def parse_scaled_int(value: object, *, field_name: str = "value") -> ScaledInt:
                 cause=RejectionCause.NON_FINITE_OR_MALFORMED_DECIMAL,
                 field_name=field_name,
             )
+        exp = value.as_tuple().exponent
+        if not isinstance(exp, int):
+            raise FinancialMathError(
+                RiskRejectionCode.REJECT_INVALID_SPEC,
+                f"{field_name}: non-finite exponent is forbidden.",
+                cause=RejectionCause.NON_FINITE_OR_MALFORMED_DECIMAL,
+                field_name=field_name,
+            )
+        if value.is_zero():
+            if exp > MAX_DECIMAL_TOTAL_DIGITS - 1:
+                raise FinancialMathError(
+                    RiskRejectionCode.REJECT_INVALID_SPEC,
+                    f"{field_name}: exceeds max {MAX_DECIMAL_TOTAL_DIGITS} total digits.",
+                    cause=RejectionCause.NON_FINITE_OR_MALFORMED_DECIMAL,
+                    field_name=field_name,
+                )
+            est_frac = max(0, -exp)
+            est_total = 1 + est_frac
+        elif exp >= 0:
+            est_frac = 0
+            est_total = value.adjusted() + 1
+        else:
+            est_frac = -exp
+            est_total = max(1, value.adjusted() + 1) + est_frac
+        if est_total > MAX_DECIMAL_TOTAL_DIGITS:
+            raise FinancialMathError(
+                RiskRejectionCode.REJECT_INVALID_SPEC,
+                f"{field_name}: exceeds max {MAX_DECIMAL_TOTAL_DIGITS} total digits.",
+                cause=RejectionCause.NON_FINITE_OR_MALFORMED_DECIMAL,
+                field_name=field_name,
+            )
+        if est_frac > MAX_DECIMAL_FRACTIONAL_DIGITS:
+            raise FinancialMathError(
+                RiskRejectionCode.REJECT_INVALID_SPEC,
+                f"{field_name}: exceeds max {MAX_DECIMAL_FRACTIONAL_DIGITS} fractional digits.",
+                cause=RejectionCause.NON_FINITE_OR_MALFORMED_DECIMAL,
+                field_name=field_name,
+            )
         raw = format(value, "f")
     elif type(value) is str:
         raw = value
@@ -482,7 +520,16 @@ def parse_strict_utc_str(raw: object, *, field_name: str) -> tuple[datetime, int
     year, month, day, hour, minute, second, frac = match.groups()
     micro = int((frac or "").ljust(6, "0"))
     try:
-        dt = datetime(int(year), int(month), int(day), int(hour), int(minute), int(second), micro, tzinfo=UTC)
+        dt = datetime(
+            int(year),
+            int(month),
+            int(day),
+            int(hour),
+            int(minute),
+            int(second),
+            micro,
+            tzinfo=UTC,
+        )
     except ValueError as exc:
         raise FinancialMathError(
             RiskRejectionCode.REJECT_INVALID_TIMESTAMP,

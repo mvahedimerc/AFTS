@@ -14,14 +14,17 @@ import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from core.config.settings import Settings, get_settings
-from core.domain.models import utc_now
-from core.logging.structured import configure_logging, get_correlation_id, set_correlation_id
-from database.session import build_engine, check_database_health
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import Engine
+
+from core.config.settings import Settings, get_settings
+from core.domain.models import utc_now
+from core.financial.decimal_math import format_utc_rfc3339
+from core.logging.structured import configure_logging, get_correlation_id, set_correlation_id
+from core.risk.policy import get_production_policy_guard
+from database.session import build_engine, check_database_health
 
 logger = logging.getLogger("afts.api")
 
@@ -75,7 +78,7 @@ def create_app(
             content={
                 "error": "internal_server_error",
                 "correlation_id": get_correlation_id(),
-                "timestamp_utc": utc_now().isoformat(),
+                "timestamp_utc": format_utc_rfc3339(utc_now()),
             },
         )
 
@@ -84,26 +87,33 @@ def create_app(
         return {
             "status": "ok",
             "service": "afts-api-phase1",
-            "timestamp_utc": utc_now().isoformat(),
+            "timestamp_utc": format_utc_rfc3339(utc_now()),
             "correlation_id": get_correlation_id(),
         }
 
     @app.get("/ready")
     def ready() -> Response:
         db_ok, db_detail = check_database_health(engine)
+        guard = get_production_policy_guard()
+        policy_ready = guard.is_ready()
+        is_ready = db_ok and policy_ready
         payload = {
-            "ready": db_ok,
+            "ready": is_ready,
             "database": db_detail,
+            "policy_ready": policy_ready,
+            "policy_state": guard.state.value,
             "trading_enabled": False,
             "mt5_connected": False,
-            "timestamp_utc": utc_now().isoformat(),
+            "timestamp_utc": format_utc_rfc3339(utc_now()),
             "correlation_id": get_correlation_id(),
         }
-        return JSONResponse(status_code=200 if db_ok else 503, content=payload)
+        return JSONResponse(status_code=200 if is_ready else 503, content=payload)
 
     @app.get("/v1/status")
     def status() -> dict[str, Any]:
         db_ok, db_detail = check_database_health(engine)
+        guard = get_production_policy_guard()
+        policy_ready = guard.is_ready()
         return {
             "phase": "PHASE_1_FOUNDATION",
             "env": cfg.afts_env,
@@ -113,8 +123,10 @@ def create_app(
             "mt5_integration": "NOT_IMPLEMENTED_PHASE_2",
             "order_submission": "DISABLED",
             "database": db_detail,
-            "ready": db_ok,
-            "timestamp_utc": utc_now().isoformat(),
+            "policy_ready": policy_ready,
+            "policy_state": guard.state.value,
+            "ready": db_ok and policy_ready,
+            "timestamp_utc": format_utc_rfc3339(utc_now()),
             "correlation_id": get_correlation_id(),
         }
 

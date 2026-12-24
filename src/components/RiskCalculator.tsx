@@ -109,9 +109,9 @@ export const RiskCalculator: React.FC = () => {
         <div className="flex items-start gap-2.5">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
           <div>
-            <span className="font-semibold">DEMO / REFERENCE CALCULATOR ONLY — NOT AUTHORITATIVE.</span>{' '}
-            Uses an exact BigInt decimal mirror (<code className="font-mono text-xs">src/lib/riskMath.ts</code>) matching
-            Python Phase 1 primitives. Authoritative risk decisions execute exclusively in Python <code className="font-mono text-xs">P7</code> and
+            <span className="font-semibold">DEMO / REFERENCE V1 PREVIEW ONLY — NOT AUTHORITATIVE.</span>{' '}
+            Uses the Phase 1 v1 BigInt mirror (<code className="font-mono text-xs">src/lib/riskMath.ts</code>) — not the full Schema v2.0.0 contract (<code className="font-mono text-xs">src/lib/riskMathV2.ts</code>).
+            Comparison-table percentages are display-only previews. Authoritative risk decisions execute exclusively in Python <code className="font-mono text-xs">P7</code> and
             the MQL5 EA Local Guard once Phase 2–4 are built. All broker inputs below are hypothetical — not live IFC Markets specs.
           </div>
         </div>

@@ -1,8 +1,8 @@
 # AFTS — Canonical Risk Engine Specification (`P7`)
 
-**Status:** AUTHORITATIVE SPECIFICATION — Implementation scheduled for Phase 1 (Decimal primitives + corrected calculator mirror) and Phase 3 (authoritative `P7` backend service).
+**Status:** AUTHORITATIVE SPECIFICATION — Batch 1 Schema `v2.0.0` core primitives implemented (`core/risk/engine.py`, `core/risk/policy.py`, `core/financial/decimal_math.py`, `src/lib/riskMathV2.ts`); full `P7` DB-backed atomic reservation service scheduled for Phase 3.
 **Authority:** `ADR-0002`, `ADR-0006`.
-**Critical Boundary:** Frontend calculators are illustrative mirrors only. Final risk decisions execute exclusively in Python `P7` and are re-verified locally by the MQL5 EA Safety Guard.
+**Critical Boundary:** Frontend calculators (`src/components/RiskCalculator.tsx` v1 preview and `src/lib/riskMathV2.ts` mirror) are illustrative only and never authorize trades. Final risk decisions execute exclusively in Python `P7` (Single-Worker in Batch 1) and are re-verified locally by the MQL5 EA Safety Guard.
 
 ---
 
@@ -114,12 +114,8 @@ Reference base capital: **USD 2,000** (no external capital injection assumed). A
 
 ---
 
-## 6. Known Defects in Current Workbench `src/components/RiskCalculator.tsx` (Unmodified in Phase 0)
-Verified by direct inspection:
-1. Lines 5–9 (`floorToStep`): no `volume_min` offset (`0.10/0.25` returns invalid `0.25`).
-2. Line 7 (`Math.round(1 / step)`): `0.03` becomes factor `33`, yielding `0.030303...`.
-3. Line 8 (`Math.floor(value * factor + 1e-9) / factor`): binary float + epsilon rounding risk.
-4. Line 54 (`effectiveMaxAllowed / perLotRisk`): division by zero (`Infinity` / `NaN`).
-5. Lines 51–54: `normal` mode scales dynamically with `equity` (violates `LOT-003`).
-6. Missing `volume_max`, `symbol_volume_limit`, `margin`, `fixed_order_costs`, `profit_calc_mode`, FX rate, and price-basis spread tag.
-7. Line 357: hardcoded `.toFixed(2)` hides 3-decimal step precision.
+## 6. Workbench Calculator Status (`src/components/RiskCalculator.tsx`)
+The historical Phase 0 float-based calculator defects listed in earlier drafts were replaced in Phase 1 by `src/lib/riskMath.ts` (exact BigInt v1 mirror). Note that:
+1. `src/components/RiskCalculator.tsx` currently renders the **Phase 1 v1 preview** (`src/lib/riskMath.ts`), **not** the full Schema `v2.0.0` engine (`src/lib/riskMathV2.ts`).
+2. The comparison-table helper cells inside `RiskCalculator.tsx` use display-only `Number(equity)` / `.toFixed(2)` formatting; they are strictly non-authoritative UI previews.
+3. Full Schema `v2.0.0` Persian/RTL/Peyda UI migration is deferred until the dedicated UI/UX implementation phase (`docs/architecture/AFTS_UI_UX_Architecture_Plan.md`).

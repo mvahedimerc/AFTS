@@ -611,13 +611,21 @@ def evaluate_trade_risk(req: RiskEvaluationRequest) -> RiskEvaluationResult:
             req_margin = candidate * margin_per_lot
 
         if total_risk > effective_max_risk:
-            raise InternalRiskInvariantError("v1 invariant violated: total_risk > effective_max_risk")
+            raise InternalRiskInvariantError(
+                "v1 invariant violated: total_risk > effective_max_risk"
+            )
         if req_margin > free_margin_after_buffer:
-            raise InternalRiskInvariantError("v1 invariant violated: req_margin > free_margin_after_buffer")
+            raise InternalRiskInvariantError(
+                "v1 invariant violated: req_margin > free_margin_after_buffer"
+            )
         if not (vmin <= candidate <= broker_cap):
-            raise InternalRiskInvariantError("v1 invariant violated: candidate out of broker bounds")
+            raise InternalRiskInvariantError(
+                "v1 invariant violated: candidate out of broker bounds"
+            )
         if not is_on_volume_ladder(candidate, vmin, step):
-            raise InternalRiskInvariantError("v1 invariant violated: candidate off volume ladder")
+            raise InternalRiskInvariantError(
+                "v1 invariant violated: candidate off volume ladder"
+            )
 
         return RiskEvaluationResult(
             approved=True,
@@ -890,52 +898,195 @@ class RiskEvaluationResultV2:
     rejection_details: tuple[RejectionDetail, ...]
 
 
+def _canon_money_dict(val: object) -> dict[str, str] | str:
+    if type(val) is Money:
+        return {"amount": format(val.amount, "f"), "currency": val.currency}
+    return str(val)
+
+
+def _canon_opt_dec(val: Decimal | None) -> str | None:
+    if val is None:
+        return None
+    if type(val) is Decimal and val.is_finite():
+        return format(val, "f")
+    return str(val)
+
+
+def _canon_spread_prov(prov: SpreadAdjustmentProvenance) -> dict[str, Any]:
+    conf = prov.zero_confirmation
+    conf_dict: dict[str, str] | None = None
+    if conf is not None:
+        conf_dict = {
+            "broker_id": conf.broker_id,
+            "confirmed_at_utc": format_utc_rfc3339(conf.confirmed_at_utc),
+            "reference_id": conf.reference_id,
+            "source": conf.source,
+            "symbol": conf.symbol,
+        }
+    return {
+        "broker_id": prov.broker_id,
+        "captured_at_utc": format_utc_rfc3339(prov.captured_at_utc),
+        "source": prov.source.value,
+        "source_ref": prov.source_ref,
+        "symbol": prov.symbol,
+        "zero_confirmation": conf_dict,
+    }
+
+
+def _canon_comm_prov(prov: CommissionProvenance) -> dict[str, str]:
+    return {
+        "broker_id": prov.broker_id,
+        "captured_at_utc": format_utc_rfc3339(prov.captured_at_utc),
+        "source": prov.source.value,
+        "source_ref": prov.source_ref,
+        "symbol": prov.symbol,
+    }
+
+
 def compute_evaluation_digest_sha256(
     req: RiskEvaluationRequestV2,
     result: RiskEvaluationResultV2,
     policy_content_sha256: str,
 ) -> str:
-    """Compute canonical SHA-256 digest binding result to exact inputs & snapshot content."""
-    fx_payload = [
+    """Compute canonical SHA-256 digest binding result to ALL material inputs & snapshot."""
+    bs = req.broker_spec
+    c = req.costs
+    selected_fx_payload = [
         {
-            "quote_id": q.quote_id,
-            "source_currency": q.source_currency,
             "account_currency": q.account_currency,
+            "ask": q.ask,
+            "bid": q.bid,
             "broker_id": q.broker_id,
             "broker_symbol": q.broker_symbol,
-            "mapping_ref": q.mapping_ref,
-            "orientation": q.orientation.value,
-            "selected_side": q.selected_side,
-            "selected_rate": q.selected_rate,
-            "bid": q.bid,
-            "ask": q.ask,
-            "source": q.source,
-            "priority_rank": q.priority_rank,
             "captured_at_utc": q.captured_at_utc,
             "converted_items_count": q.converted_items_count,
+            "mapping_ref": q.mapping_ref,
+            "orientation": q.orientation.value,
+            "priority_rank": q.priority_rank,
+            "quote_id": q.quote_id,
+            "selected_rate": q.selected_rate,
+            "selected_side": q.selected_side,
+            "source": q.source,
+            "source_currency": q.source_currency,
         }
         for q in result.selected_fx_quotes
     ]
+    supplied_fx_payload = sorted(
+        [
+            {
+                "ask": format(q.ask, "f"),
+                "base_currency": q.base_currency,
+                "bid": format(q.bid, "f"),
+                "broker_id": q.broker_id,
+                "broker_symbol": q.broker_symbol,
+                "captured_at_utc": format_utc_rfc3339(q.captured_at_utc),
+                "counter_currency": q.counter_currency,
+                "mapping_ref": q.mapping_ref,
+                "orientation": q.orientation.value,
+                "quote_id": q.quote_id,
+                "source": q.source,
+            }
+            for q in req.fx_quotes
+        ],
+        key=lambda item: item["quote_id"],
+    )
+    fixed_items_payload = [
+        {
+            "amount": _canon_money_dict(item.amount),
+            "broker_id": item.broker_id,
+            "captured_at_utc": format_utc_rfc3339(item.captured_at_utc),
+            "category": item.category.value,
+            "item_id": item.item_id,
+            "per_lot_overlap_key": item.per_lot_overlap_key,
+            "source": item.source.value,
+            "source_ref": item.source_ref,
+            "symbol": item.symbol,
+            "topup_excludes_per_lot_base": item.topup_excludes_per_lot_base,
+        }
+        for item in c.fixed_order_cost_items
+    ]
     payload: dict[str, Any] = {
-        "schema_version": SCHEMA_VERSION_V2,
-        "policy_version": result.policy_version,
-        "policy_content_sha256": policy_content_sha256,
-        "broker_id": req.broker_spec.broker_id,
-        "symbol": req.broker_spec.symbol,
-        "spec_version": req.broker_spec.spec_version,
-        "profile": req.profile.value,
-        "price_basis": req.price_basis.value,
-        "free_margin_after_buffer": (
-            f"{format(req.free_margin_after_buffer.amount, 'f')} {req.free_margin_after_buffer.currency}"
-            if type(req.free_margin_after_buffer) is Money
-            else str(req.free_margin_after_buffer)
-        ),
+        "active_reserved_risk": _canon_money_dict(req.active_reserved_risk),
         "approved": result.approved,
         "approved_volume": result.approved_volume,
-        "exact_total_risk_account_ccy": result.exact_total_risk_account_ccy,
-        "required_margin_account_ccy": result.required_margin_account_ccy,
-        "selected_fx_quotes": fx_payload,
+        "broker_spec": {
+            "account_currency": bs.account_currency,
+            "base_asset": bs.base_asset,
+            "broker_id": bs.broker_id,
+            "captured_at_utc": format_utc_rfc3339(bs.captured_at_utc),
+            "contract_size": _canon_opt_dec(bs.contract_size),
+            "margin_calc_mode": bs.margin_calc_mode.value,
+            "margin_currency": bs.margin_currency,
+            "profit_calc_mode": bs.profit_calc_mode.value,
+            "profit_currency": bs.profit_currency,
+            "quote_currency": bs.quote_currency,
+            "spec_version": bs.spec_version,
+            "stops_level": _canon_opt_dec(bs.stops_level),
+            "symbol": bs.symbol,
+            "symbol_volume_limit": _canon_opt_dec(bs.symbol_volume_limit),
+            "tick_size": _canon_opt_dec(bs.tick_size),
+            "tick_value": _canon_opt_dec(bs.tick_value),
+            "volume_max": _canon_opt_dec(bs.volume_max),
+            "volume_min": _canon_opt_dec(bs.volume_min),
+            "volume_step": _canon_opt_dec(bs.volume_step),
+        },
+        "costs": {
+            "commission_entry_per_lot": _canon_money_dict(c.commission_entry_per_lot),
+            "commission_entry_provenance": _canon_comm_prov(c.commission_entry_provenance),
+            "commission_exit_per_lot": _canon_money_dict(c.commission_exit_per_lot),
+            "commission_exit_provenance": _canon_comm_prov(c.commission_exit_provenance),
+            "commission_schedule_mode": c.commission_schedule_mode.value,
+            "entry_spread_adj_per_lot": _canon_money_dict(c.entry_spread_adj_per_lot),
+            "entry_spread_provenance": _canon_spread_prov(c.entry_spread_provenance),
+            "exec_uncertainty_buffer_per_lot": _canon_money_dict(
+                c.exec_uncertainty_buffer_per_lot
+            ),
+            "exec_uncertainty_provenance": {
+                "captured_at_utc": format_utc_rfc3339(
+                    c.exec_uncertainty_provenance.captured_at_utc
+                ),
+                "policy_version": c.exec_uncertainty_provenance.policy_version,
+                "sample_count": c.exec_uncertainty_provenance.sample_count,
+                "source": c.exec_uncertainty_provenance.source.value,
+                "source_ref": c.exec_uncertainty_provenance.source_ref,
+            },
+            "exit_spread_adj_per_lot": _canon_money_dict(c.exit_spread_adj_per_lot),
+            "exit_spread_provenance": _canon_spread_prov(c.exit_spread_provenance),
+            "fixed_order_cost_items": fixed_items_payload,
+            "loss_per_lot_at_sl": _canon_money_dict(c.loss_per_lot_at_sl),
+            "loss_source": c.loss_source.value,
+            "margin_per_lot": _canon_money_dict(c.margin_per_lot),
+            "margin_source": c.margin_source.value,
+            "slippage_buffer_per_lot": _canon_money_dict(c.slippage_buffer_per_lot),
+            "slippage_provenance": {
+                "captured_at_utc": format_utc_rfc3339(c.slippage_provenance.captured_at_utc),
+                "sample_count": c.slippage_provenance.sample_count,
+                "source": c.slippage_provenance.source.value,
+                "source_ref": c.slippage_provenance.source_ref,
+            },
+            "swap_allowance_per_lot": _canon_money_dict(c.swap_allowance_per_lot),
+            "swap_provenance": {
+                "broker_id": c.swap_provenance.broker_id,
+                "captured_at_utc": format_utc_rfc3339(c.swap_provenance.captured_at_utc),
+                "source": c.swap_provenance.source.value,
+                "source_ref": c.swap_provenance.source_ref,
+                "symbol": c.swap_provenance.symbol,
+            },
+        },
+        "equity": _canon_money_dict(req.equity),
         "eval_now_utc": format_utc_rfc3339(req.eval_now_utc),
+        "exact_total_risk_account_ccy": result.exact_total_risk_account_ccy,
+        "fixed_demo_lot": _canon_opt_dec(req.fixed_demo_lot),
+        "free_margin_after_buffer": _canon_money_dict(req.free_margin_after_buffer),
+        "fx_quotes": supplied_fx_payload,
+        "open_position_risk": _canon_money_dict(req.open_position_risk),
+        "policy_content_sha256": policy_content_sha256,
+        "policy_version": result.policy_version,
+        "price_basis": req.price_basis.value,
+        "profile": req.profile.value,
+        "required_margin_account_ccy": result.required_margin_account_ccy,
+        "schema_version": SCHEMA_VERSION_V2,
+        "selected_fx_quotes": selected_fx_payload,
     }
     encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
@@ -1209,7 +1360,9 @@ def _select_fx_quote_for_pair(
             )
             continue
 
-        expected_orient = FxQuoteOrientation.DIRECT if matches_direct else FxQuoteOrientation.INVERSE
+        expected_orient = (
+            FxQuoteOrientation.DIRECT if matches_direct else FxQuoteOrientation.INVERSE
+        )
         if q.orientation != expected_orient:
             saw_invalid_rate = True
             details.append(
@@ -1219,7 +1372,8 @@ def _select_fx_quote_for_pair(
                     RejectionCategory.INVALID_INPUT,
                     RejectionCause.FX_QUOTE_INVALID_OR_MISSING,
                     f"fx_quotes.{q.quote_id}.orientation",
-                    f"FX quote {q.quote_id} orientation {q.orientation} != expected {expected_orient}.",
+                    f"FX quote {q.quote_id} orientation {q.orientation} "
+                    f"!= expected {expected_orient}.",
                 )
             )
             continue
@@ -1286,7 +1440,8 @@ def _select_fx_quote_for_pair(
                     RejectionCategory.INVALID_INPUT,
                     RejectionCause.FX_QUOTE_INVALID_OR_MISSING,
                     f"fx_quotes.{source_ccy}_{account_ccy}",
-                    f"Missing direct/inverse FX quote for {source_ccy}->{account_ccy} (triangulation forbidden).",
+                    f"Missing direct/inverse FX quote for {source_ccy}->{account_ccy} "
+                    "(triangulation forbidden).",
                 )
             )
         return None, None, None, details
@@ -1315,7 +1470,8 @@ def _select_fx_quote_for_pair(
                     RejectionCategory.INVALID_INPUT,
                     RejectionCause.FX_QUOTE_CONFLICT,
                     f"fx_quotes.{source_ccy}_{account_ccy}",
-                    f"Conflicting FX quotes tied on priority={best_priority} and timestamp for {source_ccy}->{account_ccy}.",
+                    f"Conflicting FX quotes tied on priority={best_priority} "
+                    f"and timestamp for {source_ccy}->{account_ccy}.",
                 )
             )
         else:
@@ -1326,7 +1482,8 @@ def _select_fx_quote_for_pair(
                     RejectionCategory.INVALID_INPUT,
                     RejectionCause.FX_QUOTE_AMBIGUOUS_TIE,
                     f"fx_quotes.{source_ccy}_{account_ccy}",
-                    f"Ambiguous duplicate-tier FX quotes tied on priority={best_priority} and timestamp.",
+                    f"Ambiguous duplicate-tier FX quotes tied on priority={best_priority} "
+                    "and timestamp.",
                 )
             )
         return None, None, None, details
@@ -1403,7 +1560,8 @@ def _evaluate_trade_risk_v2_core(
                     RejectionCategory.INVALID_INPUT,
                     RejectionCause.SCHEMA_VERSION_MISMATCH,
                     "schema_version",
-                    f"Unsupported schema_version {req.schema_version!r} (expected {SCHEMA_VERSION_V2!r}).",
+                    f"Unsupported schema_version {req.schema_version!r} "
+                    f"(expected {SCHEMA_VERSION_V2!r}).",
                 )
             ],
             authority_tag=authority_tag,
@@ -1451,7 +1609,9 @@ def _evaluate_trade_risk_v2_core(
 
     # P05 — Strict UTC validation on eval_now_utc and trusted clock
     try:
-        trusted_now_us = validate_utc_datetime(clock_sample.utc_now, field_name="trusted_clock.utc_now")
+        trusted_now_us = validate_utc_datetime(
+            clock_sample.utc_now, field_name="trusted_clock.utc_now"
+        )
         eval_now_us = validate_utc_datetime(req.eval_now_utc, field_name="eval_now_utc")
     except FinancialMathError as exc:
         return _reject_v2(
@@ -1569,7 +1729,8 @@ def _evaluate_trade_risk_v2_core(
                     RejectionCategory.BROKER_CONSTRAINT,
                     RejectionCause.BROKER_SPEC_INVALID,
                     "broker_spec",
-                    "Broker spec volume/contract/tick/stops bounds invalid (volume_min > 0 required).",
+                    "Broker spec volume/contract/tick/stops bounds invalid "
+                    "(volume_min > 0 required).",
                 )
             ],
             authority_tag=authority_tag,
@@ -1578,7 +1739,10 @@ def _evaluate_trade_risk_v2_core(
         )
 
     # P07 — Margin mode supported
-    if bs.margin_calc_mode == MarginCalcMode.UNKNOWN or bs.margin_calc_mode not in policy.supported_margin_modes:
+    if (
+        bs.margin_calc_mode == MarginCalcMode.UNKNOWN
+        or bs.margin_calc_mode not in policy.supported_margin_modes
+    ):
         return _reject_v2(
             req,
             [
@@ -1601,7 +1765,12 @@ def _evaluate_trade_risk_v2_core(
     p08_to_p12: list[RejectionDetail] = []
 
     validated_ccys: dict[str, str] = {}
-    for spec_ccy_field in ("account_currency", "quote_currency", "profit_currency", "margin_currency"):
+    for spec_ccy_field in (
+        "account_currency",
+        "quote_currency",
+        "profit_currency",
+        "margin_currency",
+    ):
         raw_ccy = getattr(bs, spec_ccy_field)
         try:
             validated_ccys[spec_ccy_field] = validate_currency_classification(
@@ -1844,13 +2013,41 @@ def _evaluate_trade_risk_v2_core(
         p13_p14.append(bs_ts_err)
 
     for prov_name, prov_ts, max_age in (
-        ("entry_spread_provenance.captured_at_utc", c.entry_spread_provenance.captured_at_utc, policy.max_spread_age_seconds),
-        ("exit_spread_provenance.captured_at_utc", c.exit_spread_provenance.captured_at_utc, policy.max_spread_age_seconds),
-        ("commission_entry_provenance.captured_at_utc", c.commission_entry_provenance.captured_at_utc, policy.max_cost_age_seconds),
-        ("commission_exit_provenance.captured_at_utc", c.commission_exit_provenance.captured_at_utc, policy.max_cost_age_seconds),
-        ("swap_provenance.captured_at_utc", c.swap_provenance.captured_at_utc, policy.max_cost_age_seconds),
-        ("slippage_provenance.captured_at_utc", c.slippage_provenance.captured_at_utc, policy.max_cost_age_seconds),
-        ("exec_uncertainty_provenance.captured_at_utc", c.exec_uncertainty_provenance.captured_at_utc, policy.max_cost_age_seconds),
+        (
+            "entry_spread_provenance.captured_at_utc",
+            c.entry_spread_provenance.captured_at_utc,
+            policy.max_spread_age_seconds,
+        ),
+        (
+            "exit_spread_provenance.captured_at_utc",
+            c.exit_spread_provenance.captured_at_utc,
+            policy.max_spread_age_seconds,
+        ),
+        (
+            "commission_entry_provenance.captured_at_utc",
+            c.commission_entry_provenance.captured_at_utc,
+            policy.max_cost_age_seconds,
+        ),
+        (
+            "commission_exit_provenance.captured_at_utc",
+            c.commission_exit_provenance.captured_at_utc,
+            policy.max_cost_age_seconds,
+        ),
+        (
+            "swap_provenance.captured_at_utc",
+            c.swap_provenance.captured_at_utc,
+            policy.max_cost_age_seconds,
+        ),
+        (
+            "slippage_provenance.captured_at_utc",
+            c.slippage_provenance.captured_at_utc,
+            policy.max_cost_age_seconds,
+        ),
+        (
+            "exec_uncertainty_provenance.captured_at_utc",
+            c.exec_uncertainty_provenance.captured_at_utc,
+            policy.max_cost_age_seconds,
+        ),
     ):
         _, ts_err = _check_freshness(
             prov_ts,
@@ -1887,26 +2084,165 @@ def _evaluate_trade_risk_v2_core(
             minor_units=minor_units,
         )
 
-    # P15 — Provenance, anti-duplication, spread double-count & zero-spread confirmation (F-003, F-028)
+    # P15 — Provenance binding, anti-duplication, spread & zero-spread rules (F-003, F-028)
     p15: list[RejectionDetail] = []
     if c.loss_source == LossCalculationSource.UNKNOWN:
-        p15.append(_mk_detail(151, RiskRejectionCode.REJECT_UNKNOWN_COST, RejectionCategory.INVALID_INPUT, RejectionCause.COST_SOURCE_UNKNOWN, "loss_source", "loss_source is UNKNOWN."))
+        p15.append(
+            _mk_detail(
+                151,
+                RiskRejectionCode.REJECT_UNKNOWN_COST,
+                RejectionCategory.INVALID_INPUT,
+                RejectionCause.COST_SOURCE_UNKNOWN,
+                "loss_source",
+                "loss_source is UNKNOWN.",
+            )
+        )
     if c.margin_source == MarginCalculationSource.UNKNOWN:
-        p15.append(_mk_detail(151, RiskRejectionCode.REJECT_UNKNOWN_COST, RejectionCategory.INVALID_INPUT, RejectionCause.COST_SOURCE_UNKNOWN, "margin_source", "margin_source is UNKNOWN."))
+        p15.append(
+            _mk_detail(
+                151,
+                RiskRejectionCode.REJECT_UNKNOWN_COST,
+                RejectionCategory.INVALID_INPUT,
+                RejectionCause.COST_SOURCE_UNKNOWN,
+                "margin_source",
+                "margin_source is UNKNOWN.",
+            )
+        )
     if c.entry_spread_provenance.source == SpreadCostSource.UNKNOWN:
-        p15.append(_mk_detail(151, RiskRejectionCode.REJECT_UNKNOWN_COST, RejectionCategory.INVALID_INPUT, RejectionCause.COST_SOURCE_UNKNOWN, "entry_spread_provenance", "entry spread source is UNKNOWN."))
+        p15.append(
+            _mk_detail(
+                151,
+                RiskRejectionCode.REJECT_UNKNOWN_COST,
+                RejectionCategory.INVALID_INPUT,
+                RejectionCause.COST_SOURCE_UNKNOWN,
+                "entry_spread_provenance",
+                "entry spread source is UNKNOWN.",
+            )
+        )
     if c.exit_spread_provenance.source == SpreadCostSource.UNKNOWN:
-        p15.append(_mk_detail(151, RiskRejectionCode.REJECT_UNKNOWN_COST, RejectionCategory.INVALID_INPUT, RejectionCause.COST_SOURCE_UNKNOWN, "exit_spread_provenance", "exit spread source is UNKNOWN."))
+        p15.append(
+            _mk_detail(
+                151,
+                RiskRejectionCode.REJECT_UNKNOWN_COST,
+                RejectionCategory.INVALID_INPUT,
+                RejectionCause.COST_SOURCE_UNKNOWN,
+                "exit_spread_provenance",
+                "exit spread source is UNKNOWN.",
+            )
+        )
     if c.commission_entry_provenance.source == CommissionSource.UNKNOWN:
-        p15.append(_mk_detail(151, RiskRejectionCode.REJECT_UNKNOWN_COST, RejectionCategory.INVALID_INPUT, RejectionCause.COST_SOURCE_UNKNOWN, "commission_entry_provenance", "entry commission source is UNKNOWN."))
+        p15.append(
+            _mk_detail(
+                151,
+                RiskRejectionCode.REJECT_UNKNOWN_COST,
+                RejectionCategory.INVALID_INPUT,
+                RejectionCause.COST_SOURCE_UNKNOWN,
+                "commission_entry_provenance",
+                "entry commission source is UNKNOWN.",
+            )
+        )
     if c.commission_exit_provenance.source == CommissionSource.UNKNOWN:
-        p15.append(_mk_detail(151, RiskRejectionCode.REJECT_UNKNOWN_COST, RejectionCategory.INVALID_INPUT, RejectionCause.COST_SOURCE_UNKNOWN, "commission_exit_provenance", "exit commission source is UNKNOWN."))
+        p15.append(
+            _mk_detail(
+                151,
+                RiskRejectionCode.REJECT_UNKNOWN_COST,
+                RejectionCategory.INVALID_INPUT,
+                RejectionCause.COST_SOURCE_UNKNOWN,
+                "commission_exit_provenance",
+                "exit commission source is UNKNOWN.",
+            )
+        )
     if c.swap_provenance.source == SwapSource.UNKNOWN:
-        p15.append(_mk_detail(151, RiskRejectionCode.REJECT_UNKNOWN_COST, RejectionCategory.INVALID_INPUT, RejectionCause.COST_SOURCE_UNKNOWN, "swap_provenance", "swap source is UNKNOWN."))
+        p15.append(
+            _mk_detail(
+                151,
+                RiskRejectionCode.REJECT_UNKNOWN_COST,
+                RejectionCategory.INVALID_INPUT,
+                RejectionCause.COST_SOURCE_UNKNOWN,
+                "swap_provenance",
+                "swap source is UNKNOWN.",
+            )
+        )
     if c.slippage_provenance.source in (SlippageSource.UNKNOWN, SlippageSource.INSUFFICIENT_DATA):
-        p15.append(_mk_detail(151, RiskRejectionCode.REJECT_UNKNOWN_COST, RejectionCategory.INVALID_INPUT, RejectionCause.COST_SOURCE_UNKNOWN, "slippage_provenance", "slippage source is UNKNOWN/INSUFFICIENT_DATA."))
+        p15.append(
+            _mk_detail(
+                151,
+                RiskRejectionCode.REJECT_UNKNOWN_COST,
+                RejectionCategory.INVALID_INPUT,
+                RejectionCause.COST_SOURCE_UNKNOWN,
+                "slippage_provenance",
+                "slippage source is UNKNOWN/INSUFFICIENT_DATA.",
+            )
+        )
     if c.exec_uncertainty_provenance.source == ExecUncertaintySource.UNKNOWN:
-        p15.append(_mk_detail(151, RiskRejectionCode.REJECT_UNKNOWN_COST, RejectionCategory.INVALID_INPUT, RejectionCause.COST_SOURCE_UNKNOWN, "exec_uncertainty_provenance", "exec uncertainty source is UNKNOWN."))
+        p15.append(
+            _mk_detail(
+                151,
+                RiskRejectionCode.REJECT_UNKNOWN_COST,
+                RejectionCategory.INVALID_INPUT,
+                RejectionCause.COST_SOURCE_UNKNOWN,
+                "exec_uncertainty_provenance",
+                "exec uncertainty source is UNKNOWN.",
+            )
+        )
+
+    # AUD-04: Validate broker_id / symbol binding on ALL broker-scoped provenance records
+    for prov_label, prov_obj in (
+        ("entry_spread_provenance", c.entry_spread_provenance),
+        ("exit_spread_provenance", c.exit_spread_provenance),
+        ("commission_entry_provenance", c.commission_entry_provenance),
+        ("commission_exit_provenance", c.commission_exit_provenance),
+        ("swap_provenance", c.swap_provenance),
+    ):
+        if prov_obj.broker_id != bs.broker_id or prov_obj.symbol != bs.symbol:
+            p15.append(
+                _mk_detail(
+                    60,
+                    RiskRejectionCode.REJECT_INVALID_BROKER_SPEC,
+                    RejectionCategory.BROKER_CONSTRAINT,
+                    RejectionCause.BROKER_SPEC_INVALID,
+                    prov_label,
+                    f"{prov_label} broker_id/symbol mismatch.",
+                )
+            )
+
+    # AUD-04: Require non-empty source_ref across ALL provenance records
+    for prov_label, prov_ref in (
+        ("entry_spread_provenance.source_ref", c.entry_spread_provenance.source_ref),
+        ("exit_spread_provenance.source_ref", c.exit_spread_provenance.source_ref),
+        ("commission_entry_provenance.source_ref", c.commission_entry_provenance.source_ref),
+        ("commission_exit_provenance.source_ref", c.commission_exit_provenance.source_ref),
+        ("swap_provenance.source_ref", c.swap_provenance.source_ref),
+        ("slippage_provenance.source_ref", c.slippage_provenance.source_ref),
+        ("exec_uncertainty_provenance.source_ref", c.exec_uncertainty_provenance.source_ref),
+    ):
+        if type(prov_ref) is not str or not prov_ref.strip():
+            p15.append(
+                _mk_detail(
+                    151,
+                    RiskRejectionCode.REJECT_UNKNOWN_COST,
+                    RejectionCategory.INVALID_INPUT,
+                    RejectionCause.COST_SOURCE_UNKNOWN,
+                    prov_label,
+                    f"{prov_label} must be a non-empty provenance reference.",
+                )
+            )
+
+    if (
+        type(c.exec_uncertainty_provenance.policy_version) is not str
+        or not c.exec_uncertainty_provenance.policy_version.strip()
+    ):
+        p15.append(
+            _mk_detail(
+                151,
+                RiskRejectionCode.REJECT_UNKNOWN_COST,
+                RejectionCategory.INVALID_INPUT,
+                RejectionCause.COST_SOURCE_UNKNOWN,
+                "exec_uncertainty_provenance.policy_version",
+                "exec uncertainty policy_version must be non-empty.",
+            )
+        )
+
     if (
         c.exec_uncertainty_provenance.source == ExecUncertaintySource.EMPIRICAL_EXECUTION_VARIANCE
         and (
@@ -1914,12 +2250,16 @@ def _evaluate_trade_risk_v2_core(
             or c.exec_uncertainty_provenance.sample_count < policy.min_exec_uncertainty_samples
         )
     ):
-        p15.append(_mk_detail(151, RiskRejectionCode.REJECT_UNKNOWN_COST, RejectionCategory.INVALID_INPUT, RejectionCause.COST_SOURCE_UNKNOWN, "exec_uncertainty_provenance.sample_count", "Insufficient exec uncertainty empirical samples."))
-    if (
-        c.exec_uncertainty_provenance.source == ExecUncertaintySource.ZERO_WAIVED_BY_POLICY
-        and not c.exec_uncertainty_provenance.source_ref.strip()
-    ):
-        p15.append(_mk_detail(151, RiskRejectionCode.REJECT_UNKNOWN_COST, RejectionCategory.INVALID_INPUT, RejectionCause.COST_SOURCE_UNKNOWN, "exec_uncertainty_provenance.source_ref", "Zero exec uncertainty requires policy waiver reference."))
+        p15.append(
+            _mk_detail(
+                151,
+                RiskRejectionCode.REJECT_UNKNOWN_COST,
+                RejectionCategory.INVALID_INPUT,
+                RejectionCause.COST_SOURCE_UNKNOWN,
+                "exec_uncertainty_provenance.sample_count",
+                "Insufficient exec uncertainty empirical samples.",
+            )
+        )
 
     # Fixed order cost item provenance & anti-duplication (P15.1 & P15.2)
     seen_fixed_keys: set[tuple[str, str]] = set()
@@ -1934,27 +2274,103 @@ def _evaluate_trade_risk_v2_core(
     if c.commission_schedule_mode == CommissionScheduleMode.FIXED_ONLY and (
         comm_in_s.coeff > 0 or comm_out_s.coeff > 0
     ):
-        p15.append(_mk_detail(152, RiskRejectionCode.REJECT_DUPLICATE_COST_COMPONENT, RejectionCategory.INVALID_INPUT, RejectionCause.COST_COMPONENT_DUPLICATED, "commission_schedule_mode", "FIXED_ONLY forbids non-zero per-lot commission."))
+        p15.append(
+            _mk_detail(
+                152,
+                RiskRejectionCode.REJECT_DUPLICATE_COST_COMPONENT,
+                RejectionCategory.INVALID_INPUT,
+                RejectionCause.COST_COMPONENT_DUPLICATED,
+                "commission_schedule_mode",
+                "FIXED_ONLY forbids non-zero per-lot commission.",
+            )
+        )
 
     for idx, (item, _fi_s, _fi_ccy) in enumerate(fixed_items_validated):
         if item.source == FixedCostSource.UNKNOWN:
-            p15.append(_mk_detail(151, RiskRejectionCode.REJECT_UNKNOWN_COST, RejectionCategory.INVALID_INPUT, RejectionCause.COST_SOURCE_UNKNOWN, f"fixed_order_cost_items[{idx}].source", "Fixed order cost item source is UNKNOWN."))
+            p15.append(
+                _mk_detail(
+                    151,
+                    RiskRejectionCode.REJECT_UNKNOWN_COST,
+                    RejectionCategory.INVALID_INPUT,
+                    RejectionCause.COST_SOURCE_UNKNOWN,
+                    f"fixed_order_cost_items[{idx}].source",
+                    "Fixed order cost item source is UNKNOWN.",
+                )
+            )
+        if type(item.source_ref) is not str or not item.source_ref.strip():
+            p15.append(
+                _mk_detail(
+                    151,
+                    RiskRejectionCode.REJECT_UNKNOWN_COST,
+                    RejectionCategory.INVALID_INPUT,
+                    RejectionCause.COST_SOURCE_UNKNOWN,
+                    f"fixed_order_cost_items[{idx}].source_ref",
+                    "Fixed order cost item source_ref must be non-empty.",
+                )
+            )
         if item.broker_id != bs.broker_id or item.symbol != bs.symbol:
-            p15.append(_mk_detail(60, RiskRejectionCode.REJECT_INVALID_BROKER_SPEC, RejectionCategory.BROKER_CONSTRAINT, RejectionCause.BROKER_SPEC_INVALID, f"fixed_order_cost_items[{idx}]", "Fixed order cost item broker_id/symbol mismatch."))
+            p15.append(
+                _mk_detail(
+                    60,
+                    RiskRejectionCode.REJECT_INVALID_BROKER_SPEC,
+                    RejectionCategory.BROKER_CONSTRAINT,
+                    RejectionCause.BROKER_SPEC_INVALID,
+                    f"fixed_order_cost_items[{idx}]",
+                    "Fixed order cost item broker_id/symbol mismatch.",
+                )
+            )
         dedup_key = (item.category.value, item.source_ref)
         if dedup_key in seen_fixed_keys:
-            p15.append(_mk_detail(152, RiskRejectionCode.REJECT_DUPLICATE_COST_COMPONENT, RejectionCategory.INVALID_INPUT, RejectionCause.COST_COMPONENT_DUPLICATED, f"fixed_order_cost_items[{idx}]", "Duplicate fixed order cost (category, source_ref)."))
+            p15.append(
+                _mk_detail(
+                    152,
+                    RiskRejectionCode.REJECT_DUPLICATE_COST_COMPONENT,
+                    RejectionCategory.INVALID_INPUT,
+                    RejectionCause.COST_COMPONENT_DUPLICATED,
+                    f"fixed_order_cost_items[{idx}]",
+                    "Duplicate fixed order cost (category, source_ref).",
+                )
+            )
         seen_fixed_keys.add(dedup_key)
-        if item.per_lot_overlap_key is not None and item.per_lot_overlap_key in per_lot_overlap_keys:
-            p15.append(_mk_detail(152, RiskRejectionCode.REJECT_DUPLICATE_COST_COMPONENT, RejectionCategory.INVALID_INPUT, RejectionCause.COST_COMPONENT_DUPLICATED, f"fixed_order_cost_items[{idx}].per_lot_overlap_key", "Fixed cost overlaps per-lot component."))
+        if item.per_lot_overlap_key is not None and (
+            item.per_lot_overlap_key in per_lot_overlap_keys
+        ):
+            p15.append(
+                _mk_detail(
+                    152,
+                    RiskRejectionCode.REJECT_DUPLICATE_COST_COMPONENT,
+                    RejectionCategory.INVALID_INPUT,
+                    RejectionCause.COST_COMPONENT_DUPLICATED,
+                    f"fixed_order_cost_items[{idx}].per_lot_overlap_key",
+                    "Fixed cost overlaps per-lot component.",
+                )
+            )
         if item.category == FixedOrderCostCategory.TICKET_MIN_COMMISSION_TOPUP:
             if c.commission_schedule_mode == CommissionScheduleMode.PER_LOT_ONLY:
-                p15.append(_mk_detail(152, RiskRejectionCode.REJECT_DUPLICATE_COST_COMPONENT, RejectionCategory.INVALID_INPUT, RejectionCause.COST_COMPONENT_DUPLICATED, f"fixed_order_cost_items[{idx}]", "TICKET_MIN_COMMISSION_TOPUP forbidden under PER_LOT_ONLY."))
+                p15.append(
+                    _mk_detail(
+                        152,
+                        RiskRejectionCode.REJECT_DUPLICATE_COST_COMPONENT,
+                        RejectionCategory.INVALID_INPUT,
+                        RejectionCause.COST_COMPONENT_DUPLICATED,
+                        f"fixed_order_cost_items[{idx}]",
+                        "TICKET_MIN_COMMISSION_TOPUP forbidden under PER_LOT_ONLY.",
+                    )
+                )
             elif (
                 c.commission_schedule_mode == CommissionScheduleMode.PER_LOT_PLUS_TOPUP
                 and not item.topup_excludes_per_lot_base
             ):
-                p15.append(_mk_detail(152, RiskRejectionCode.REJECT_DUPLICATE_COST_COMPONENT, RejectionCategory.INVALID_INPUT, RejectionCause.COST_COMPONENT_DUPLICATED, f"fixed_order_cost_items[{idx}].topup_excludes_per_lot_base", "Top-up must attest topup_excludes_per_lot_base=True."))
+                p15.append(
+                    _mk_detail(
+                        152,
+                        RiskRejectionCode.REJECT_DUPLICATE_COST_COMPONENT,
+                        RejectionCategory.INVALID_INPUT,
+                        RejectionCause.COST_COMPONENT_DUPLICATED,
+                        f"fixed_order_cost_items[{idx}].topup_excludes_per_lot_base",
+                        "Top-up must attest topup_excludes_per_lot_base=True.",
+                    )
+                )
 
     # Spread double-count (P15.3) & unverified zero spread (P15.4)
     if req.price_basis == PriceBasis.EXECUTABLE_PRICE_BASIS and (
@@ -1985,7 +2401,8 @@ def _evaluate_trade_risk_v2_core(
                             RejectionCategory.INVALID_INPUT,
                             RejectionCause.ZERO_SPREAD_UNVERIFIED,
                             side_name,
-                            f"{side_name}=0 under MID_OR_SIGNAL_PRICE_BASIS requires SpreadZeroConfirmation.",
+                            f"{side_name}=0 under MID_OR_SIGNAL_PRICE_BASIS "
+                            "requires SpreadZeroConfirmation.",
                         )
                     )
                 else:
@@ -2028,7 +2445,7 @@ def _evaluate_trade_risk_v2_core(
             minor_units=minor_units,
         )
 
-    # P16 — FX quote uniqueness, 7-way broker binding, selection & exact conversion (F-002, F-027, F-031)
+    # P16 — FX quote uniqueness, 7-way broker binding, selection & exact conversion
     p16 = _check_fx_quote_id_uniqueness(req.fx_quotes)
     if p16:
         return _reject_v2(
@@ -2055,7 +2472,9 @@ def _evaluate_trade_risk_v2_core(
     unique_foreign = sorted({ccy for ccy in needed_ccys if ccy != acct_ccy})
     selected_quotes_map: dict[str, tuple[FxConversionQuoteV2, int]] = {}
     for src_ccy in unique_foreign:
-        q, prio, _ts_us, q_errs = _select_fx_quote_for_pair(src_ccy, acct_ccy, req, policy, eval_now_us)
+        q, prio, _ts_us, q_errs = _select_fx_quote_for_pair(
+            src_ccy, acct_ccy, req, policy, eval_now_us
+        )
         if q_errs or q is None or prio is None:
             p16.extend(q_errs)
         else:
@@ -2079,7 +2498,8 @@ def _evaluate_trade_risk_v2_core(
         q, _prio = selected_quotes_map[src_ccy]
         conversion_counts[src_ccy] += 1
         rate = q.ask if q.orientation == FxQuoteOrientation.DIRECT else q.bid
-        return convert_currency_ceiling(amount.coeff and format_scaled_int(amount) or "0", rate, q.orientation, field_name=field_name)
+        amt_str = format_scaled_int(amount) if amount.coeff else "0"
+        return convert_currency_ceiling(amt_str, rate, q.orientation, field_name=field_name)
 
     c_sl = _conv(loss_s, loss_ccy, "loss_per_lot_at_sl")
     c_spr_in = _conv(spr_in_s, spr_in_ccy, "entry_spread_adj_per_lot")
@@ -2106,7 +2526,9 @@ def _evaluate_trade_risk_v2_core(
             mapping_ref=q.mapping_ref,
             orientation=q.orientation,
             selected_side="ASK" if q.orientation == FxQuoteOrientation.DIRECT else "BID",
-            selected_rate=format(q.ask if q.orientation == FxQuoteOrientation.DIRECT else q.bid, "f"),
+            selected_rate=format(
+                q.ask if q.orientation == FxQuoteOrientation.DIRECT else q.bid, "f"
+            ),
             bid=format(q.bid, "f"),
             ask=format(q.ask, "f"),
             source=q.source,
@@ -2123,14 +2545,34 @@ def _evaluate_trade_risk_v2_core(
         risk_per_lot_acct = scaled_add(risk_per_lot_acct, comp)
 
     limits = policy.profile_limits[req.profile]
-    target_risk = scaled_mul(eq_s, parse_scaled_int(limits.target_risk_pct, field_name="target_risk_pct"))
-    max_risk_per_trade = scaled_mul(eq_s, parse_scaled_int(limits.max_risk_pct, field_name="max_risk_pct"))
-    open_portfolio_cap = scaled_mul(eq_s, parse_scaled_int(limits.open_portfolio_cap_pct, field_name="open_portfolio_cap_pct"))
+    target_risk = scaled_mul(
+        eq_s, parse_scaled_int(limits.target_risk_pct, field_name="target_risk_pct")
+    )
+    max_risk_per_trade = scaled_mul(
+        eq_s, parse_scaled_int(limits.max_risk_pct, field_name="max_risk_pct")
+    )
+    open_portfolio_cap = scaled_mul(
+        eq_s,
+        parse_scaled_int(limits.open_portfolio_cap_pct, field_name="open_portfolio_cap_pct"),
+    )
     exposure = scaled_add(open_s, res_s)
-    remaining_portfolio_budget = scaled_max(ScaledInt(0, 0), scaled_sub(open_portfolio_cap, exposure))
+    remaining_portfolio_budget = scaled_max(
+        ScaledInt(0, 0), scaled_sub(open_portfolio_cap, exposure)
+    )
     effective_max_risk = scaled_min(max_risk_per_trade, remaining_portfolio_budget)
 
     broker_volume_cap = scaled_min(vmax, sym_limit)
+    policy_lot_cap = (
+        parse_scaled_int(policy.max_approved_demo_lot, field_name="max_approved_demo_lot")
+        if policy.max_approved_demo_lot is not None
+        else None
+    )
+    # AUD-06: Global max_approved_demo_lot enforced across ALL three profiles.
+    effective_volume_cap = (
+        scaled_min(broker_volume_cap, policy_lot_cap)
+        if policy_lot_cap is not None
+        else broker_volume_cap
+    )
     one_scaled = ScaledInt(1, 0)
 
     # P17..P27 — Collect ALL applicable independent rejection details WITHOUT short-circuiting
@@ -2148,10 +2590,13 @@ def _evaluate_trade_risk_v2_core(
             )
         )
 
-    k_cap = exact_floor_ladder_steps(broker_volume_cap, one_scaled, vmin, step)
+    k_broker_cap = exact_floor_ladder_steps(broker_volume_cap, one_scaled, vmin, step)
+    k_cap = exact_floor_ladder_steps(effective_volume_cap, one_scaled, vmin, step)
     k_margin = exact_floor_ladder_steps(fm_s, m_acct, vmin, step)
     k_risk = (
-        exact_floor_ladder_steps(scaled_sub(effective_max_risk, f_acct), risk_per_lot_acct, vmin, step)
+        exact_floor_ladder_steps(
+            scaled_sub(effective_max_risk, f_acct), risk_per_lot_acct, vmin, step
+        )
         if scaled_cmp(effective_max_risk, f_acct) > 0
         else -1
     )
@@ -2170,15 +2615,16 @@ def _evaluate_trade_risk_v2_core(
                 )
             )
         else:
-            # Dedicated P19 validation for fixed_demo_lot (NO duplicate P12 rejection)
-            lot_valid = True
+            # AUD-07: Dedicated P19 validation — strict exact Decimal only (no str/float/bool)
+            lot_valid = type(req.fixed_demo_lot) is Decimal
             fixed_s: ScaledInt | None = None
-            try:
-                fixed_s = parse_scaled_int(req.fixed_demo_lot, field_name="fixed_demo_lot")
-                if fixed_s.coeff <= 0:
+            if lot_valid:
+                try:
+                    fixed_s = parse_scaled_int(req.fixed_demo_lot, field_name="fixed_demo_lot")
+                    if fixed_s.coeff <= 0:
+                        lot_valid = False
+                except FinancialMathError:
                     lot_valid = False
-            except FinancialMathError:
-                lot_valid = False
 
             if not lot_valid or fixed_s is None:
                 details.append(
@@ -2205,8 +2651,7 @@ def _evaluate_trade_risk_v2_core(
                     )
                 above_broker = scaled_cmp(fixed_s, broker_volume_cap) > 0
                 above_policy = (
-                    policy.max_approved_demo_lot is not None
-                    and scaled_cmp(fixed_s, parse_scaled_int(policy.max_approved_demo_lot, field_name="max_approved_demo_lot")) > 0
+                    policy_lot_cap is not None and scaled_cmp(fixed_s, policy_lot_cap) > 0
                 )
                 if above_broker or above_policy:
                     details.append(
@@ -2219,7 +2664,9 @@ def _evaluate_trade_risk_v2_core(
                             "fixed_demo_lot exceeds broker_volume_cap or max_approved_demo_lot.",
                         )
                     )
-                if scaled_cmp(fixed_s, vmin) >= 0 and not scaled_is_on_volume_ladder(fixed_s, vmin, step):
+                if scaled_cmp(fixed_s, vmin) >= 0 and not scaled_is_on_volume_ladder(
+                    fixed_s, vmin, step
+                ):
                     details.append(
                         _mk_detail(
                             220,
@@ -2256,7 +2703,7 @@ def _evaluate_trade_risk_v2_core(
                     )
                 candidate = fixed_s
 
-        if k_cap < 0:
+        if k_broker_cap < 0:
             details.append(
                 _mk_detail(
                     230,
@@ -2269,14 +2716,20 @@ def _evaluate_trade_risk_v2_core(
             )
     elif req.profile == RiskProfile.CAPITAL_PRESERVATION:
         if k_cap < 0:
+            cap_field = "broker_volume_cap" if k_broker_cap < 0 else "max_approved_demo_lot"
+            cap_msg = (
+                "broker_volume_cap is below volume_min."
+                if k_broker_cap < 0
+                else "max_approved_demo_lot is below volume_min; upward rounding forbidden."
+            )
             details.append(
                 _mk_detail(
                     230,
                     RiskRejectionCode.REJECT_LOT_001,
                     RejectionCategory.BROKER_CONSTRAINT,
                     RejectionCause.BROKER_CAP_BELOW_VOLUME_MIN,
-                    "broker_volume_cap",
-                    "broker_volume_cap is below volume_min.",
+                    cap_field,
+                    cap_msg,
                 )
             )
         if scaled_cmp(effective_max_risk, f_acct) > 0 and k_risk < 0:
@@ -2306,14 +2759,20 @@ def _evaluate_trade_risk_v2_core(
     else:
         # CONTROLLED_GROWTH
         if k_cap < 0:
+            cap_field = "broker_volume_cap" if k_broker_cap < 0 else "max_approved_demo_lot"
+            cap_msg = (
+                "broker_volume_cap is below volume_min."
+                if k_broker_cap < 0
+                else "max_approved_demo_lot is below volume_min; upward rounding forbidden."
+            )
             details.append(
                 _mk_detail(
                     230,
                     RiskRejectionCode.REJECT_LOT_001,
                     RejectionCategory.BROKER_CONSTRAINT,
                     RejectionCause.BROKER_CAP_BELOW_VOLUME_MIN,
-                    "broker_volume_cap",
-                    "broker_volume_cap is below volume_min.",
+                    cap_field,
+                    cap_msg,
                 )
             )
         k_target = -1
@@ -2329,7 +2788,9 @@ def _evaluate_trade_risk_v2_core(
                 )
             )
         else:
-            k_target = exact_floor_ladder_steps(scaled_sub(target_risk, f_acct), risk_per_lot_acct, vmin, step)
+            k_target = exact_floor_ladder_steps(
+                scaled_sub(target_risk, f_acct), risk_per_lot_acct, vmin, step
+            )
             if k_target < 0:
                 details.append(
                     _mk_detail(
@@ -2388,13 +2849,22 @@ def _evaluate_trade_risk_v2_core(
     if scaled_cmp(total_risk_exact, effective_max_risk) > 0:
         raise InternalRiskInvariantError("INV-FATAL: total_risk_exact > effective_max_risk.")
     if scaled_cmp(required_margin_exact, fm_s) > 0:
-        raise InternalRiskInvariantError("INV-FATAL: required_margin_exact > free_margin_after_buffer.")
-    if scaled_cmp(candidate, vmin) < 0 or scaled_cmp(candidate, broker_volume_cap) > 0:
-        raise InternalRiskInvariantError("INV-FATAL: candidate outside [volume_min, broker_volume_cap].")
+        raise InternalRiskInvariantError(
+            "INV-FATAL: required_margin_exact > free_margin_after_buffer."
+        )
+    if scaled_cmp(candidate, vmin) < 0 or scaled_cmp(candidate, effective_volume_cap) > 0:
+        raise InternalRiskInvariantError(
+            "INV-FATAL: candidate outside [volume_min, effective_volume_cap]."
+        )
     if not scaled_is_on_volume_ladder(candidate, vmin, step):
         raise InternalRiskInvariantError("INV-FATAL: candidate off broker volume ladder.")
-    if scaled_cmp(scaled_sub(total_risk_exact, scaled_mul(candidate, risk_per_lot_acct)), f_acct) != 0:
-        raise InternalRiskInvariantError("INV-FATAL: fixed_order_costs exactly-once check failed.")
+    if (
+        scaled_cmp(scaled_sub(total_risk_exact, scaled_mul(candidate, risk_per_lot_acct)), f_acct)
+        != 0
+    ):
+        raise InternalRiskInvariantError(
+            "INV-FATAL: fixed_order_costs exactly-once check failed."
+        )
 
     vol_scale = max(vmin.scale, step.scale, candidate.scale)
     prelim = RiskEvaluationResultV2(
@@ -2409,15 +2879,31 @@ def _evaluate_trade_risk_v2_core(
         account_currency=acct_ccy,
         minor_units=minor_units,
         approved_volume=format_scaled_int(candidate, min_decimals=vol_scale),
-        risk_per_lot_account_ccy=format_scaled_int(scaled_ceil_to_scale(risk_per_lot_acct, minor_units), minor_units),
-        fixed_order_costs_account_ccy=format_scaled_int(scaled_ceil_to_scale(f_acct, minor_units), minor_units),
-        total_risk_account_ccy=format_scaled_int(scaled_ceil_to_scale(total_risk_exact, minor_units), minor_units),
+        risk_per_lot_account_ccy=format_scaled_int(
+            scaled_ceil_to_scale(risk_per_lot_acct, minor_units), minor_units
+        ),
+        fixed_order_costs_account_ccy=format_scaled_int(
+            scaled_ceil_to_scale(f_acct, minor_units), minor_units
+        ),
+        total_risk_account_ccy=format_scaled_int(
+            scaled_ceil_to_scale(total_risk_exact, minor_units), minor_units
+        ),
         exact_total_risk_account_ccy=format_scaled_int(total_risk_exact),
-        required_margin_account_ccy=format_scaled_int(scaled_ceil_to_scale(required_margin_exact, minor_units), minor_units),
-        target_risk_account_ccy=format_scaled_int(scaled_ceil_to_scale(target_risk, minor_units), minor_units),
-        max_risk_per_trade_account_ccy=format_scaled_int(scaled_ceil_to_scale(max_risk_per_trade, minor_units), minor_units),
-        remaining_portfolio_budget_account_ccy=format_scaled_int(scaled_ceil_to_scale(remaining_portfolio_budget, minor_units), minor_units),
-        effective_max_risk_account_ccy=format_scaled_int(scaled_ceil_to_scale(effective_max_risk, minor_units), minor_units),
+        required_margin_account_ccy=format_scaled_int(
+            scaled_ceil_to_scale(required_margin_exact, minor_units), minor_units
+        ),
+        target_risk_account_ccy=format_scaled_int(
+            scaled_ceil_to_scale(target_risk, minor_units), minor_units
+        ),
+        max_risk_per_trade_account_ccy=format_scaled_int(
+            scaled_ceil_to_scale(max_risk_per_trade, minor_units), minor_units
+        ),
+        remaining_portfolio_budget_account_ccy=format_scaled_int(
+            scaled_ceil_to_scale(remaining_portfolio_budget, minor_units), minor_units
+        ),
+        effective_max_risk_account_ccy=format_scaled_int(
+            scaled_ceil_to_scale(effective_max_risk, minor_units), minor_units
+        ),
         selected_fx_quotes=selected_audit,
         rejection_code=None,
         primary_cause=None,

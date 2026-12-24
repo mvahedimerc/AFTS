@@ -335,7 +335,7 @@ export default function App() {
             <div className="rounded-lg border border-slate-200 bg-white">
               <div className="border-b border-slate-200 px-5 py-3.5">
                 <h2 className="text-sm font-semibold text-slate-900">Subsystems P0–P15 (Spec Sec. 5)</h2>
-                <p className="text-xs text-slate-500">All modules currently at specification stage — zero backend code committed yet.</p>
+                <p className="text-xs text-slate-500">Phase 1 foundation and Batch 1 Schema v2.0.0 risk primitives exist in-repo; Phase 2–7 runtime subsystems remain unimplemented.</p>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">

@@ -1409,20 +1409,156 @@ function validateMoneyField(
   return { amount: amt, currency: ccy, errors };
 }
 
+function canonMoneyObj(val: unknown): { amount: string; currency: string } | string {
+  if (isValidMoney(val)) {
+    return { amount: val.amount, currency: val.currency };
+  }
+  return String(val);
+}
+
+function canonSpreadProv(prov: SpreadAdjustmentProvenanceV2) {
+  const conf = prov.zeroConfirmation ?? null;
+  return {
+    broker_id: prov.brokerId,
+    captured_at_utc: parseStrictUtcTimestamp(prov.capturedAtUtc, 'captured_at_utc').canonical,
+    source: prov.source,
+    source_ref: prov.sourceRef,
+    symbol: prov.symbol,
+    zero_confirmation: conf
+      ? {
+          broker_id: conf.brokerId,
+          confirmed_at_utc: parseStrictUtcTimestamp(conf.confirmedAtUtc, 'confirmed_at_utc').canonical,
+          reference_id: conf.referenceId,
+          source: conf.source,
+          symbol: conf.symbol,
+        }
+      : null,
+  };
+}
+
+function canonCommProv(prov: CommissionProvenanceV2) {
+  return {
+    broker_id: prov.brokerId,
+    captured_at_utc: parseStrictUtcTimestamp(prov.capturedAtUtc, 'captured_at_utc').canonical,
+    source: prov.source,
+    source_ref: prov.sourceRef,
+    symbol: prov.symbol,
+  };
+}
+
 export function computeEvaluationDigestSha256(
   req: RiskEvaluationRequestV2,
   result: RiskEvaluationResultV2,
   policyContentSha256: string
 ): string {
+  const bs = req.brokerSpec;
+  const c = req.costs;
+  const suppliedFx = [...req.fxQuotes]
+    .sort((a, b) => compareAscii(a.quoteId, b.quoteId))
+    .map((q) => ({
+      ask: q.ask,
+      base_currency: q.baseCurrency,
+      bid: q.bid,
+      broker_id: q.brokerId,
+      broker_symbol: q.brokerSymbol,
+      captured_at_utc: parseStrictUtcTimestamp(q.capturedAtUtc, 'captured_at_utc').canonical,
+      counter_currency: q.counterCurrency,
+      mapping_ref: q.mappingRef,
+      orientation: q.orientation,
+      quote_id: q.quoteId,
+      source: q.source,
+    }));
   const payload = {
+    active_reserved_risk: canonMoneyObj(req.activeReservedRisk),
     approved: result.approved,
     approved_volume: result.approvedVolume,
-    broker_id: req.brokerSpec.brokerId,
+    broker_spec: {
+      account_currency: bs.accountCurrency,
+      base_asset: bs.baseAsset,
+      broker_id: bs.brokerId,
+      captured_at_utc: parseStrictUtcTimestamp(bs.capturedAtUtc, 'captured_at_utc').canonical,
+      contract_size: bs.contractSize,
+      margin_calc_mode: bs.marginCalcMode,
+      margin_currency: bs.marginCurrency,
+      profit_calc_mode: bs.profitCalcMode,
+      profit_currency: bs.profitCurrency,
+      quote_currency: bs.quoteCurrency,
+      spec_version: bs.specVersion,
+      stops_level: bs.stopsLevel,
+      symbol: bs.symbol,
+      symbol_volume_limit: bs.symbolVolumeLimit,
+      tick_size: bs.tickSize,
+      tick_value: bs.tickValue,
+      volume_max: bs.volumeMax,
+      volume_min: bs.volumeMin,
+      volume_step: bs.volumeStep,
+    },
+    costs: {
+      commission_entry_per_lot: canonMoneyObj(c.commissionEntryPerLot),
+      commission_entry_provenance: canonCommProv(c.commissionEntryProvenance),
+      commission_exit_per_lot: canonMoneyObj(c.commissionExitPerLot),
+      commission_exit_provenance: canonCommProv(c.commissionExitProvenance),
+      commission_schedule_mode: c.commissionScheduleMode,
+      entry_spread_adj_per_lot: canonMoneyObj(c.entrySpreadAdjPerLot),
+      entry_spread_provenance: canonSpreadProv(c.entrySpreadProvenance),
+      exec_uncertainty_buffer_per_lot: canonMoneyObj(c.execUncertaintyBufferPerLot),
+      exec_uncertainty_provenance: {
+        captured_at_utc: parseStrictUtcTimestamp(
+          c.execUncertaintyProvenance.capturedAtUtc,
+          'captured_at_utc'
+        ).canonical,
+        policy_version: c.execUncertaintyProvenance.policyVersion,
+        sample_count: c.execUncertaintyProvenance.sampleCount ?? null,
+        source: c.execUncertaintyProvenance.source,
+        source_ref: c.execUncertaintyProvenance.sourceRef,
+      },
+      exit_spread_adj_per_lot: canonMoneyObj(c.exitSpreadAdjPerLot),
+      exit_spread_provenance: canonSpreadProv(c.exitSpreadProvenance),
+      fixed_order_cost_items: c.fixedOrderCostItems.map((item) => ({
+        amount: canonMoneyObj(item.amount),
+        broker_id: item.brokerId,
+        captured_at_utc: parseStrictUtcTimestamp(item.capturedAtUtc, 'captured_at_utc').canonical,
+        category: item.category,
+        item_id: item.itemId,
+        per_lot_overlap_key: item.perLotOverlapKey ?? null,
+        source: item.source,
+        source_ref: item.sourceRef,
+        symbol: item.symbol,
+        topup_excludes_per_lot_base: item.topupExcludesPerLotBase ?? false,
+      })),
+      loss_per_lot_at_sl: canonMoneyObj(c.lossPerLotAtSl),
+      loss_source: c.lossSource,
+      margin_per_lot: canonMoneyObj(c.marginPerLot),
+      margin_source: c.marginSource,
+      slippage_buffer_per_lot: canonMoneyObj(c.slippageBufferPerLot),
+      slippage_provenance: {
+        captured_at_utc: parseStrictUtcTimestamp(
+          c.slippageProvenance.capturedAtUtc,
+          'captured_at_utc'
+        ).canonical,
+        sample_count: c.slippageProvenance.sampleCount,
+        source: c.slippageProvenance.source,
+        source_ref: c.slippageProvenance.sourceRef,
+      },
+      swap_allowance_per_lot: canonMoneyObj(c.swapAllowancePerLot),
+      swap_provenance: {
+        broker_id: c.swapProvenance.brokerId,
+        captured_at_utc: parseStrictUtcTimestamp(
+          c.swapProvenance.capturedAtUtc,
+          'captured_at_utc'
+        ).canonical,
+        source: c.swapProvenance.source,
+        source_ref: c.swapProvenance.sourceRef,
+        symbol: c.swapProvenance.symbol,
+      },
+    },
+    equity: canonMoneyObj(req.equity),
     eval_now_utc: parseStrictUtcTimestamp(req.evalNowUtc, 'eval_now_utc').canonical,
     exact_total_risk_account_ccy: result.exactTotalRiskAccountCcy,
-    free_margin_after_buffer: isValidMoney(req.freeMarginAfterBuffer)
-      ? `${req.freeMarginAfterBuffer.amount} ${req.freeMarginAfterBuffer.currency}`
-      : String(req.freeMarginAfterBuffer),
+    fixed_demo_lot: req.fixedDemoLot ?? null,
+    free_margin_after_buffer: canonMoneyObj(req.freeMarginAfterBuffer),
+    fx_quotes: suppliedFx,
+    open_position_risk: canonMoneyObj(req.openPositionRisk),
     policy_content_sha256: policyContentSha256,
     policy_version: result.policyVersion,
     price_basis: req.priceBasis,
@@ -1446,8 +1582,6 @@ export function computeEvaluationDigestSha256(
       source: q.source,
       source_currency: q.sourceCurrency,
     })),
-    spec_version: req.brokerSpec.specVersion,
-    symbol: req.brokerSpec.symbol,
   };
   return sha256HexSync(canonicalStringify(payload));
 }
@@ -1826,6 +1960,68 @@ function evaluateTradeRiskV2Core(
   if (c.execUncertaintyProvenance.source === 'UNKNOWN') {
     p15.push(mkDetail(151, 'REJECT_UNKNOWN_COST', 'INVALID_INPUT', 'COST_SOURCE_UNKNOWN', 'exec_uncertainty_provenance', 'exec uncertainty source is UNKNOWN.'));
   }
+  // AUD-04: Validate broker_id / symbol binding on ALL broker-scoped provenance records
+  for (const [provLabel, provObj] of [
+    ['entry_spread_provenance', c.entrySpreadProvenance],
+    ['exit_spread_provenance', c.exitSpreadProvenance],
+    ['commission_entry_provenance', c.commissionEntryProvenance],
+    ['commission_exit_provenance', c.commissionExitProvenance],
+    ['swap_provenance', c.swapProvenance],
+  ] as const) {
+    if (provObj.brokerId !== bs.brokerId || provObj.symbol !== bs.symbol) {
+      p15.push(
+        mkDetail(
+          60,
+          'REJECT_INVALID_BROKER_SPEC',
+          'BROKER_CONSTRAINT',
+          'BROKER_SPEC_INVALID',
+          provLabel,
+          `${provLabel} broker_id/symbol mismatch.`
+        )
+      );
+    }
+  }
+
+  // AUD-04: Require non-empty source_ref across ALL provenance records
+  for (const [provLabel, provRef] of [
+    ['entry_spread_provenance.source_ref', c.entrySpreadProvenance.sourceRef],
+    ['exit_spread_provenance.source_ref', c.exitSpreadProvenance.sourceRef],
+    ['commission_entry_provenance.source_ref', c.commissionEntryProvenance.sourceRef],
+    ['commission_exit_provenance.source_ref', c.commissionExitProvenance.sourceRef],
+    ['swap_provenance.source_ref', c.swapProvenance.sourceRef],
+    ['slippage_provenance.source_ref', c.slippageProvenance.sourceRef],
+    ['exec_uncertainty_provenance.source_ref', c.execUncertaintyProvenance.sourceRef],
+  ] as const) {
+    if (typeof provRef !== 'string' || !provRef.trim()) {
+      p15.push(
+        mkDetail(
+          151,
+          'REJECT_UNKNOWN_COST',
+          'INVALID_INPUT',
+          'COST_SOURCE_UNKNOWN',
+          provLabel,
+          `${provLabel} must be a non-empty provenance reference.`
+        )
+      );
+    }
+  }
+
+  if (
+    typeof c.execUncertaintyProvenance.policyVersion !== 'string' ||
+    !c.execUncertaintyProvenance.policyVersion.trim()
+  ) {
+    p15.push(
+      mkDetail(
+        151,
+        'REJECT_UNKNOWN_COST',
+        'INVALID_INPUT',
+        'COST_SOURCE_UNKNOWN',
+        'exec_uncertainty_provenance.policy_version',
+        'exec uncertainty policy_version must be non-empty.'
+      )
+    );
+  }
+
   if (
     c.execUncertaintyProvenance.source === 'EMPIRICAL_EXECUTION_VARIANCE' &&
     (!Number.isInteger(c.execUncertaintyProvenance.sampleCount) ||
@@ -1839,18 +2035,6 @@ function evaluateTradeRiskV2Core(
         'COST_SOURCE_UNKNOWN',
         'exec_uncertainty_provenance.sample_count',
         'Insufficient exec uncertainty empirical samples.'
-      )
-    );
-  }
-  if (c.execUncertaintyProvenance.source === 'ZERO_WAIVED_BY_POLICY' && !c.execUncertaintyProvenance.sourceRef.trim()) {
-    p15.push(
-      mkDetail(
-        151,
-        'REJECT_UNKNOWN_COST',
-        'INVALID_INPUT',
-        'COST_SOURCE_UNKNOWN',
-        'exec_uncertainty_provenance.source_ref',
-        'Zero exec uncertainty requires policy waiver reference.'
       )
     );
   }
@@ -1872,6 +2056,9 @@ function evaluateTradeRiskV2Core(
   fixedValidated.forEach(({ item }, idx) => {
     if (item.source === 'UNKNOWN') {
       p15.push(mkDetail(151, 'REJECT_UNKNOWN_COST', 'INVALID_INPUT', 'COST_SOURCE_UNKNOWN', `fixed_order_cost_items[${idx}].source`, 'Fixed order cost item source is UNKNOWN.'));
+    }
+    if (typeof item.sourceRef !== 'string' || !item.sourceRef.trim()) {
+      p15.push(mkDetail(151, 'REJECT_UNKNOWN_COST', 'INVALID_INPUT', 'COST_SOURCE_UNKNOWN', `fixed_order_cost_items[${idx}].source_ref`, 'Fixed order cost item source_ref must be non-empty.'));
     }
     if (item.brokerId !== bs.brokerId || item.symbol !== bs.symbol) {
       p15.push(mkDetail(60, 'REJECT_INVALID_BROKER_SPEC', 'BROKER_CONSTRAINT', 'BROKER_SPEC_INVALID', `fixed_order_cost_items[${idx}]`, 'Fixed order cost item broker_id/symbol mismatch.'));
@@ -2130,6 +2317,13 @@ function evaluateTradeRiskV2Core(
   const effectiveMaxRisk = scaledMin(maxRiskPerTrade, remainingPortfolioBudget);
 
   const brokerVolumeCap = scaledMin(vmax, symLimit);
+  const policyLotCap =
+    policy.maxApprovedDemoLot !== null
+      ? parseScaledInt(policy.maxApprovedDemoLot, 'max_approved_demo_lot')
+      : null;
+  // AUD-06: Global max_approved_demo_lot enforced across ALL three profiles.
+  const effectiveVolumeCap =
+    policyLotCap !== null ? scaledMin(brokerVolumeCap, policyLotCap) : brokerVolumeCap;
   const oneScaled: ScaledIntV2 = { coeff: 1n, scale: 0 };
 
   // P17..P27 — Collect ALL applicable independent rejection details WITHOUT short-circuiting
@@ -2138,7 +2332,8 @@ function evaluateTradeRiskV2Core(
     details.push(mkDetail(170, 'REJECT_PORTFOLIO_CAP', 'RISK_LIMIT', 'EFFECTIVE_MAX_RISK_NOT_ABOVE_FIXED_COSTS', 'effective_max_risk', 'effective_max_risk does not exceed fixed order costs.'));
   }
 
-  const kCap = exactFloorLadderSteps(brokerVolumeCap, oneScaled, vmin, step);
+  const kBrokerCap = exactFloorLadderSteps(brokerVolumeCap, oneScaled, vmin, step);
+  const kCap = exactFloorLadderSteps(effectiveVolumeCap, oneScaled, vmin, step);
   const kMargin = exactFloorLadderSteps(fm.amount, mAcct, vmin, step);
   const kRisk =
     scaledCmp(effectiveMaxRisk, fAcct) > 0
@@ -2164,9 +2359,7 @@ function evaluateTradeRiskV2Core(
           details.push(mkDetail(200, 'REJECT_FIXED_LOT_BELOW_MIN', 'BROKER_CONSTRAINT', 'FIXED_DEMO_LOT_BELOW_VOLUME_MIN', 'fixed_demo_lot', 'fixed_demo_lot is strictly below volume_min.'));
         }
         const aboveBroker = scaledCmp(fixedS, brokerVolumeCap) > 0;
-        const abovePolicy =
-          policy.maxApprovedDemoLot !== null &&
-          scaledCmp(fixedS, parseScaledInt(policy.maxApprovedDemoLot, 'max_approved_demo_lot')) > 0;
+        const abovePolicy = policyLotCap !== null && scaledCmp(fixedS, policyLotCap) > 0;
         if (aboveBroker || abovePolicy) {
           details.push(mkDetail(210, 'REJECT_FIXED_LOT_ABOVE_LIMIT', 'BROKER_CONSTRAINT', 'FIXED_DEMO_LOT_ABOVE_LIMIT', 'fixed_demo_lot', 'fixed_demo_lot exceeds broker_volume_cap or max_approved_demo_lot.'));
         }
@@ -2184,12 +2377,17 @@ function evaluateTradeRiskV2Core(
         candidate = fixedS;
       }
     }
-    if (kCap < 0n) {
+    if (kBrokerCap < 0n) {
       details.push(mkDetail(230, 'REJECT_LOT_001', 'BROKER_CONSTRAINT', 'BROKER_CAP_BELOW_VOLUME_MIN', 'broker_volume_cap', 'broker_volume_cap is below volume_min.'));
     }
   } else if (req.profile === 'CAPITAL_PRESERVATION') {
     if (kCap < 0n) {
-      details.push(mkDetail(230, 'REJECT_LOT_001', 'BROKER_CONSTRAINT', 'BROKER_CAP_BELOW_VOLUME_MIN', 'broker_volume_cap', 'broker_volume_cap is below volume_min.'));
+      const capField = kBrokerCap < 0n ? 'broker_volume_cap' : 'max_approved_demo_lot';
+      const capMsg =
+        kBrokerCap < 0n
+          ? 'broker_volume_cap is below volume_min.'
+          : 'max_approved_demo_lot is below volume_min; upward rounding forbidden.';
+      details.push(mkDetail(230, 'REJECT_LOT_001', 'BROKER_CONSTRAINT', 'BROKER_CAP_BELOW_VOLUME_MIN', capField, capMsg));
     }
     if (scaledCmp(effectiveMaxRisk, fAcct) > 0 && kRisk < 0n) {
       details.push(mkDetail(260, 'REJECT_LOT_001', 'RISK_LIMIT', 'RISK_VOLUME_BELOW_VOLUME_MIN', 'max_volume_risk', 'Risk-constrained volume is below volume_min; upward rounding forbidden.'));
@@ -2200,7 +2398,12 @@ function evaluateTradeRiskV2Core(
     if (details.length === 0) candidate = vmin;
   } else {
     if (kCap < 0n) {
-      details.push(mkDetail(230, 'REJECT_LOT_001', 'BROKER_CONSTRAINT', 'BROKER_CAP_BELOW_VOLUME_MIN', 'broker_volume_cap', 'broker_volume_cap is below volume_min.'));
+      const capField = kBrokerCap < 0n ? 'broker_volume_cap' : 'max_approved_demo_lot';
+      const capMsg =
+        kBrokerCap < 0n
+          ? 'broker_volume_cap is below volume_min.'
+          : 'max_approved_demo_lot is below volume_min; upward rounding forbidden.';
+      details.push(mkDetail(230, 'REJECT_LOT_001', 'BROKER_CONSTRAINT', 'BROKER_CAP_BELOW_VOLUME_MIN', capField, capMsg));
     }
     let kTarget = -1n;
     if (scaledCmp(targetRisk, fAcct) <= 0) {
@@ -2240,8 +2443,8 @@ function evaluateTradeRiskV2Core(
   if (scaledCmp(requiredMarginExact, fm.amount) > 0) {
     throw new InternalRiskInvariantError('INV-FATAL: required_margin_exact > free_margin_after_buffer.');
   }
-  if (scaledCmp(candidate, vmin) < 0 || scaledCmp(candidate, brokerVolumeCap) > 0) {
-    throw new InternalRiskInvariantError('INV-FATAL: candidate outside [volume_min, broker_volume_cap].');
+  if (scaledCmp(candidate, vmin) < 0 || scaledCmp(candidate, effectiveVolumeCap) > 0) {
+    throw new InternalRiskInvariantError('INV-FATAL: candidate outside [volume_min, effective_volume_cap].');
   }
   if (!scaledIsOnVolumeLadder(candidate, vmin, step)) {
     throw new InternalRiskInvariantError('INV-FATAL: candidate off broker volume ladder.');

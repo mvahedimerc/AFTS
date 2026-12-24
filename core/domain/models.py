@@ -353,11 +353,26 @@ def _validate_decimal_bounds(dec: Decimal) -> None:
     if type(dec) is not Decimal or not dec.is_finite():
         raise TypeError("Money.amount must be an exact finite Decimal.")
     tup = dec.as_tuple()
-    total_digits = len(tup.digits)
+    exp = tup.exponent
+    if not isinstance(exp, int):
+        raise ValueError("Money.amount must have a finite integer exponent.")
+    if dec.is_zero():
+        if exp > MAX_DECIMAL_TOTAL_DIGITS - 1:
+            raise ValueError(f"Decimal exceeds max {MAX_DECIMAL_TOTAL_DIGITS} total digits.")
+        frac_digits = max(0, -exp)
+        total_digits = 1 + frac_digits
+    elif exp >= 0:
+        # e.g. Decimal("1E+63") -> 64 digits (valid); Decimal("1E+64") -> 65 digits (rejected)
+        int_digits = dec.adjusted() + 1
+        frac_digits = 0
+        total_digits = int_digits
+    else:
+        frac_digits = -exp
+        int_digits = max(1, dec.adjusted() + 1)
+        total_digits = int_digits + frac_digits
     if total_digits > MAX_DECIMAL_TOTAL_DIGITS:
         raise ValueError(f"Decimal exceeds max {MAX_DECIMAL_TOTAL_DIGITS} total digits.")
-    exp = tup.exponent
-    if isinstance(exp, int) and exp < 0 and (-exp) > MAX_DECIMAL_FRACTIONAL_DIGITS:
+    if frac_digits > MAX_DECIMAL_FRACTIONAL_DIGITS:
         raise ValueError(
             f"Decimal exceeds max {MAX_DECIMAL_FRACTIONAL_DIGITS} fractional digits."
         )

@@ -29,6 +29,28 @@ def test_settings_forbid_live_mode_in_phase1() -> None:
         Settings(afts_allow_live_mode=True)
 
 
+def test_settings_iso4217_worker_policy_and_extra_forbid() -> None:
+    with pytest.raises(pydantic.ValidationError):
+        Settings(afts_account_currency="ZZZ")
+    with pytest.raises(pydantic.ValidationError):
+        Settings(afts_account_currency="XAU")
+    with pytest.raises(pydantic.ValidationError):
+        Settings(afts_risk_authority_workers=2)
+    with pytest.raises(pydantic.ValidationError):
+        Settings(afts_risk_authority_workers=True)  # type: ignore[arg-type]
+    with pytest.raises(pydantic.ValidationError):
+        Settings(afts_risk_policy_sha256="not-a-sha256")
+    with pytest.raises(pydantic.ValidationError):
+        Settings(unknown_unexpected_env_key="boom")  # type: ignore[call-arg]
+    ok = Settings(
+        afts_account_currency="usd",
+        afts_risk_authority_workers=1,
+        afts_risk_policy_sha256="a" * 64,
+    )
+    assert ok.afts_account_currency == "USD"
+    assert ok.afts_risk_authority_workers == 1
+
+
 def test_api_health_ready_fail_closed_and_status() -> None:
     cfg = Settings(database_url=None)
     app = create_app(settings=cfg, db_engine=None)
@@ -38,16 +60,23 @@ def test_api_health_ready_fail_closed_and_status() -> None:
     assert h.status_code == 200
     assert h.headers["X-Correlation-ID"] == "ci-corr-1"
     assert h.json()["status"] == "ok"
+    assert h.json()["timestamp_utc"].endswith("Z")
 
     r = client.get("/ready")
     assert r.status_code == 503
     assert r.json()["ready"] is False
+    assert r.json()["policy_ready"] is False
+    assert r.json()["policy_state"] == "UNINITIALIZED"
     assert r.json()["trading_enabled"] is False
+    assert r.json()["timestamp_utc"].endswith("Z")
 
     s = client.get("/v1/status")
     assert s.status_code == 200
     assert s.json()["order_submission"] == "DISABLED"
     assert s.json()["mt5_integration"] == "NOT_IMPLEMENTED_PHASE_2"
+    assert s.json()["policy_ready"] is False
+    assert s.json()["policy_state"] == "UNINITIALIZED"
+    assert s.json()["timestamp_utc"].endswith("Z")
 
 
 @pytest.mark.skipif(
