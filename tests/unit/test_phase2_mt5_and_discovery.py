@@ -317,9 +317,8 @@ class TestPhase2DiscoveryAndAdapter(unittest.TestCase):
         self.assertEqual(dec, Decimal("0.1"))
         self.assertEqual(raw, "0.1")
         for bad in (True, False, float("nan"), float("inf"), "", "abc"):
-            with self.subTest(bad=bad):
-                with self.assertRaises(MT5ReadOnlyError):
-                    parse_exact_mt5_decimal(bad, field_name="bid")
+            with self.subTest(bad=bad), self.assertRaises(MT5ReadOnlyError):
+                parse_exact_mt5_decimal(bad, field_name="bid")
 
     def test_adapter_reads_groups_a_through_f_as_simulated_exact_decimal(self) -> None:
         fake = _FakeMT5ReadOnlyClient(symbols=[_sample_symbol("EURUSD"), _sample_symbol("XAUUSD")])

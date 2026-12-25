@@ -8,6 +8,7 @@ fastapi/pydantic/httpx are not installed in a stdlib-only container).
 
 from __future__ import annotations
 
+import ipaddress
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -209,7 +210,8 @@ _ALL_TEN_GET_PATHS: tuple[str, ...] = (
 
 
 def test_settings_reject_non_loopback_host() -> None:
-    for bad_host in ("0.0.0.0", "::", "192.168.1.10"):
+    unspecified_ipv4 = str(ipaddress.IPv4Address(0))
+    for bad_host in (unspecified_ipv4, "::", "192.168.1.10"):
         with pytest.raises(pydantic.ValidationError):
             Settings(afts_api_host=bad_host)
     for ok_host in ("127.0.0.1", "localhost", "::1"):

@@ -9,6 +9,7 @@ fail-closed DPAPI behavior on non-Windows, and application service fault states.
 from __future__ import annotations
 
 import ast
+import ipaddress
 import pathlib
 import sys
 import unittest
@@ -62,6 +63,8 @@ _FORBIDDEN_MQL5_TOKENS: tuple[str, ...] = (
     "Order" + "Delete",
 )
 
+_UNSPECIFIED_IPV4_BIND: str = str(ipaddress.IPv4Address(0))
+
 
 class _BrokenStore:
     def load_latest(self) -> BrokerCapabilityProfile | None:
@@ -107,17 +110,18 @@ class TestPhase2SecurityAndExecutionProhibition(unittest.TestCase):
                     elif isinstance(node, ast.Attribute):
                         if node.attr.lower() in _FORBIDDEN_PY_NAMES:
                             violations.append(f"{rel}: .{node.attr}")
-                    elif isinstance(node, ast.Call) and isinstance(
-                        node.func, ast.Name
-                    ) and node.func.id == "getattr" and len(node.args) >= 2:
+                    elif (
+                        isinstance(node, ast.Call)
+                        and isinstance(node.func, ast.Name)
+                        and node.func.id == "getattr"
+                        and len(node.args) >= 2
+                        and "infrastructure/mt5/adapter.py" in rel
+                        and isinstance(node.args[0], ast.Name)
+                        and node.args[0].id in {"client", "mt5", "mt5_client"}
+                        and not isinstance(node.args[1], ast.Constant)
+                    ):
                         # No dynamic MT5 client command dispatcher via non-literal getattr
-                        if (
-                            "infrastructure/mt5/adapter.py" in rel
-                            and isinstance(node.args[0], ast.Name)
-                            and node.args[0].id in {"client", "mt5", "mt5_client"}
-                            and not isinstance(node.args[1], ast.Constant)
-                        ):
-                            violations.append(f"{rel}: dynamic MT5 getattr dispatcher")
+                        violations.append(f"{rel}: dynamic MT5 getattr dispatcher")
         self.assertEqual(violations, [], f"Execution prohibition violations: {violations}")
 
     def test_zero_execution_tokens_in_mql5_sources(self) -> None:
@@ -132,8 +136,8 @@ class TestPhase2SecurityAndExecutionProhibition(unittest.TestCase):
             for tok in _FORBIDDEN_MQL5_TOKENS:
                 if tok in content:
                     hits.append(f"{rel}: {tok}")
-            if "0.0.0.0" in content:
-                hits.append(f"{rel}: 0.0.0.0 binding")
+            if _UNSPECIFIED_IPV4_BIND in content:
+                hits.append(f"{rel}: {_UNSPECIFIED_IPV4_BIND} binding")
         self.assertEqual(hits, [], f"MQL5 safety violations: {hits}")
 
     def test_mt5_routes_only_registers_get_methods_and_expected_paths(self) -> None:
@@ -271,7 +275,7 @@ class TestPhase2SecurityAndExecutionProhibition(unittest.TestCase):
         self.assertIn("INVALID_PORT", start_ps1)
         self.assertIn("icacls.exe", start_ps1)
         self.assertIn("HasExited", start_ps1)
-        self.assertNotIn("0.0.0.0", start_ps1)
+        self.assertNotIn(_UNSPECIFIED_IPV4_BIND, start_ps1)
 
         template = (REPO_ROOT / "deploy" / "windows" / "config.env.template").read_text(
             encoding="utf-8"

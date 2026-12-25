@@ -14,6 +14,12 @@ import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from core.config.settings import Settings, get_settings
+from core.domain.models import utc_now
+from core.financial.decimal_math import format_utc_rfc3339
+from core.logging.structured import configure_logging, get_correlation_id, set_correlation_id
+from core.risk.policy import get_production_policy_guard
+from database.session import build_engine, check_database_health
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -24,12 +30,6 @@ from apps.application.read_only_mt5_service import (
     ReadOnlyMT5ApplicationService,
     build_unconfigured_read_only_service,
 )
-from core.config.settings import Settings, get_settings
-from core.domain.models import utc_now
-from core.financial.decimal_math import format_utc_rfc3339
-from core.logging.structured import configure_logging, get_correlation_id, set_correlation_id
-from core.risk.policy import get_production_policy_guard
-from database.session import build_engine, check_database_health
 
 logger = logging.getLogger("afts.api")
 
