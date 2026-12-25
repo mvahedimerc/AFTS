@@ -46,6 +46,16 @@ class Settings(BaseSettings):
     afts_api_port: int = Field(default=8000, ge=1, le=65535)
     afts_cors_allowed_origins: str = "http://127.0.0.1:3000,http://localhost:3000"
 
+    # Phase 2 optional read-only MT5 / broker identity binding (NO secrets; default None).
+    afts_mt5_terminal_path: str | None = None
+    afts_mt5_data_dir: str | None = None
+    afts_broker_id: str | None = None
+    afts_broker_server: str | None = None
+    afts_account_login: str | None = None
+    afts_terminal_id: str | None = None
+    afts_quote_max_age_seconds: int = Field(default=15, ge=1, le=3600)
+    afts_profile_max_age_seconds: int = Field(default=3600, ge=60, le=86400)
+
     afts_account_currency: str = Field(default="USD", min_length=3, max_length=3)
 
     @field_validator("afts_account_currency")
@@ -94,6 +104,10 @@ class Settings(BaseSettings):
         if self.afts_risk_authority_workers != 1:
             raise ValueError(
                 "MULTI_WORKER_NOT_AUTHORIZED_IN_BATCH_1: AFTS_RISK_AUTHORITY_WORKERS must be 1."
+            )
+        if self.afts_api_host.strip().lower() not in {"127.0.0.1", "localhost", "::1"}:
+            raise ValueError(
+                "LOOPBACK_ONLY_VIOLATION: AFTS_API_HOST must be 127.0.0.1, localhost, or ::1."
             )
         if "*" in self.cors_origins_list():
             raise ValueError("Wildcard CORS origin '*' is forbidden.")

@@ -41,12 +41,12 @@ All numeric values convert via `parse_exact_mt5_decimal`; missing/unavailable va
 
 ---
 
-## 3. Broker Identity Discrepancy (External `Gate B` Blocker)
+## 3. Reconciled Broker Identity Status (`NOT_CONFIGURED` Live Fields)
 
-- **Canonical repository documentation** (`README.md`, `AFTS_Implementation_Roadmap.md`, `AFTS_Readiness_Register.md`, `src/data/aftsSpec.ts`) consistently specifies **`IFC Markets Demo`**.
-- **Prompt note** references prior external context mentioning **`Forexer`** (`0` occurrences exist anywhere in the repository).
-- **Action taken:** Implemented strictly **broker-neutral contracts** (`BrokerIdentity`, `BrokerCapabilityProfile`, `MT5ReadOnlyAdapter`). Did **not** assume the two names match and did **not** fabricate a real `BrokerCapabilityProfile`.
-- **Owner resolution required:** Confirm the single authoritative Demo broker/server/account before capturing a real `P1.5` profile for `Gate B`.
+- **Intended target broker (per owner directive):** **`Forexer`** (unverified — do **not** fabricate specs or assume connectivity).
+- **Superseded historical reference:** Older specification docs (`v1.1`, Phase 0 audit) mentioned **`IFC Markets Demo`**. **Do NOT connect to IFC Markets** based on historical docs.
+- **Live fields currently `NOT_CONFIGURED`:** `broker_server`, `account_login`, `account_currency`, `leverage`, symbol specifications, and contract sizes. All remain strictly `NOT_CONFIGURED` / `UNKNOWN` until read from the owner's real Windows MT5 terminal via `deploy/windows/verify_mt5_readonly.py`.
+- **Adapter design:** Remains strictly **broker-neutral** so any authorized broker can be configured through environment/config without code changes.
 
 ---
 

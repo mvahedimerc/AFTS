@@ -126,10 +126,10 @@ Every executed report must record: `Test ID`, `Objective`, `Preconditions`, `Inp
 |---|---|---|
 | `P2-B` Runtime discovery (`tests/unit/test_phase2_mt5_and_discovery.py`) | Executed via `unittest` (mocked loader) | `NOT VERIFIED` (Linux host, no MT5) |
 | `P2-C` Read-only MT5 adapter (`tests/unit/test_phase2_mt5_and_discovery.py`) | Executed via `unittest` (`DataSourceStatus.SIMULATED`) | `NOT VERIFIED` (no real terminal/broker) |
-| `P2-D` `P1.5 BrokerCapabilityProfile` (27 fields, diff, invalidation) | Executed via `unittest` (`SIMULATED` / synthetic specs) | `BLOCKED` (broker identity: `IFC Markets Demo` vs `Forexer`) |
+| `P2-D` `P1.5 BrokerCapabilityProfile` (27 fields, diff, invalidation) | Executed via `unittest` (`SIMULATED` / synthetic specs) | `BLOCKED` (intended broker `Forexer`; live server/account/specs `NOT_CONFIGURED`) |
 | `P2-E` `IFC-07` framing, JSON, HMAC, replay, epoch, lockout | Executed via `unittest` (`ifc07_protocol_vectors.json`) | `NOT VERIFIED` (no Windows TCP / DPAPI runtime) |
 | `P2-F` MQL5 header parity & EA (`mql5/`) | Static constant/allowlist/no-exec-token check via `unittest` | `NOT VERIFIED` (no MetaEditor MQL5 compiler) |
-| `P2-G` Execution prohibition, `GET`-only routes, DPAPI fail-closed | Static AST & service fault tests via `unittest` | `ruff`/`mypy`/`pytest`/`pip-audit`/`gitleaks` `NOT VERIFIED` locally |
-| `P2-H` FastAPI HTTP endpoints (`apps/api/mt5_routes.py`) | AST `GET`-only check + pure service tests | `NOT VERIFIED` (`fastapi` absent in container) |
+| `P2-G` Execution prohibition, `GET`-only routes, DPAPI fail-closed | Static AST & service fault tests + 15-check harness (`SIMULATED`) via `unittest` | `ruff`/`mypy`/`pytest`/`pip-audit`/`gitleaks` `NOT VERIFIED` locally |
+| `P2-H` FastAPI HTTP endpoints (`apps/api/mt5_routes.py`, `tests/integration/test_phase2_fastapi_routes.py`) | AST `GET`-only check + pure service tests | `NOT VERIFIED` (`fastapi`/`pydantic`/`pip` absent in container) |
 
 

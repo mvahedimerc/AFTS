@@ -9,7 +9,7 @@ from __future__ import annotations
 import ctypes
 import sys
 from ctypes import wintypes
-from typing import Final
+from typing import Any, Final
 
 MIN_SECRET_BYTES: Final[int] = 32
 _CRYPTPROTECT_UI_FORBIDDEN: Final[int] = 0x1
@@ -42,7 +42,7 @@ def _blob_from_bytes(raw: bytes) -> tuple[_DataBlob, ctypes.Array[ctypes.c_char]
     return blob, buf
 
 
-def _require_windows_crypt32() -> object:
+def _require_windows_crypt32() -> tuple[Any, Any]:
     if not is_dpapi_available():
         raise DPAPIError(
             "DPAPI_UNAVAILABLE",
@@ -65,10 +65,10 @@ def dpapi_protect(secret: bytes, *, description: str = "AFTS-IFC07-KEY") -> byte
             "DPAPI_INVALID_SECRET",
             f"Secret must be at least {MIN_SECRET_BYTES} bytes (256 bits).",
         )
-    crypt32, kernel32 = _require_windows_crypt32()  # type: ignore[misc]
+    crypt32, kernel32 = _require_windows_crypt32()
     in_blob, _in_buf = _blob_from_bytes(bytes(secret))
     out_blob = _DataBlob()
-    ok = crypt32.CryptProtectData(  # type: ignore[attr-defined]
+    ok = crypt32.CryptProtectData(
         ctypes.byref(in_blob),
         description,
         None,
@@ -82,7 +82,7 @@ def dpapi_protect(secret: bytes, *, description: str = "AFTS-IFC07-KEY") -> byte
     try:
         return ctypes.string_at(out_blob.pbData, out_blob.cbData)
     finally:
-        kernel32.LocalFree(out_blob.pbData)  # type: ignore[attr-defined]
+        kernel32.LocalFree(out_blob.pbData)
 
 
 def dpapi_unprotect(ciphertext: bytes) -> bytes:
@@ -92,10 +92,10 @@ def dpapi_unprotect(ciphertext: bytes) -> bytes:
             "DPAPI_INVALID_CIPHERTEXT",
             "Ciphertext must be non-empty bytes.",
         )
-    crypt32, kernel32 = _require_windows_crypt32()  # type: ignore[misc]
+    crypt32, kernel32 = _require_windows_crypt32()
     in_blob, _in_buf = _blob_from_bytes(bytes(ciphertext))
     out_blob = _DataBlob()
-    ok = crypt32.CryptUnprotectData(  # type: ignore[attr-defined]
+    ok = crypt32.CryptUnprotectData(
         ctypes.byref(in_blob),
         None,
         None,
@@ -112,4 +112,4 @@ def dpapi_unprotect(ciphertext: bytes) -> bytes:
     try:
         return ctypes.string_at(out_blob.pbData, out_blob.cbData)
     finally:
-        kernel32.LocalFree(out_blob.pbData)  # type: ignore[attr-defined]
+        kernel32.LocalFree(out_blob.pbData)

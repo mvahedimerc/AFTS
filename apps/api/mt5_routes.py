@@ -93,9 +93,13 @@ def build_mt5_read_only_router(
                 400,
                 {
                     "ok": False,
+                    "readiness_state": "ERROR",
                     "error": {"code": "INVALID_TIME_RANGE", "message": start_err},
                     "trading_authorized": False,
                     "execution_enabled": False,
+                    "phase_4_execution": "NOT_AUTHORIZED",
+                    "demo_order_permission": False,
+                    "live_order_permission": False,
                 },
             )
         end_dt, end_err = _parse_utc_query(end_utc, "end_utc")
@@ -104,9 +108,13 @@ def build_mt5_read_only_router(
                 400,
                 {
                     "ok": False,
+                    "readiness_state": "ERROR",
                     "error": {"code": "INVALID_TIME_RANGE", "message": end_err},
                     "trading_authorized": False,
                     "execution_enabled": False,
+                    "phase_4_execution": "NOT_AUTHORIZED",
+                    "demo_order_permission": False,
+                    "live_order_permission": False,
                 },
             )
         code, payload = service.get_history(start_utc=start_dt, end_utc=end_dt)
