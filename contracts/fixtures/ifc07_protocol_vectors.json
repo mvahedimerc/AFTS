@@ -1,0 +1,124 @@
+{
+  "fixture_version": "1.0.0",
+  "protocol_version": "1.0",
+  "max_frame_size_bytes": 1048576,
+  "test_hmac_key_hex": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+  "binding": {
+    "session_id": "sess-parity-001",
+    "session_epoch": 7,
+    "account_login": "12345678",
+    "broker_server": "SIMULATED-DEMO-SERVER",
+    "terminal_id": "TERM-WIN-01"
+  },
+  "allowlist_messages": [
+    "HELLO",
+    "SERVER_CHALLENGE",
+    "CLIENT_PROOF",
+    "CLIENT_CHALLENGE",
+    "SERVER_PROOF",
+    "AUTH_OK",
+    "READ_TERMINAL_INFO",
+    "READ_ACCOUNT_INFO",
+    "READ_SYMBOL_INFO",
+    "READ_TICK",
+    "READ_POSITIONS",
+    "READ_ORDERS",
+    "READ_HISTORY",
+    "READ_BROKER_PROFILE",
+    "HEARTBEAT",
+    "CLOSE",
+    "ERROR"
+  ],
+  "forbidden_messages": [
+    "SEND_ORDER",
+    "ORDER_SEND",
+    "ORDER_CHECK",
+    "ORDER_MODIFY",
+    "ORDER_DELETE",
+    "MODIFY_POSITION",
+    "CLOSE_POSITION",
+    "MODIFY_SL_TP",
+    "EXECUTE_TRADE",
+    "EXECUTION_AUTH",
+    "RUN_COMMAND",
+    "UNKNOWN_CMD"
+  ],
+  "frame_vectors": [
+    {
+      "id": "FRAME-01-BE-TINY",
+      "payload_utf8": "{}",
+      "expected_header_hex": "00000002",
+      "valid": true
+    },
+    {
+      "id": "FRAME-02-ZERO-LEN",
+      "header_hex": "00000000",
+      "valid": false,
+      "expected_code": "ERR_FRAME_ZERO_LENGTH"
+    },
+    {
+      "id": "FRAME-03-OVERSIZED",
+      "header_hex": "00100001",
+      "valid": false,
+      "expected_code": "ERR_FRAME_TOO_LARGE"
+    },
+    {
+      "id": "FRAME-04-TRUNCATED-HDR",
+      "raw_hex": "000005",
+      "valid": false,
+      "expected_code": "ERR_FRAME_TRUNCATED"
+    },
+    {
+      "id": "FRAME-05-TRUNCATED-PAYLOAD",
+      "raw_hex": "0000000a7b7d",
+      "valid": false,
+      "expected_code": "ERR_FRAME_TRUNCATED"
+    }
+  ],
+  "canonical_json_vectors": [
+    {
+      "id": "JSON-01-SORTED-UTF8",
+      "input": { "z": "تست", "a": "1.2700", "m": "EURGBP" },
+      "expected_utf8": "{\"a\":\"1.2700\",\"m\":\"EURGBP\",\"z\":\"تست\"}"
+    },
+    {
+      "id": "JSON-02-DECIMAL-STRINGS",
+      "input": { "bid": "1.26900", "ask": "1.27000", "volume": "0.01" },
+      "expected_utf8": "{\"ask\":\"1.27000\",\"bid\":\"1.26900\",\"volume\":\"0.01\"}"
+    }
+  ],
+  "hmac_vector": {
+    "id": "HMAC-01-READ-TICK",
+    "envelope": {
+      "account_login": "12345678",
+      "broker_server": "SIMULATED-DEMO-SERVER",
+      "expires_at_utc": "2026-12-25T12:00:30Z",
+      "message_id": "msg-hmac-01",
+      "message_type": "READ_TICK",
+      "nonce": "aabbccddeeff00112233445566778899",
+      "payload": { "symbol": "EURUSD" },
+      "protocol_version": "1.0",
+      "sequence": 1,
+      "session_epoch": 7,
+      "session_id": "sess-parity-001",
+      "terminal_id": "TERM-WIN-01",
+      "timestamp_utc": "2026-12-25T12:00:00Z"
+    },
+    "expected_hmac_sha256": "aecfd7fb3c2fa033249d928e5d8ae9b89ae0fa69add25180a2489ddc031cff0c"
+  },
+  "security_rejection_vectors": [
+    { "id": "SEC-01-BAD-MAC", "expected_code": "ERR_AUTH_FAILED" },
+    { "id": "SEC-02-WRONG-ACCOUNT", "expected_code": "ERR_UNAUTHORIZED_ACCOUNT" },
+    { "id": "SEC-03-WRONG-SERVER", "expected_code": "ERR_UNAUTHORIZED_ACCOUNT" },
+    { "id": "SEC-04-WRONG-TERMINAL", "expected_code": "ERR_UNAUTHORIZED_ACCOUNT" },
+    { "id": "SEC-05-STALE-EPOCH", "expected_code": "ERR_STALE_EPOCH" },
+    { "id": "SEC-06-DUP-NONCE", "expected_code": "ERR_REPLAY" },
+    { "id": "SEC-07-SEQ-REPLAY", "expected_code": "ERR_REPLAY" },
+    { "id": "SEC-08-SEQ-GAP", "expected_code": "ERR_SEQ_GAP" },
+    { "id": "SEC-09-EXPIRED", "expected_code": "ERR_MESSAGE_EXPIRED" },
+    { "id": "SEC-10-CLOCK-SKEW", "expected_code": "ERR_CLOCK_SKEW" },
+    { "id": "SEC-11-VERSION-MISMATCH", "expected_code": "ERR_VERSION_MISMATCH" },
+    { "id": "SEC-12-FLOAT-FORBIDDEN", "expected_code": "ERR_FLOAT_FORBIDDEN" },
+    { "id": "SEC-13-FORBIDDEN-CMD", "expected_code": "ERR_UNSUPPORTED_OPERATION" }
+  ]
+}

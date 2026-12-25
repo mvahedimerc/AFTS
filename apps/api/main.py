@@ -14,6 +14,11 @@ import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from apps.api.mt5_routes import build_mt5_read_only_router
+from apps.application.read_only_mt5_service import (
+    ReadOnlyMT5ApplicationService,
+    build_unconfigured_read_only_service,
+)
 from core.config.settings import Settings, get_settings
 from core.domain.models import utc_now
 from core.financial.decimal_math import format_utc_rfc3339
@@ -32,9 +37,11 @@ def create_app(
     *,
     settings: Settings | None = None,
     db_engine: Engine | None = None,
+    read_only_mt5_service: ReadOnlyMT5ApplicationService | None = None,
 ) -> FastAPI:
     cfg = settings or get_settings()
     configure_logging(cfg.afts_log_level)
+    mt5_service = read_only_mt5_service or build_unconfigured_read_only_service()
 
     engine = db_engine
     if engine is None and cfg.database_url is not None:
@@ -128,6 +135,8 @@ def create_app(
             "timestamp_utc": format_utc_rfc3339(utc_now()),
             "correlation_id": get_correlation_id(),
         }
+
+    app.include_router(build_mt5_read_only_router(mt5_service))
 
     return app
 

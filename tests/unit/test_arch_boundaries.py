@@ -57,6 +57,17 @@ FORBIDDEN_IMPORTS: dict[str, tuple[str, ...]] = {
         "MetaTrader5",
         "src",
     ),
+    "core.broker": (
+        "apps",
+        "database",
+        "infrastructure",
+        "core.risk._testing",
+        "fastapi",
+        "sqlalchemy",
+        "alembic",
+        "MetaTrader5",
+        "src",
+    ),
     "core.security": (
         "apps",
         "database",
@@ -150,6 +161,7 @@ PHASE1_COMPOSITION_ROOT_EXCEPTIONS: dict[tuple[str, str], frozenset[str]] = {
 NO_TESTING_OVERRIDE_PREFIXES: tuple[str, ...] = (
     "core.domain",
     "core.financial",
+    "core.broker",
     "core.security",
     "core.config",
     "core.logging",
@@ -364,6 +376,36 @@ class TestArchitectureBoundaries(unittest.TestCase):
                 "core.risk.prod_leak -> core.risk._testing",
             ),
             (
+                "core.broker.bad_infra",
+                "core/broker/bad_infra.py",
+                "from infrastructure.mt5 import adapter\n",
+                "core.broker.bad_infra -> infrastructure.mt5.adapter",
+            ),
+            (
+                "core.broker.bad_db",
+                "core/broker/bad_db.py",
+                "import database.session\n",
+                "core.broker.bad_db -> database.session",
+            ),
+            (
+                "core.broker.bad_mt5",
+                "core/broker/bad_mt5.py",
+                "import MetaTrader5\n",
+                "core.broker.bad_mt5 -> MetaTrader5",
+            ),
+            (
+                "core.broker.bad_fastapi",
+                "core/broker/bad_fastapi.py",
+                "from fastapi import APIRouter\n",
+                "core.broker.bad_fastapi -> fastapi.APIRouter",
+            ),
+            (
+                "apps.api.mt5_routes",
+                "apps/api/mt5_routes.py",
+                "from infrastructure.mt5.adapter import MT5ReadOnlyAdapter\n",
+                "apps.api.mt5_routes -> infrastructure.mt5.adapter.MT5ReadOnlyAdapter",
+            ),
+            (
                 "core.security.bad",
                 "core/security/bad.py",
                 "from database.session import build_engine\n",
@@ -551,6 +593,7 @@ class TestArchitectureBoundaries(unittest.TestCase):
         packages = (
             "core/domain/__init__.py",
             "core/financial/__init__.py",
+            "core/broker/__init__.py",
             "core/risk/__init__.py",
             "core/security/__init__.py",
             "core/config/__init__.py",

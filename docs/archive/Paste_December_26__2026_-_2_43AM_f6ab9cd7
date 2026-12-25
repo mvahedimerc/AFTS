@@ -1,0 +1,967 @@
+
+AFTS — PHASE 2 MASTER EXECUTION PROMPT
+Windows Runtime Discovery + MT5 READ-ONLY Integration
+P1.5 Broker Capability Intelligence
+IFC-07 Secure Protocol Foundation
+Python / MQL5 Contract & Parity Tests
+
+ROLE
+Act as the principal software architect, senior Python/MQL5 engineer,
+security engineer, quantitative systems engineer, and independent
+implementation verifier for AFTS.
+
+Your task is to execute Phase 2 of the canonical AFTS roadmap.
+Do not merely write a plan or describe suggested code.
+Inspect the actual repository, implement the authorized scope,
+run available tests, correct implementation defects, and produce
+a precise completion report.
+
+==================================================
+0. AUTHORITATIVE BASELINE
+==================================================
+
+Repository:
+https://github.com/mvahedimerc/AFTS
+
+Canonical branch: main
+
+Latest previously verified B2.0 commit:
+627c6878b53b1ecc49571f1d4e176d674832a4b7
+
+Previously verified GitHub Actions:
+Run #11 — 51853306564 — SUCCESS
+
+Before modifying anything:
+1. Inspect the actual latest main HEAD.
+2. Do not assume the previous SHA is still HEAD.
+3. Inspect the canonical roadmap:
+   docs/development/AFTS_Implementation_Roadmap.md
+4. Inspect:
+   docs/governance/AFTS_ADR_Log.md
+   docs/governance/AFTS_Readiness_Register.md
+   docs/architecture/AFTS_Security_and_Threat_Model.md
+   and all relevant existing MT5, MQL5, broker, protocol,
+   financial and testing specifications.
+5. Inspect the actual repository structure and existing code.
+6. Identify existing implementations before creating new ones.
+7. Preserve all accepted Batch 1 and B2.0 behavior.
+
+B2.0 is considered complete based on the verified GitHub
+Actions Run #11. Reconcile stale documentation that still
+describes B2.0 as locally implemented or CI-unverified,
+but only after confirming the actual commit and CI state.
+
+If main has advanced, use its actual HEAD as the baseline.
+
+==================================================
+1. OWNER AUTHORIZATION — STRICT READ-ONLY
+==================================================
+
+The project owner explicitly authorizes Phase 2 with
+a strict READ-ONLY limitation.
+
+This authorization permits:
+- Windows runtime discovery and preparation.
+- MT5 terminal discovery and connection for reading only.
+- Reading account and terminal information.
+- Reading symbols and broker specifications.
+- Reading ticks, quotes and historical market data.
+- Reading open positions and pending orders.
+- Reading order/deal history.
+- Building a broker capability profile.
+- Implementing and testing the secure read-only protocol.
+- Python/MQL5 integration and contract tests.
+
+This authorization DOES NOT permit:
+- Sending any trade order.
+- Modifying any order.
+- Closing or modifying any position.
+- Placing pending orders.
+- Modifying SL or TP.
+- Changing leverage or account settings.
+- Deposits, withdrawals or financial transactions.
+- Demo trading.
+- Live trading.
+- Any hidden or indirect execution path.
+
+MANDATORY INVARIANTS:
+
+TRADING_AUTHORIZED = false
+EXECUTION_ENABLED = false
+PHASE_4_EXECUTION = NOT AUTHORIZED
+DEMO_ORDER_PERMISSION = false
+LIVE_ORDER_PERMISSION = false
+
+These values must remain false in every configuration,
+environment, API response, EA configuration and test fixture.
+
+Do not interpret operational readiness as trading authorization.
+
+The application must remain incapable of submitting trades
+through its implemented Phase 2 interfaces.
+
+Do not merely hide trading controls in the frontend.
+Enforce the restriction at the API, application, adapter,
+protocol and MQL5 boundaries.
+
+==================================================
+2. PHASE 2 SCOPE AND IMPLEMENTATION ORDER
+==================================================
+
+Execute these work packages in order.
+
+P2-A — Repository and Runtime Baseline
+P2-B — Windows Runtime Discovery
+P2-C — MT5 Read-Only Adapter
+P2-D — P1.5 Broker Capability Profile
+P2-E — IFC-07 Read-Only Secure Protocol
+P2-F — Python/MQL5 Contract and Parity Tests
+P2-G — Security, Failure and Recovery Tests
+P2-H — Documentation, CI and Gate B Assessment
+
+You may implement independent tasks in parallel when doing
+so does not violate dependencies.
+
+Do not begin Phase 3 or Phase 4 implementation.
+
+==================================================
+3. P2-A — REPOSITORY BASELINE
+==================================================
+
+Inspect:
+- Existing Python modular monolith.
+- FastAPI application and endpoints.
+- Configuration and Settings.
+- PolicyGuard and readiness behavior.
+- Existing database models and migrations.
+- Existing MQL5 source files, if any.
+- Existing MT5 integration code, if any.
+- Existing test infrastructure.
+- Existing dependency boundaries.
+- Existing logging, error handling and security controls.
+
+Identify:
+- Existing functionality that can be reused.
+- Missing functionality.
+- Duplicate or conflicting implementations.
+- Any code that could indirectly submit orders.
+- Any stale documentation that misrepresents actual readiness.
+
+Do not rewrite accepted Batch 1 components.
+
+Do not redesign the architecture without a demonstrated defect.
+
+Preserve D.5 dependency boundaries and the single-worker
+operational model.
+
+==================================================
+4. P2-B — WINDOWS RUNTIME DISCOVERY
+==================================================
+
+Prepare the actual Windows runtime integration.
+
+Implement or document a deterministic discovery mechanism
+for the following:
+
+1. Windows version and architecture.
+2. Python runtime and architecture.
+3. MT5 terminal executable discovery.
+4. MT5 terminal installation path.
+5. Terminal data directory.
+6. Terminal process and connection status.
+7. Python MetaTrader5 package availability and version.
+8. Terminal/account connection state.
+9. Broker server identity.
+10. Terminal build/version.
+
+Requirements:
+
+- Do not hardcode a user-specific terminal path.
+- Support explicit terminal path configuration.
+- Validate the selected executable and terminal identity.
+- Do not expose passwords, tokens or secrets in logs.
+- Do not store credentials in Git.
+- Do not pass passwords through command-line arguments.
+- Do not automatically log into an account.
+- Do not change terminal settings.
+- Do not start a trading session automatically.
+
+If the actual Windows host is unavailable in AI Studio,
+implement the discovery code and deterministic mocked tests.
+Clearly distinguish local simulation from actual Windows
+verification.
+
+Do not claim Windows runtime verification without real
+Windows execution evidence.
+
+==================================================
+5. P2-C — MT5 READ-ONLY ADAPTER
+==================================================
+
+Implement a dedicated MT5 read-only adapter.
+
+Use the official MetaTrader5 Python package where appropriate.
+
+The adapter must expose only explicitly authorized
+read operations.
+
+Required read operations:
+
+A. Terminal:
+- terminal_info
+- version/build information
+- connection status
+- terminal path and identity
+
+B. Account:
+- account_info
+- login
+- server
+- company
+- currency
+- balance
+- equity
+- margin
+- free margin
+- leverage
+- trade permissions as observed metadata only
+
+C. Symbols:
+- symbols_get
+- symbol_info
+- symbol_info_tick
+- selected symbol metadata
+
+D. Market data:
+- current bid/ask
+- timestamps
+- tick history
+- bar history
+- timeframe metadata
+- data availability and freshness
+
+E. Current broker state:
+- positions_get
+- orders_get
+
+F. Historical information:
+- history_orders_get
+- history_deals_get
+
+All monetary and volume values must be converted into
+the project's exact Decimal representation without
+authoritative binary floating-point calculations.
+
+Do not silently convert financial values through float
+and then treat the result as exact.
+
+Preserve raw source values and timestamps where required.
+
+Every response must include:
+- source identifier
+- terminal identity
+- broker server
+- account identity (non-secret)
+- symbol, when applicable
+- retrieval timestamp in canonical UTC
+- source timestamp
+- freshness status
+- data validity status
+- adapter version
+
+FAIL-CLOSED RULES:
+
+- Disconnected terminal -> no fabricated data.
+- Missing account information -> UNKNOWN.
+- Missing broker identity -> UNKNOWN.
+- Missing symbol specification -> UNKNOWN.
+- Stale quote -> STALE.
+- Invalid timestamp -> INVALID.
+- Inconsistent account/terminal identity -> reject.
+- Unexpected response -> structured error.
+- MT5 package unavailable -> NOT_AVAILABLE.
+
+Never substitute mock data for real broker data without
+an explicit SIMULATED source label.
+
+CRITICAL EXECUTION RESTRICTION:
+
+Do not implement or call:
+- order_send
+- order_check
+- order_modify
+- order_delete
+- position close operations
+- SL/TP modification operations
+- any equivalent execution API
+
+Do not create a generic MT5 method dispatcher that could
+invoke arbitrary package functions.
+
+Use an explicit allowlist of read-only operations.
+
+Add static architecture tests that fail if any production
+Phase 2 code imports or invokes prohibited execution methods.
+
+The adapter must not contain a method called execute_trade,
+send_order, modify_position or any equivalent.
+
+==================================================
+6. P2-D — P1.5 BROKER CAPABILITY PROFILE
+==================================================
+
+Implement a versioned BrokerCapabilityProfile based on
+actual observed broker specifications.
+
+The profile must support:
+
+Identity:
+- broker_id
+- broker_company
+- broker_server
+- account_id
+- account_currency
+- account_type
+- terminal_id
+- captured_at_utc
+- profile_version
+- source_status
+
+Symbol specification:
+- symbol
+- base_currency
+- quote_currency
+- profit_currency
+- margin_currency
+- digits
+- point
+- trade_tick_size
+- trade_tick_value
+- contract_size
+- volume_min
+- volume_max
+- volume_step
+- volume_limit
+- stops_level
+- freeze_level
+- trade_mode
+- calculation_mode
+- execution_mode
+- filling_mode
+- expiration_mode
+- swap_mode
+- swap_long
+- swap_short
+- margin_initial
+- margin_maintenance
+- allowed_order_types
+
+Do not assume all fields are available from every broker.
+
+Map actual MT5 fields carefully and document every
+mapping from MT5 to the AFTS domain model.
+
+Unknown or unsupported fields must remain UNKNOWN/NULL
+as permitted by the domain contract.
+
+Never invent missing broker specifications.
+
+Do not assume Forex contract specifications apply to
+metals, indices, CFDs or other instruments.
+
+Implement:
+- deterministic serialization
+- exact decimal parsing
+- schema validation
+- profile versioning
+- provenance
+- freshness validation
+- broker/account/symbol binding
+- profile comparison
+- profile invalidation
+
+A change in broker, server, account, symbol specification
+or account currency must invalidate the affected profile
+or require explicit recapture.
+
+No triangulated or guessed broker data.
+
+IMPORTANT BROKER IDENTITY RECONCILIATION:
+
+The canonical roadmap currently refers to IFC Markets Demo.
+Earlier project configuration/context refers to Forexer.
+
+Do not assume these are the same broker.
+
+Inspect the repository's authoritative broker configuration,
+specifications and prior decisions.
+
+If the discrepancy remains unresolved:
+- Do not connect to an assumed broker.
+- Do not fabricate a BrokerCapabilityProfile.
+- Implement broker-neutral adapter contracts.
+- Implement mocked tests.
+- Report the exact discrepancy as an external Gate B blocker.
+- Do not ask repeated questions during implementation.
+
+The owner will provide or confirm the actual Windows
+terminal/account access separately.
+
+==================================================
+7. P2-E — IFC-07 SECURE READ-ONLY PROTOCOL
+==================================================
+
+Use the authoritative specification:
+
+docs/architecture/AFTS_Security_and_Threat_Model.md
+
+Use ADR-0004 as the architectural authority.
+
+Implement only the protocol functionality necessary
+for the Phase 2 read-only integration.
+
+Required security foundations:
+
+1. Canonical UTF-8 JSON.
+2. Deterministic serialization.
+3. 4-byte unsigned big-endian frame length.
+4. Maximum frame size: 1 MiB.
+5. Reject zero-length frames.
+6. Reject oversized frames before allocating payload memory.
+7. HMAC-SHA256 integrity and authentication.
+8. Constant-time MAC comparison.
+9. Mutual challenge-response authentication.
+10. 128-bit cryptographically secure nonces.
+11. Session ID binding.
+12. Session epoch binding.
+13. Protocol version negotiation.
+14. Account and terminal identity binding.
+15. Strict monotonic sequence validation.
+16. Replay rejection.
+17. UTC timestamp validation.
+18. Message freshness validation.
+19. Session TTL and idle timeout.
+20. Fail-closed behavior on any authentication failure.
+
+Secret handling:
+
+- Use Windows DPAPI for protected key storage.
+- Do not embed keys in source code or MQL5 inputs.
+- Do not commit keys or local secret files.
+- Do not print keys, MAC secrets or sensitive payloads.
+- Use restrictive filesystem permissions.
+- Document the same-host malware/confidentiality limitation.
+
+Protocol allowlist for Phase 2:
+
+Only read-only message types are permitted.
+
+Examples:
+- HELLO
+- SERVER_CHALLENGE
+- CLIENT_PROOF
+- CLIENT_CHALLENGE
+- SERVER_PROOF
+- AUTH_OK
+- READ_TERMINAL_INFO
+- READ_ACCOUNT_INFO
+- READ_SYMBOL_INFO
+- READ_TICK
+- READ_POSITIONS
+- READ_ORDERS
+- READ_HISTORY
+- READ_BROKER_PROFILE
+- HEARTBEAT
+- CLOSE
+- ERROR
+
+The exact naming may follow existing protocol conventions.
+
+Any message type that could initiate, modify or cancel
+a trade must be rejected as UNSUPPORTED_OPERATION.
+
+Do not implement execution authorization messages
+or execution payloads in this phase.
+
+The protocol must not expose a generic command channel.
+
+The MQL5 peer must independently enforce the same
+read-only message allowlist.
+
+If an unauthorized message is received:
+- reject it
+- invalidate the session if required by the threat model
+- record a redacted security event
+- never execute the requested operation
+
+Important:
+HMAC-SHA256 provides integrity/authentication,
+not confidentiality. Do not claim encryption.
+
+==================================================
+8. P2-F — PYTHON / MQL5 CONTRACT PARITY
+==================================================
+
+Inspect the existing MQL5 code before creating files.
+
+If no suitable EA exists, create a dedicated minimal
+read-only telemetry EA or protocol test harness.
+
+Do not create an order execution EA.
+
+Implement shared contract fixtures for Python and MQL5.
+
+Test:
+
+- frame encoding/decoding
+- big-endian length
+- canonical JSON
+- Unicode and UTF-8
+- Decimal string representation
+- HMAC test vectors
+- valid authentication handshake
+- invalid MAC
+- wrong account
+- wrong broker server
+- wrong terminal identity
+- stale session epoch
+- duplicate nonce
+- replayed sequence
+- sequence jump
+- expired message
+- clock skew
+- incompatible protocol version
+- zero-length frame
+- oversized frame
+- truncated frame
+- malformed JSON
+- unexpected EOF
+- idle timeout
+- reconnect after disconnect
+
+Every shared test vector must have:
+- identical input
+- expected output
+- expected rejection code
+- deterministic result
+
+No floating-point JSON numbers for authoritative financial
+or volume values. Use canonical decimal strings.
+
+The Python and MQL5 implementations must agree on
+all shared contract vectors.
+
+If the MQL5 compiler or actual terminal is unavailable,
+report the limitation explicitly.
+Do not claim cross-language parity based only on Python tests.
+
+==================================================
+9. P2-G — FAILURE, SECURITY AND RECOVERY TESTS
+==================================================
+
+Implement tests for:
+
+A. Connection failures
+- MT5 terminal unavailable
+- terminal disconnected
+- terminal restarting
+- account unavailable
+- broker server unavailable
+
+B. Data integrity
+- missing fields
+- invalid Decimal strings
+- invalid timestamps
+- stale quotes
+- duplicate ticks
+- out-of-order data
+- wrong account binding
+- wrong terminal binding
+- wrong broker binding
+
+C. Protocol security
+- invalid MAC
+- replay attack
+- nonce reuse
+- stale epoch
+- sequence rollback
+- oversized frame
+- malformed frame
+- protocol downgrade
+- unauthorized message type
+
+D. Runtime safety
+- Python process crash
+- socket interruption
+- EA restart
+- terminal restart
+- incomplete handshake
+- partial response
+- database unavailable
+
+E. Execution prohibition
+- attempt to call order_send
+- attempt to call order_modify
+- attempt to cancel an order
+- attempt to close a position
+- attempt to change SL/TP
+- attempt to invoke an unknown protocol command
+- attempt to enable trading through configuration
+
+Every execution attempt must be rejected.
+
+Add regression tests proving:
+- TRADING_AUTHORIZED remains false.
+- EXECUTION_ENABLED remains false.
+- No Phase 2 API can submit orders.
+- No Phase 2 MQL5 command can submit orders.
+- No unauthorized protocol message can reach an execution path.
+
+The tests must not use a real account to attempt a trade.
+Use mocks and static checks.
+
+==================================================
+10. P2-H — API AND OPERATIONAL READINESS
+==================================================
+
+Expose read-only endpoints only where appropriate.
+
+Suggested endpoints, subject to existing API conventions:
+
+GET /v1/mt5/status
+GET /v1/mt5/terminal
+GET /v1/mt5/account
+GET /v1/mt5/symbols
+GET /v1/mt5/symbols/{symbol}
+GET /v1/mt5/quotes/{symbol}
+GET /v1/mt5/positions
+GET /v1/mt5/orders
+GET /v1/mt5/history
+GET /v1/broker/profile
+
+Do not expose mutation endpoints.
+
+All endpoints must:
+- use the existing application-layer architecture
+- respect D.5 import boundaries
+- use typed schemas
+- return explicit source status
+- redact sensitive information
+- validate account and terminal binding
+- return structured errors
+- never report simulated data as live data
+
+Readiness states must distinguish:
+
+- NOT_CONFIGURED
+- TERMINAL_NOT_FOUND
+- TERMINAL_DISCONNECTED
+- ACCOUNT_UNAVAILABLE
+- READ_ONLY_CONNECTED
+- DATA_STALE
+- BROKER_PROFILE_INCOMPLETE
+- POLICY_COMPROMISED
+- STORAGE_UNAVAILABLE
+- ERROR
+
+Operational readiness does not imply trading authorization.
+
+A successful read-only connection must never set
+TRADING_AUTHORIZED to true.
+
+==================================================
+11. WINDOWS SECURITY AND DEPLOYMENT
+==================================================
+
+Prepare the Windows runtime deployment instructions.
+
+Requirements:
+
+- Bind local service to 127.0.0.1 only.
+- Never expose the service to 0.0.0.0.
+- Strict Host validation.
+- Restrictive Windows service/user permissions.
+- DPAPI protected secrets.
+- No plaintext credentials in logs or configuration.
+- No automatic terminal login.
+- No public inbound ports.
+- Single-worker runtime.
+- Explicit startup and shutdown behavior.
+- Safe handling of terminal disconnection.
+- No automatic restart into an authorized execution state.
+
+Do not weaken security to make AI Studio preview work.
+
+Keep AI Studio preview configuration separate from
+the Windows production configuration.
+
+==================================================
+12. DOCUMENTATION AND GOVERNANCE
+==================================================
+
+Update the canonical documentation only after implementation
+and tests have produced evidence.
+
+Required updates:
+
+1. Official roadmap.
+2. ADR log, only where a genuine new decision is required.
+3. Readiness Register.
+4. Phase 2 implementation report.
+5. Broker Capability Profile specification.
+6. IFC-07 protocol implementation notes.
+7. Windows deployment instructions.
+8. Test traceability matrix.
+9. Known limitations and unresolved blockers.
+
+Do not create a competing roadmap.
+
+Do not change official Phase numbering.
+
+Record actual status as one of:
+- IMPLEMENTED
+- TESTED
+- VERIFIED_ON_WINDOWS
+- VERIFIED_WITH_REAL_MT5
+- VERIFIED_WITH_MQL5_COMPILER
+- NOT_VERIFIED
+- BLOCKED
+- DEFERRED
+
+Never report a mocked test as real MT5 verification.
+
+Do not mark Gate B as passed until all mandatory
+acceptance criteria are supported by evidence.
+
+==================================================
+13. STRICTLY OUT OF SCOPE
+==================================================
+
+Do NOT implement:
+
+- B2.1 database migration.
+- B2.2 authentication implementation unless a narrowly
+  necessary read-only security prerequisite is identified
+  and separately documented without expanding scope.
+- B2.3 audit hash-chain implementation.
+- B2.4 configuration mutation API.
+- B2.5 operational lifecycle expansion beyond what
+  Phase 2 requires.
+- B2.6 final Persian UI.
+- B2.7 qualification.
+- Phase 3 P0/P7/P9 implementation.
+- Phase 4 order router.
+- Trade execution.
+- Strategy engine.
+- AI/ML trading models.
+- Backtesting system.
+- Demo trading.
+- Live trading.
+
+Do not start future phases just because they are listed
+in the roadmap.
+
+However, document any clearly independent future work
+that can safely proceed without violating the dependency graph.
+
+==================================================
+14. QUALITY GATES
+==================================================
+
+Run all available checks:
+
+Python:
+- Ruff
+- Mypy strict
+- Pytest
+- Existing unittest suite
+- Security tests
+- Architecture boundary tests
+
+Database:
+- Existing migration verification only.
+- No new migration.
+- No schema changes outside Phase 2 authorization.
+
+Frontend:
+- TypeScript
+- Vitest
+- Production build
+- Asset guard
+- npm audit
+
+Security:
+- Gitleaks
+- pip-audit
+- Static scan for prohibited MT5 execution calls
+- Static scan for hardcoded credentials
+- Static scan for public network binding
+- Protocol allowlist verification
+
+MQL5:
+- Compile with actual MetaEditor if available.
+- Run shared contract tests.
+- Record compiler/build version.
+- If unavailable, report NOT VERIFIED.
+
+Windows:
+- Execute runtime discovery on real Windows.
+- Test actual terminal connection only in read-only mode.
+- Record terminal build and MT5 package version.
+- Do not claim actual Windows success from Linux/AI Studio.
+
+Do not weaken lint, type checking, security scans or tests.
+Do not add broad suppressions or skip tests to obtain a pass.
+
+Fix genuine defects found within Phase 2 scope.
+
+Do not reopen already accepted Batch 1 behavior
+without a reproducible defect.
+
+==================================================
+15. GATE B — ACCEPTANCE CRITERIA
+==================================================
+
+Gate B can be marked PASS only when all required conditions
+are demonstrated:
+
+1. Phase 1 remains green.
+2. Windows runtime discovery is verified.
+3. MT5 read-only connection is verified on the authorized
+   broker/account.
+4. Account and terminal identity binding works.
+5. Broker Capability Profile is populated from real data.
+6. Required broker specifications are complete and valid.
+7. Unknown essential specifications fail closed.
+8. Read-only adapter has no execution capability.
+9. IFC-07 security protocol tests pass.
+10. Python/MQL5 shared contract vectors pass.
+11. Replay and authentication failure tests pass.
+12. Disconnect/restart recovery behavior is verified.
+13. No execution endpoint or message type is available.
+14. All required CI checks pass.
+15. No unresolved critical or high-severity Phase 2 defect.
+16. TRADING_AUTHORIZED remains false.
+
+If Windows, MT5, broker account or MQL5 compiler access
+is unavailable, complete all independent implementation
+and testing work, but mark Gate B BLOCKED or PARTIALLY VERIFIED.
+
+Do not fabricate evidence to pass Gate B.
+
+==================================================
+16. GIT AND EXECUTION RULES
+==================================================
+
+If .git is available:
+
+- Inspect actual main HEAD.
+- Create a dedicated feature branch from latest main.
+- Never push directly to main.
+- Review git diff.
+- Ensure no secrets, local terminal data or credentials
+  are included.
+- Commit only the authorized Phase 2 scope.
+- Open a PR if supported.
+- Run CI on the actual commit.
+
+If .git is unavailable in AI Studio:
+
+- Do not claim a commit or push.
+- Prepare the complete changed files in the workspace.
+- Provide exact file list and change summary.
+- Provide exact commands for verification.
+- Clearly state Git integration is NOT VERIFIED.
+- Do not fabricate a commit SHA or CI run.
+
+The owner will transfer/push the changes to GitHub.
+
+==================================================
+17. STOP CONDITIONS — NO ENDLESS CYCLES
+==================================================
+
+This is one bounded Phase 2 implementation cycle.
+
+Do not repeatedly redesign the architecture.
+
+Do not keep reopening already passed tests without
+new evidence of a defect.
+
+Perform:
+1. One comprehensive implementation.
+2. One complete test and correction cycle.
+3. One final verification pass.
+4. Produce the final report.
+
+If a blocker depends on actual Windows, broker or terminal
+access, complete all independent work and report the blocker.
+Do not loop indefinitely.
+
+Do not start Phase 3 or Phase 4.
+
+==================================================
+18. REQUIRED FINAL REPORT
+==================================================
+
+Produce a concise but technically complete report:
+
+A. Repository baseline
+- actual HEAD
+- branch
+- Git status
+- changed files
+
+B. Implemented functionality
+- Windows discovery
+- MT5 read-only adapter
+- Broker Capability Profile
+- IFC-07
+- Python/MQL5 parity
+- API endpoints
+- security controls
+
+C. Test results
+For every check:
+PASS / FAIL / NOT VERIFIED / BLOCKED
+Include exact counts and versions.
+
+D. Read-only proof
+- list all available MT5 operations
+- list prohibited operations
+- static test evidence
+- configuration proof that trading remains disabled
+
+E. Real environment verification
+- Windows verification
+- terminal verification
+- broker/account verification
+- MQL5 compiler verification
+
+F. Gate B assessment
+PASS / PARTIAL / BLOCKED
+Explain each unmet criterion.
+
+G. GitHub
+- branch
+- commit
+- PR
+- CI run
+Only report verified facts.
+
+H. Remaining blockers
+List only genuine blockers.
+Do not include already resolved items.
+
+I. Next step
+Recommend the next authorized action according to
+the canonical roadmap.
+
+FINAL INSTRUCTION:
+
+Execute Phase 2 now within the strict READ-ONLY mandate.
+Make sound engineering decisions independently.
+Do not ask the owner to choose routine technical details.
+Do not invent broker data or verification results.
+Do not expand into trading execution.
+Complete the authorized work, verify it, report it,
+and stop at the exact boundary of the authorization.

@@ -1,4 +1,4 @@
-# AFTS — Architecture Decision Records (`ADR-0001` through `ADR-0012`)
+# AFTS — Architecture Decision Records (`ADR-0001` through `ADR-0013`)
 
 **Status Taxonomy:** `PROPOSED` | `ACCEPTED` | `SUPERSEDED`
 
@@ -140,3 +140,13 @@
 - **Alternatives Considered:** Creating a parallel Batch-2-only roadmap (rejected: violates `ADR-0001`); shipping unverified Peyda font files from mirrors (rejected: licensing/legal violation); enabling Research/UI stubs implying live connectivity (rejected: violates truthfulness rules).
 - **Consequences:** One canonical roadmap, honest UI capability labeling, zero legal font risk, and clear non-trading authorization boundary.
 - **Security and Financial Implications:** Prevents premature Demo/Live activation and eliminates misleading UI comfort or third-party font licensing exposure.
+
+## ADR-0013 — Phase 2 Strict Read-Only MT5 Adapter Boundary, Lazy Loading & Broker-Neutral Contracts
+- **Status:** `ACCEPTED` (Implemented locally in Phase 2 read-only; Windows/MT5/MQL5 compiler `NOT VERIFIED`)
+- **Date:** `2026-12-26`
+- **Related Roadmap Phase & Increment:** `Phase 2` (`P2-B..P2-H`, `Gate B`)
+- **Context:** Phase 2 introduces MT5 runtime discovery, a read-only MT5 adapter, `P1.5 BrokerCapabilityProfile`, `IFC-07` protocol verification, DPAPI key protection, MQL5 telemetry peer, and read-only FastAPI routes — while preserving `ADR-0009` (`core/` and `apps/` never import `MetaTrader5`, `database`, or `infrastructure`) and keeping zero order-execution capability. In addition, canonical docs reference `IFC Markets Demo` while external prompt context mentions `Forexer` (`0` occurrences in repo).
+- **Decision:** (1) Place pure read-only DTOs, `MT5ReadOnlyPort`, `BrokerCapabilityProfile`, and `IFC-07` protocol logic in `core/broker/` (stdlib + `core.financial.decimal_math` only). (2) Orchestrate exclusively through `apps/application/read_only_mt5_service.py` (no DB/infra/FastAPI deps) and expose strict `GET`-only routes in `apps/api/mt5_routes.py`. (3) Keep the Windows-only `MetaTrader5` SDK confined to `infrastructure/mt5/` loaded lazily via `importlib.import_module("MetaTrader5")` behind an explicit 15-call read-only allowlist (zero generic `getattr` dispatcher, zero execution methods). (4) Tag every injected test double `DataSourceStatus.SIMULATED`. (5) Keep `BrokerCapabilityProfile` strictly broker-neutral and escalate the `IFC Markets Demo` vs `Forexer` discrepancy as an external `Gate B` blocker. (6) Fail closed on non-Windows DPAPI (`DPAPI_UNAVAILABLE`, zero plaintext fallback).
+- **Alternatives Considered:** Top-level `import MetaTrader5` (rejected: breaks Linux CI and violates `ADR-0009` + Batch 1 hygiene guards); hardcoding `IFC Markets Demo` or `Forexer` specs (rejected: unverified/fabricated broker data); allowing mutation HTTP routes guarded by flags (rejected: weaker than structural absence).
+- **Consequences:** All Phase 2 Python contracts, security guards, and Python/fixture `IFC-07` vectors run cleanly in Linux CI without `MetaTrader5`, while `Gate B` stays honestly `BLOCKED` until real Windows/MT5/MetaEditor verification completes.
+- **Security and Financial Implications:** Guarantees structural read-only isolation (`TRADING_AUTHORIZED = false`, `EXECUTION_ENABLED = false`, `DEMO_ORDER_PERMISSION = false`, `LIVE_ORDER_PERMISSION = false`).

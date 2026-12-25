@@ -71,7 +71,7 @@ Phase 0 (Audit & Reconciled Baseline) [Gate A]
 
 | Increment | Maps Into Official Phase | Scope Summary | Current Status |
 |---|---|---|---|
-| **`B2.0`** | Phase 1 | Baseline hygiene closure, AST import-boundary & cycle guard (`D.5`), trailing-zero FX parity & digest regression tests | **Implemented locally (`2026-12-25`); CI/remote tools `NOT VERIFIED`** |
+| **`B2.0`** | Phase 1 | Baseline hygiene closure, AST import-boundary & cycle guard (`D.5`), trailing-zero FX parity & digest regression tests | **COMPLETE per reported GitHub Actions Run #11 (`51853306564`, commit `627c6878b53b1ecc49571f1d4e176d674832a4b7`); remote re-verification `NOT VERIFIED` in container** |
 | **`B2.1`** | Phase 3 | Forward-only Alembic migration `0002`, open precision contract pending PG16 verification (candidate: unbounded `NUMERIC` + `scale`/`total_digits`/`NaN`/`Inf` `CHECK`, `VARCHAR(66)` pre-cast text if added; `VARCHAR(72)` retired & `NUMERIC(100,36)` pre-`CHECK` rounding risk documented), `NULL` uniqueness, `ON DELETE RESTRICT` (`ADR-0011`) | `DEFERRED` (Not Authorized) |
 | **`B2.2`** | Phase 1 / 6 (`P13`) | Localhost auth/CSRF/hashing/DPAPI secret boundary (`D.7`) | `DEFERRED` (Not Authorized) |
 | **`B2.3`** | Phase 3 (`P9` / `P13`) | Append-only `audit_events` hash-chain w/ genesis & legacy cutoff rules (`ADR-0010`) | `DEFERRED` (Not Authorized) |
@@ -79,3 +79,5 @@ Phase 0 (Audit & Reconciled Baseline) [Gate A]
 | **`B2.5`** | Phase 1 / 6 (`P14`) | Single-Worker lifecycle, Operational State Machine, backup/restore drills (`ADR-0010`) | `DEFERRED` (Not Authorized) |
 | **`B2.6`** | Phase 6 (`P15`) | Final Persian RTL UI build (`Vazirmatn` interim until Peyda license verified; Research disabled; Market data disconnected) | `DEFERRED` (Not Authorized) |
 | **`B2.7`** | Phase 1 / 6 | Batch 2 qualification, security review & operational readiness sign-off (still `TRADING_AUTHORIZED = false`) | `DEFERRED` (Not Authorized) |
+
+**Phase 2 Read-Only Implementation Status (`2026-12-26`):** `P2-A..P2-H` read-only software foundation (`core/broker/`, `apps/application/`, `infrastructure/mt5/`, `infrastructure/security/dpapi.py`, `apps/api/mt5_routes.py`, `mql5/`, shared `IFC-07` vectors & tests) is **`IMPLEMENTED` and unit-tested locally with `SIMULATED` doubles**. Real Windows runtime, MT5 terminal, broker profile (`IFC Markets Demo` vs `Forexer` discrepancy), MetaEditor MQL5 compilation, and GitHub CI remain **`NOT VERIFIED` (`Gate B = BLOCKED`)**. `TRADING_AUTHORIZED = false`, `EXECUTION_ENABLED = false`.

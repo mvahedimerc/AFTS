@@ -1,7 +1,7 @@
 # AFTS — Test Strategy, Traceability Matrix & Release Gates
 
-**Status:** DOCUMENTATION BASELINE — Zero automated code tests exist yet.
-**Last Verified Reality Check:** All `42` acceptance test IDs are **`NOT IMPLEMENTED`**. No `PASS` results are claimed.
+**Status:** ACTIVE — Unit & `SIMULATED` contract tests exist for Phase 1/`B2.0`/Phase 2 read-only; **real Windows/MT5/MQL5 compiler/PG16 tests remain `NOT VERIFIED` / `BLOCKED`**.
+**Last Verified Reality Check:** All `42` E2E acceptance test IDs in Section 3 remain **`NOT IMPLEMENTED`** against real Windows/MT5/PG16 runtimes. Never report `SIMULATED` test doubles as real MT5 verification.
 
 ## 1. Standard Five-Value Status Taxonomy
 - `NOT IMPLEMENTED` — No automated or scripted test case exists yet.
@@ -17,7 +17,7 @@ Every executed report must record: `Test ID`, `Objective`, `Preconditions`, `Inp
 | Gate | Official Phase | Exit Criterion | Status |
 |---|---|---|---|
 | `Gate A` | Phase 0 — Baseline | Architecture baseline reconciled, documented, and accepted for Phase 1 authorization | `BLOCKED` |
-| `Gate B` | Phase 2 — MT5 Read-Only & `P1.5` | Windows MT5 read-only integration, `P1.5` extraction, and `IFC-07` cross-lang contract tests verified | `BLOCKED` (awaiting Phase 1–2 & Windows) |
+| `Gate B` | Phase 2 — MT5 Read-Only & `P1.5` | Windows MT5 read-only integration, `P1.5` extraction, and `IFC-07` cross-lang contract tests verified | **`BLOCKED`** (software implemented & unit-tested w/ `SIMULATED` doubles; awaiting Windows, real MT5, broker identity reconciliation, MetaEditor MQL5 compile & CI) |
 | `Gate C` | Phase 3 — Mandate, Risk & Ledger | `P0`, `P7` Decimal/cost model, PG atomic reservation, `P9` ledger & dual DD independently qualified | `NOT IMPLEMENTED` |
 | `Gate D` | Phase 4 — Execution | 13-state Order State Machine, `EA Local Guard`, idempotency & partial fills verified on Demo | `NOT IMPLEMENTED` |
 | `Gate E` | Phase 4 — Emergency & Recovery | `E0–E4/R`, position classes, `EXIT_PENDING`, crash/restart reconciliation verified | `NOT IMPLEMENTED` |
@@ -116,5 +116,20 @@ Every executed report must record: `Test ID`, `Objective`, `Preconditions`, `Inp
 | `AUTH-BIND-07` | Duplicate idempotency key | Returns original record; zero duplicate reservation/action | `NOT IMPLEMENTED` (requires Phase 3 PostgreSQL tx) |
 | `AUTH-SEP-01` | ExecutionAuth without valid RiskAuth | Rejected (`ERR_MISSING_RISK_AUTH`) | `PASS` (`unittest` unit guard; Phase 3/4 E2E `NOT IMPLEMENTED`) |
 
-*(All 42 Phase 2–7 E2E IDs in Section 3 remain strictly `NOT IMPLEMENTED`.)*
+*(All 42 Phase 2–7 E2E IDs in Section 3 remain strictly `NOT IMPLEMENTED` against real Windows/MT5/PG16.)*
+
+---
+
+## 6. Phase 2 Read-Only Verification Matrix (`2026-12-26` — Simulated vs Real)
+
+| Area | Local Container (`SIMULATED` / Static AST) | Real Windows / MT5 / MetaEditor / CI |
+|---|---|---|
+| `P2-B` Runtime discovery (`tests/unit/test_phase2_mt5_and_discovery.py`) | Executed via `unittest` (mocked loader) | `NOT VERIFIED` (Linux host, no MT5) |
+| `P2-C` Read-only MT5 adapter (`tests/unit/test_phase2_mt5_and_discovery.py`) | Executed via `unittest` (`DataSourceStatus.SIMULATED`) | `NOT VERIFIED` (no real terminal/broker) |
+| `P2-D` `P1.5 BrokerCapabilityProfile` (27 fields, diff, invalidation) | Executed via `unittest` (`SIMULATED` / synthetic specs) | `BLOCKED` (broker identity: `IFC Markets Demo` vs `Forexer`) |
+| `P2-E` `IFC-07` framing, JSON, HMAC, replay, epoch, lockout | Executed via `unittest` (`ifc07_protocol_vectors.json`) | `NOT VERIFIED` (no Windows TCP / DPAPI runtime) |
+| `P2-F` MQL5 header parity & EA (`mql5/`) | Static constant/allowlist/no-exec-token check via `unittest` | `NOT VERIFIED` (no MetaEditor MQL5 compiler) |
+| `P2-G` Execution prohibition, `GET`-only routes, DPAPI fail-closed | Static AST & service fault tests via `unittest` | `ruff`/`mypy`/`pytest`/`pip-audit`/`gitleaks` `NOT VERIFIED` locally |
+| `P2-H` FastAPI HTTP endpoints (`apps/api/mt5_routes.py`) | AST `GET`-only check + pure service tests | `NOT VERIFIED` (`fastapi` absent in container) |
+
 
