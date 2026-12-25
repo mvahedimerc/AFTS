@@ -42,7 +42,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
       - name: Ruff lint
-        run: ruff check core database apps infrastructure tests
+        run: ruff check core database apps infrastructure deploy tests
       - name: Mypy strict type check
         run: mypy
       - name: Alembic upgrade / downgrade / upgrade
@@ -52,6 +52,8 @@ jobs:
           alembic upgrade head
       - name: Pytest suite
         run: pytest
+      - name: Optimized-mode unit tests (-O)
+        run: python -O -m unittest discover -s tests/unit
       - name: Python dependency vulnerability audit
         run: pip-audit --skip-editable
 

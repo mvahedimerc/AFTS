@@ -93,7 +93,7 @@ class TestPhase2SecurityAndExecutionProhibition(unittest.TestCase):
 
     def test_zero_execution_methods_or_calls_in_python_source_trees(self) -> None:
         violations: list[str] = []
-        for root_name in ("core", "apps", "database", "infrastructure"):
+        for root_name in ("core", "apps", "database", "infrastructure", "deploy"):
             root = REPO_ROOT / root_name
             if not root.exists():
                 continue
@@ -251,6 +251,42 @@ class TestPhase2SecurityAndExecutionProhibition(unittest.TestCase):
         code_m, body_m = svc_mm.get_broker_profile()
         self.assertEqual(code_m, 503)
         self.assertEqual(body_m["error"]["code"], "PROFILE_BINDING_MISMATCH")
+
+    def test_windows_deployment_scripts_fail_closed(self) -> None:
+        stop_ps1 = (REPO_ROOT / "deploy" / "windows" / "stop_readonly_api.ps1").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("Win32_Process", stop_ps1)
+        self.assertIn("apps\\.api\\.main:app", stop_ps1)
+        self.assertIn("PID_OWNERSHIP_MISMATCH", stop_ps1)
+        self.assertIn("PID_OWNERSHIP_UNVERIFIED", stop_ps1)
+
+        start_ps1 = (REPO_ROOT / "deploy" / "windows" / "start_readonly_api.ps1").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("Assert-Phase2SafetyEnv", start_ps1)
+        self.assertIn("inherited environment", start_ps1)
+        self.assertIn("SAFETY_VIOLATION", start_ps1)
+        self.assertIn("LOOPBACK_ONLY_VIOLATION", start_ps1)
+        self.assertIn("INVALID_PORT", start_ps1)
+        self.assertIn("icacls.exe", start_ps1)
+        self.assertIn("HasExited", start_ps1)
+        self.assertNotIn("0.0.0.0", start_ps1)
+
+        template = (REPO_ROOT / "deploy" / "windows" / "config.env.template").read_text(
+            encoding="utf-8"
+        )
+        uncommented_currency = [
+            line.strip()
+            for line in template.splitlines()
+            if line.strip().startswith("AFTS_ACCOUNT_CURRENCY=")
+        ]
+        self.assertEqual(
+            uncommented_currency,
+            [],
+            f"Guessed account currency found in template: {uncommented_currency}",
+        )
+        self.assertIn("AFTS_BROKER_ID=NOT_CONFIGURED", template)
 
 
 if __name__ == "__main__":
