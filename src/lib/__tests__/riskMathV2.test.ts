@@ -523,4 +523,63 @@ describe('Schema v2.0.0 End-to-End Parity & PolicyGuard Latch', () => {
     expect(normRej.approved).toBe(false);
     expect(normRej.rejectionCode).toBe('REJECT_FIXED_LOT_ABOVE_LIMIT');
   });
+
+  it('B2.0 parity: trailing-zero FX quotes produce AMBIGUOUS/DUPLICATE (matching Python Decimal)', () => {
+    const policy = buildTestPolicy();
+    const baseReq = buildEurGbpReq();
+    const q1 = baseReq.fxQuotes[0];
+
+    const tiedRes = evaluateTradeRiskMirrorV2ForTest(
+      {
+        ...baseReq,
+        fxQuotes: [
+          q1,
+          { ...q1, quoteId: 'fx-gbpusd-2', bid: '1.269', ask: '1.27', capturedAtUtc: '2026-12-24T11:59:50Z' },
+        ],
+      },
+      policy
+    );
+    expect(tiedRes.approved).toBe(false);
+    expect(tiedRes.rejectionCode).toBe('REJECT_AMBIGUOUS_FX_QUOTE');
+
+    const dupRes = evaluateTradeRiskMirrorV2ForTest(
+      {
+        ...baseReq,
+        fxQuotes: [
+          q1,
+          { ...q1, bid: '+01.269', ask: '001.27000', capturedAtUtc: '2026-12-24T11:59:50.000000Z' },
+        ],
+      },
+      policy
+    );
+    expect(dupRes.approved).toBe(false);
+    expect(dupRes.rejectionCode).toBe('REJECT_DUPLICATE_FX_QUOTE');
+  });
+
+  it('B2.0 parity: FX digest canonicalizes leading +/zeros and rejects scientific notation', () => {
+    const policy = buildTestPolicy();
+    const baseReq = buildEurGbpReq();
+    const baseRes = evaluateTradeRiskMirrorV2ForTest(baseReq, policy);
+    expect(baseRes.approved).toBe(true);
+
+    const q = baseReq.fxQuotes[0];
+    const normReq: RiskEvaluationRequestV2 = {
+      ...baseReq,
+      fxQuotes: [{ ...q, bid: '+001.2690', ask: '01.2700' }],
+    };
+    const normRes = evaluateTradeRiskMirrorV2ForTest(normReq, policy);
+    expect(normRes.approved).toBe(true);
+    expect(normRes.evaluationDigestSha256).toBe(baseRes.evaluationDigestSha256);
+
+    const sciReq: RiskEvaluationRequestV2 = {
+      ...baseReq,
+      fxQuotes: [{ ...q, ask: '1.27e0' }],
+    };
+    expect(() =>
+      evaluateTradeRiskMirrorV2ForTest(sciReq, policy)
+    ).not.toThrow();
+    const sciEval = evaluateTradeRiskMirrorV2ForTest(sciReq, policy);
+    expect(sciEval.approved).toBe(false);
+    expect(sciEval.rejectionCode).toBe('REJECT_INVALID_FX_QUOTE');
+  });
 });

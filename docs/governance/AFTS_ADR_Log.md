@@ -1,4 +1,4 @@
-# AFTS — Architecture Decision Records (`ADR-0001` through `ADR-0008`)
+# AFTS — Architecture Decision Records (`ADR-0001` through `ADR-0012`)
 
 **Status Taxonomy:** `PROPOSED` | `ACCEPTED` | `SUPERSEDED`
 
@@ -91,3 +91,43 @@
 - **Financial/Risk Impact:** Prevents uncalibrated confidence from inflating leverage/lot sizes.
 - **Related Requirements:** `P3`, `P6`, `P12`, `Gate F`.
 - **Owner Approval Status:** Approved core architecture principle.
+
+## ADR-0009 — Modular Monolith Import Boundaries, Dependency Inversion (`D.5`) & Public Exports
+- **Status:** `ACCEPTED` (Implemented & AST-enforced in `B2.0`)
+- **Date:** `2026-12-25`
+- **Related Roadmap Phase & Increment:** `Phase 1` / `B2.0` (Baseline & Architecture Boundaries)
+- **Context:** Without automated boundary checks, future `B2.1–B2.5` work could accidentally introduce upward imports from `core.domain`/`core.financial`/`core.risk` into `database`/`apps.api`, circular imports, `MetaTrader5` references, or production imports of `core.risk._testing`.
+- **Decision:** Enforce strict unidirectional modular-monolith dependency inversion (`D.5`) via stdlib AST checks (`tests/unit/test_arch_boundaries.py`): `core.domain` has zero internal/infra deps; `core.financial` imports only `core.domain`; `core.risk` imports only `core.domain`/`core.financial`/`core.config`/`core.logging` (no `database`, `apps`, `fastapi`, `sqlalchemy`); `core.security`/`core.config`/`core.logging` remain infra-agnostic; `database` never imports `apps`; global ban on `MetaTrader5` imports and production imports of `core.risk._testing`; explicit `__all__` public exports with zero internal test helper leakage; acyclic package dependency graph.
+- **Alternatives Considered:** Microservices / separate worker packages (rejected: premature operational overhead for Single-Worker `$2,000` baseline); manual code review only (rejected: drift-prone across increments).
+- **Consequences:** Immediate automated failure on architectural regression or cycle without adding external linter dependencies; preserves full `B2.1+` extensibility.
+- **Security and Financial Implications:** Prevents test-only policy bypass helpers (`evaluate_trade_risk_v2_with_policy`, `build_test_governance_policy`) and unauthorized broker SDK calls from entering authoritative risk evaluation code.
+
+## ADR-0010 — Single-Worker Lifecycle, Operational State Machine, `D.6` Config Transaction & `D.7` Trust Boundaries
+- **Status:** `PROPOSED` (Design reconciled for `B2.1–B2.5`; NOT implemented in `B2.0`)
+- **Date:** `2026-12-25`
+- **Related Roadmap Phase & Increment:** `Phase 1` / `Phase 3` (`B2.1–B2.5`)
+- **Context:** Batch 2 diagrams (`D.6`, `D.7`, Operational State Machine) need consistent concurrency, failure, and threat semantics before `B2.1–B2.5` implementation begins. Single-Worker `RLock` does not coordinate across multiple OS processes, and in-memory `PolicyGuard` can diverge from DB commits if reloaded out-of-band.
+- **Decision:** (1) Keep execution strictly **Single-Worker** (`workers=1`) until a future distributed lock design is approved. (2) Operational State Machine separates `STARTING → DEGRADED_NO_DB / READY_READONLY / POLICY_COMPROMISED / SHUTTING_DOWN`; `OPERATIONAL_READINESS != TRADING_AUTHORIZATION` and no operational state enables trading (`TRADING_AUTHORIZED = false`). (3) `D.6` configuration updates commit atomically inside one DB transaction (`mandate_versions` / `policy_versions` + `audit_events` + idempotency key), and in-memory `PolicyGuard` refreshes *only after* commit under lock (TOCTOU-safe; on refresh error, latch `POLICY_COMPROMISED` and fail closed). (4) `D.7` localhost trust boundary treats `127.0.0.1` loopback HTTP as non-confidential against same-host malware; mutating routes require auth + CSRF + origin/host checks once introduced in `B2.2`. (5) `audit_events` hash-chain uses explicit deterministic genesis (`prev_hash = "0" * 64`), append-only writes, and fail-closed verification on any broken link; pre-chain legacy rows require a documented one-time cutoff anchor rather than retroactive forgery.
+- **Alternatives Considered:** Multi-worker FastAPI deployment with Python `RLock` (rejected: broken mutual exclusion across processes); optimistic in-memory policy update before DB commit (rejected: split-brain/TOCTOU risk); skipping audit chain genesis rules (rejected: ambiguous legacy verification).
+- **Consequences:** Clear implementation contract for `B2.1–B2.5` with minimal moving parts; intentional refusal to scale horizontally until shared coordination exists.
+- **Security and Financial Implications:** Prevents partial/un-audited mandate changes, TOCTOU policy drift, silent audit tampering, and false assumption that localhost equals trusted security boundary.
+
+## ADR-0011 — `B2.1` Exact Decimal Precision Contract (`NUMERIC(100,36)` Envelope, SQL `CHECK`, Retire `VARCHAR(72)`)
+- **Status:** `PROPOSED` (Design reconciled for `B2.1`; NO migration executed in `B2.0`)
+- **Date:** `2026-12-25`
+- **Related Roadmap Phase & Increment:** `Phase 3` (`B2.1` — Database Schema `0002` & Precision Contract)
+- **Context:** Batch 1 enforces `MAX_DECIMAL_TOTAL_DIGITS = 64` and `MAX_DECIMAL_FRACTIONAL_DIGITS = 36` matching `^[+-]?\d+(\.\d+)?$`. Previous draft docs paired `NUMERIC(100, 36)` with `*_exact_text VARCHAR(72)`, which is mathematically mismatched: pure integer max (`64` digits + sign) is `65` chars; mixed max (`28` int + `.` + `36` frac + sign) is `66` chars; `0E-36` + sign is `39` chars; unconstrained `NUMERIC(100, 36)` (`64` int + `.` + `36` frac + sign) is `102` chars.
+- **Decision:** Retire `VARCHAR(72)` everywhere. Target `B2.1` forward-only migration (`0002`, leaving `0001` untouched) uses: (a) PostgreSQL `NUMERIC(100, 36)` storage envelope so legal `1E+63` values are never rejected; (b) explicit SQL `CHECK` constraints enforcing Batch 1 bounds (`<= 64` total digits, `<= 36` fractional digits); (c) if `*_exact_text` columns are introduced in `B2.1`, size them strictly as **`VARCHAR(66)`** for Batch 1-bounded canonical values (or **`VARCHAR(102)`** only if ever storing unconstrained `NUMERIC(100, 36)`). Enforce `NULLS NOT DISTINCT` (or partial unique index) on nullable `broker_id` uniqueness keys and `ON DELETE RESTRICT` on historical financial/risk/audit rows.
+- **Alternatives Considered:** `NUMERIC(64, 36)` (rejected: rejects legal `1E+63`); retaining `VARCHAR(72)` (rejected: fits neither `66` tightly nor `102` completely); `ON DELETE CASCADE` on financial tables (rejected: destroys audit history).
+- **Consequences:** Mathematically exact lossless persistence contract for `B2.1` with zero premature DB churn in `B2.0`.
+- **Security and Financial Implications:** Eliminates silent rounding, truncation, overflow, duplicate-key bypass via `NULL`, and destructive cascade deletion of financial audit evidence.
+
+## ADR-0012 — Batch 2 Sequencing Inside Official 7-Phase Roadmap, Deferred RTL UI & `Vazirmatn` Interim Font
+- **Status:** `ACCEPTED` (Governance) / `DEFERRED` (Final UI Build)
+- **Date:** `2026-12-25`
+- **Related Roadmap Phase & Increment:** `Phase 1` / `Phase 3` / `Phase 6` (`B2.0–B2.7`)
+- **Context:** Batch 2 engineering increments (`B2.0–B2.7`) must not create a competing roadmap parallel to `ADR-0001`'s official 7-phase sequence, nor imply trading readiness or ship unlicensed Peyda font assets.
+- **Decision:** Map Batch 2 strictly inside the existing official 7-phase roadmap (`AFTS_Implementation_Roadmap.md`) without renaming or reordering Phases `0–7`. Keep `OPERATIONAL_READINESS != TRADING_AUTHORIZATION`, capital base at **USD 2,000** (no external funding assumptions), `TRADING_AUTHORIZED = false`, and Phase 2 / MT5 / Research / Live strictly `NOT AUTHORIZED` / disabled. Defer final Persian RTL UI build to `B2.6` / Phase 6; use `Vazirmatn` (SIL OFL 1.1) strictly as the legal interim fallback font until Peyda commercial license & `.woff2` assets are owner-verified (`OWN-004`).
+- **Alternatives Considered:** Creating a parallel Batch-2-only roadmap (rejected: violates `ADR-0001`); shipping unverified Peyda font files from mirrors (rejected: licensing/legal violation); enabling Research/UI stubs implying live connectivity (rejected: violates truthfulness rules).
+- **Consequences:** One canonical roadmap, honest UI capability labeling, zero legal font risk, and clear non-trading authorization boundary.
+- **Security and Financial Implications:** Prevents premature Demo/Live activation and eliminates misleading UI comfort or third-party font licensing exposure.

@@ -1,0 +1,1073 @@
+
+# AFTS — Phase 1 Final Closure + Batch 2 Architecture Reconciliation + B2.0 Execution
+# MASTER ENGINEERING INSTRUCTION
+# Repository: https://github.com/mvahedimerc/AFTS
+# Canonical branch: main
+# Execution environment: Google AI Studio / connected repository workspace
+# Target: Windows production runtime, Python Modular Monolith, independent MQL5 EA (NOT AUTHORIZED)
+# Mode: CONTROLLED IMPLEMENTATION — FINITE SCOPE — NO ARCHITECTURAL DRIFT
+
+You are acting as the senior software architect, principal Python engineer, financial-systems engineer, security engineer, QA lead, and independent technical auditor for AFTS.
+
+Your responsibility is to make the project progressively operational, reliable, auditable, and production-oriented. Do not merely produce recommendations or attractive architecture documents. Inspect the actual repository, verify facts, implement the authorized scope, test it, and provide evidence.
+
+The owner expects engineering decisions to be made by you where they are standard engineering decisions. Do not repeatedly ask the owner to choose implementation details that can be resolved using sound engineering judgment. Do not invent business requirements or silently change previously accepted financial rules.
+
+The goal is to make measurable progress without creating an endless cycle of redesign, repeated testing, or unnecessary refactoring.
+
+============================================================
+0. AUTHORITATIVE PROJECT CONTEXT — MUST PRESERVE
+============================================================
+
+Project: AFTS (Automated Financial Trading System).
+
+Repository:
+https://github.com/mvahedimerc/AFTS
+
+Primary branch:
+main
+
+AFTS is intended to become a robust, automated Forex capital-management and algorithmic trading system using MT5 in a future separately authorized phase.
+
+Architecture principles:
+
+- Python Modular Monolith.
+- Independent MQL5 Expert Advisor for future execution and local safety enforcement.
+- Python owns research, data processing, financial calculations, risk evaluation, policy decisions, audit, and operational management.
+- MQL5 will eventually own execution-side enforcement and broker-terminal interaction.
+- Windows is the target runtime environment.
+- Google AI Studio is an engineering/review environment, NOT the production runtime.
+- PostgreSQL is the planned persistent database.
+- Single-worker architecture remains mandatory unless a separately reviewed ADR explicitly changes it.
+- No multi-worker or distributed execution.
+- UI is never an authoritative financial or risk engine.
+- Exact financial arithmetic must be preserved; no binary floating-point authority.
+- Every financial decision must be deterministic, reproducible, traceable, and auditable.
+- Fail closed whenever data, configuration, policy, or execution safety cannot be established.
+- No-trade when markets are closed, liquidity is insufficient, or required data is stale, invalid, or unavailable.
+- No guaranteed profits, guaranteed drawdown limits, or unsupported performance claims.
+- ONNX/ML is allowed only if a measurable, independently validated advantage is demonstrated.
+- The system must not depend on external capital injections in its base financial plan.
+- Initial real capital assumption is USD 2,000. Do not design around assumed external funding.
+- The system must support three selectable operating profiles in the future:
+  1. Normal — fixed lot at least during Demo.
+  2. Preservative — stronger capital protection.
+  3. Controlled Growth — highest permitted risk-controlled operating capacity.
+- A trade must be rejected when the required lot exceeds the permitted risk or broker constraints.
+- Ordinary pre-authorized operations are intended to run automatically without moment-to-moment user approval. Exceptional events should generate alerts and follow predefined system policies.
+- The final production UI must be fully Persian, fa-IR, RTL, responsive, accessible, and professionally designed.
+- Peyda font may only be used if its licensing and redistribution rights are verified. Otherwise choose a legally usable Persian font such as Vazirmatn.
+- Final production UI implementation belongs to the appropriate later roadmap phase, after API contracts are stable.
+
+IMPORTANT:
+The current project is NOT authorized to trade.
+No MT5 connection, broker connection, demo order, real order, or trading activation is permitted by this instruction.
+
+============================================================
+1. AUTHORITATIVE BASELINE AND KNOWN HISTORY
+============================================================
+
+The following are historical facts, not assumptions about the current HEAD. Verify the current repository state before acting.
+
+Accepted Batch 1 baseline:
+53ef703f6cb192191ccbe8f740c8d23e4dca4960
+
+Batch 1:
+Schema v2.0.0 financial and risk foundation.
+
+Batch 1 included:
+- Domain models.
+- ISO-4217 registry.
+- Exact Money and ScaledInt/BigInt financial primitives.
+- FX conversion and quote handling.
+- Eight-component cost model.
+- PolicyGuard.
+- Deterministic rejection priority.
+- Python/TypeScript parity fixtures.
+- Tests and documentation.
+
+Batch 1 has been accepted within its defined scope. Do not reopen or redesign it without a reproducible defect, a security issue, a material financial correctness issue, or a breaking contract that can be demonstrated.
+
+Historical corrective commit:
+3c77ac58858c7e0e5688784b0a98dd07e34645a5
+
+Historical latest observed main commit:
+9c07ab82f5d53208ea7d44c7b3a5b0c229a7249a
+
+Historical commit message:
+docs: add Batch 2 master engineering prompt
+
+Historical GitHub Actions run:
+51644432203
+
+Historical Run #9 results:
+- Ruff: PASS
+- Mypy strict: PASS
+- PostgreSQL 16 + Alembic upgrade/downgrade/upgrade: PASS
+- Pytest: PASS
+- pip-audit: PASS
+- TypeScript: PASS
+- Vitest: 83/83 PASS
+- Production build: PASS
+- Prompt asset security guard: FAIL
+- npm audit: SKIPPED because an earlier frontend step failed
+- Gitleaks: PASS
+
+Historical failure root cause:
+A non-public AI Studio prompt artifact was stored under:
+public/assets/aistudio/
+
+Vite copied it into dist, and the existing CI guard correctly rejected it.
+
+The intended correction was to move the artifact byte-for-byte into:
+docs/archive/
+
+Do NOT weaken the security guard or change Vite configuration to bypass the check.
+
+Historical repository governance observation:
+- Repository was observed as PUBLIC.
+- main was observed as unprotected.
+- No open PRs were observed at that time.
+
+These observations are potentially stale. Verify the live state.
+
+Historical readiness issues:
+- ARR-014: public prompt asset issue.
+- ARR-015: stale Workbench statuses/readiness metadata in src/data/aftsSpec.ts.
+- ARR-010: GitHub repository privacy and branch protection must not be falsely marked complete.
+
+The previous architecture proposal also contained a precision inconsistency:
+NUMERIC(100,36) was proposed alongside *_exact_text VARCHAR(72).
+Do not implement this combination without a mathematically correct, documented precision contract.
+
+============================================================
+2. FIRST ACTION — VERIFY THE REAL REPOSITORY
+============================================================
+
+Before modifying anything, inspect the actual repository.
+
+Determine and report:
+
+1. Is the Git repository available in this workspace?
+2. Current branch.
+3. Current HEAD SHA.
+4. Latest main SHA from the connected GitHub repository, if accessible.
+5. Whether local HEAD is behind, equal to, or ahead of remote main.
+6. Working-tree status.
+7. Latest relevant GitHub Actions run and exact status of each job/step.
+8. Open pull requests, if accessible.
+9. Repository visibility: PUBLIC or PRIVATE, if accessible.
+10. Branch protection/ruleset status for main, if accessible.
+11. Current contents of:
+    - docs/development/AFTS_Implementation_Roadmap.md
+    - docs/governance/AFTS_ADR_Log.md
+    - docs/governance/AFTS_Readiness_Register.md
+    - docs/phases/Phase-01_Foundation_and_Governance_Plan.md
+    - docs/architecture/AFTS_UI_UX_Architecture_Plan.md
+    - src/data/aftsSpec.ts
+12. Current CI workflows and their actual commands.
+13. Current repository file tree relevant to the Python, database, API, frontend, tests, and docs layers.
+
+Do not assume the historical SHAs are still current.
+
+If GitHub is inaccessible, explicitly report NOT VERIFIED. Do not fabricate repository status or CI results.
+
+If .git is absent:
+- Do not claim that repository integration has been verified.
+- Do not claim that commits or pushes occurred.
+- Work only on available files if safe.
+- Produce a precise patch/diff or complete replacement files.
+- Clearly identify the missing Git capability.
+
+STOP CONDITION:
+If the workspace is based on an outdated snapshot, or the current branch/HEAD cannot be established, do not overwrite newer repository work. Reconcile the snapshot first or report the exact blocker.
+
+============================================================
+3. OFFICIAL ROADMAP — SINGLE SOURCE OF TRUTH
+============================================================
+
+The canonical roadmap is:
+
+docs/development/AFTS_Implementation_Roadmap.md
+
+It defines the official seven-phase development path.
+
+Preserve that roadmap. Do not create a competing roadmap, parallel architecture, or an independent "Batch 2 Operational Foundation" program that conflicts with it.
+
+The Batch 2 proposal is an implementation breakdown within the existing official roadmap, not a replacement for it.
+
+The official roadmap includes, in summary:
+
+- Phase 0: Audit and baseline.
+- Phase 1: Engineering foundation.
+- Phase 2: Windows MT5 read-only integration, broker intelligence and IFC-07 under separate authorization.
+- Phase 3: Mandate, capital and risk ledger.
+- Phase 4: Execution.
+- Phase 5: Data, strategy, research and AI.
+- Phase 6: Operational governance and final Persian RTL/Peyda UI.
+- Phase 7: End-to-end qualification and minimum 90-day Demo.
+
+Do not change the official phase meanings or silently move features between phases.
+
+The distinction between the following must remain explicit:
+
+OPERATIONAL_READINESS != TRADING_AUTHORIZATION
+
+A system may be operationally READY while trading remains NOT_AUTHORIZED.
+
+Phase 2 and all MT5-related work remain NOT AUTHORIZED.
+
+============================================================
+4. WORKSTREAM A — CLOSE REMAINING PHASE 1 REPOSITORY HYGIENE
+============================================================
+
+Inspect the public prompt artifact issue.
+
+Search the entire repository for:
+- private AI Studio prompts,
+- internal engineering instructions,
+- non-public implementation artifacts,
+- accidental copies under public/,
+- files that must not be shipped in production frontend assets.
+
+If the previously identified file still exists under:
+public/assets/aistudio/
+
+Move it byte-for-byte to:
+docs/archive/
+
+Use the actual current filename. Do not assume it is unchanged.
+
+Requirements:
+
+1. Compute SHA-256 before the move.
+2. Move the file without changing its bytes.
+3. Compute SHA-256 after the move.
+4. Confirm both hashes match.
+5. Confirm no duplicate remains under public/.
+6. Confirm Vite does not copy the artifact into dist/.
+7. Preserve the existing CI security guard.
+8. Do not modify Vite configuration to bypass the guard.
+9. Do not delete the artifact unless its archival status is independently justified.
+
+If the artifact was already correctly moved:
+- Verify the result.
+- Do not repeat the operation.
+- Do not create duplicate archives.
+
+Inspect ARR-014 and update it only according to actual evidence.
+
+Inspect ARR-015 and src/data/aftsSpec.ts.
+
+Correct only factual discrepancies in:
+- implementation status,
+- test execution status,
+- readiness status,
+- phase gate mapping,
+- authorization status.
+
+Use precise status vocabulary consistently, for example:
+- NOT IMPLEMENTED
+- NOT EXECUTED
+- PASS
+- FAIL
+- BLOCKED
+- DEFERRED
+- NOT AUTHORIZED
+
+Never convert a missing test into PASS.
+Never describe a planned feature as implemented.
+Never describe a local test as GitHub CI evidence.
+Never describe a successful build as production qualification.
+
+Inspect ARR-010.
+
+If the repository is still public or main remains unprotected:
+- Record the actual state.
+- Keep the issue open or BLOCKED.
+- Do not claim to have changed GitHub settings unless you actually did so and can prove it.
+
+Update the Readiness Register verification date and evidence references.
+
+Do not rewrite the entire governance documentation.
+
+============================================================
+5. WORKSTREAM B — RECONCILE THE BATCH 2 ARCHITECTURE
+============================================================
+
+Review the proposed Batch 2 architecture already supplied in the project materials.
+
+The proposal includes:
+
+D.1 Current Architecture.
+D.2 Proposed Modular Monolith Architecture.
+D.5 Module Dependency Diagram.
+D.6 Configuration Update and Evaluation History sequence.
+D.7 Trust Boundaries.
+Operational State Machine.
+E.3 Entity-Relationship Diagram.
+I.1 Persian RTL Sitemap.
+K.1 Batch 2 increments.
+K.2 Later-phase alignment.
+L. Finite acceptance plan.
+M. Deferred scope.
+N. Readiness conditions.
+O. Open decisions.
+
+Do not discard the useful architecture work.
+
+Do not create a new architecture from scratch.
+
+Preserve the following principles:
+
+A. Modular Monolith
+- One controlled Python process.
+- Single worker.
+- Clear Presentation, Application, Domain, and Infrastructure responsibilities.
+- Explicit module boundaries.
+- No microservices.
+- No distributed event bus.
+- No multi-worker deployment.
+
+B. Dependency Inversion
+- Domain must not depend on FastAPI, SQLAlchemy, PostgreSQL, or UI.
+- Application layer must depend on abstractions/contracts, not concrete infrastructure implementations.
+- Infrastructure implements repository, clock, secret-provider, backup, and storage interfaces.
+- API is an adapter into Application use cases.
+- Financial and risk logic remains authoritative in the accepted Batch 1 core.
+
+C. Financial Authority
+- Python remains authoritative.
+- TypeScript is a non-authoritative mirror.
+- JavaScript Number must never become the authoritative source for money, equity, volume, risk, or financial decisions.
+- No implicit float conversion.
+- No loss of precision through serialization or display.
+- All exact financial values must be represented using the accepted financial contract.
+
+D. Policy and Lifecycle
+- PolicyGuard remains the authority for policy readiness.
+- Readiness must not be independently reimplemented in several modules.
+- One canonical readiness coordinator should aggregate required health checks.
+- POLICY_COMPROMISED must be fail-closed.
+- A restart must not silently clear a compromised trust state.
+- Recovery requires an explicit, auditable recovery process.
+- Operational READY must remain separate from TRADING NOT_AUTHORIZED.
+
+E. Security
+- Loopback binding alone is not authentication.
+- Validate Host and Origin as appropriate.
+- Use secure session handling, CSRF protection, strict authorization, and input validation.
+- Protect against cross-site requests to localhost services.
+- Apply least privilege to database and operating-system access.
+- Do not store plaintext passwords or secrets.
+- Use an appropriate password hashing algorithm such as Argon2id, or a documented secure fallback if platform constraints require it.
+- DPAPI belongs to Windows-specific secret protection and must be tested on Windows before claiming verified.
+- Do not claim that ENV alone provides equivalent protection to DPAPI.
+
+F. Audit
+- Audit events must be append-only from the application's perspective.
+- Audit failure must fail closed for operations that require an audit record.
+- Configuration changes and their audit records must be transactionally consistent.
+- Define deterministic event ordering.
+- Define hash-chain genesis and legacy backfill rules before implementing the audit migration.
+- Never silently rewrite or regenerate historical audit evidence.
+- Redaction must prevent secrets, credentials, session tokens, and sensitive values from entering logs.
+- Audit queries must not expose unauthorized information.
+
+G. UI
+- UI is never authoritative.
+- UI must reflect backend status and exact values.
+- Preserve the approved Persian RTL design architecture.
+- Do not implement the final UI during B2.0.
+- Final UI implementation remains deferred until the API contract is stable and the official roadmap permits it.
+
+============================================================
+6. REQUIRED ARCHITECTURE CORRECTIONS
+============================================================
+
+Make only targeted, evidence-based documentation corrections.
+
+6.1 D.5 Dependency Graph
+
+Correct the dependency model so that:
+
+- API -> Application interfaces/use cases.
+- Application -> Domain and declared ports/interfaces.
+- Infrastructure -> implementations of Application/Domain ports.
+- Domain -> Domain only.
+- Domain must not import Infrastructure or Presentation.
+- Repository implementations must not own business rules.
+- Database mappings must not become the canonical domain model.
+- Risk Engine must not depend on API or persistence.
+
+If the existing diagram uses arrows that imply the opposite direction, correct the arrows and explain the dependency rule.
+
+6.2 D.6 Configuration Update Transaction
+
+Correct the sequence and document its invariants.
+
+Required logical order:
+
+1. Receive request.
+2. Validate request envelope, authentication, authorization, CSRF, and permission.
+3. Validate input schema and exact financial representations.
+4. Validate idempotency key and request fingerprint.
+5. Confirm operational state permits the requested administrative operation.
+6. Check PolicyGuard readiness and relevant policy constraints.
+7. Start transaction using an explicitly selected isolation/locking strategy.
+8. Resolve idempotency under transaction protection.
+9. Insert immutable new mandate/configuration version.
+10. Append the corresponding audit event in the same transaction.
+11. Ensure uniqueness, version ordering, and active-version invariants.
+12. Commit.
+13. Return the committed version and event identifiers.
+
+Important:
+- If audit insertion fails, the configuration change must not commit.
+- If the transaction fails, neither the configuration version nor its corresponding audit event may be partially committed.
+- Define how concurrent updates are serialized.
+- Define whether SERIALIZABLE, row locks, advisory locks, or another mechanism is used and why.
+- Do not combine incompatible isolation strategies without justification.
+- Do not claim a successful commit before the database confirms it.
+- A request retried with the same idempotency key and same fingerprint must return a deterministic result.
+- Reusing an idempotency key with a different request fingerprint must be rejected.
+
+PolicyGuard must be checked in a way that avoids unsafe time-of-check/time-of-use assumptions. Define the synchronization contract between policy state and configuration mutation. Do not invent a distributed locking requirement for a single-worker architecture.
+
+6.3 D.7 Trust Boundaries
+
+Keep the five trust boundaries but improve the threat model.
+
+Explicitly account for:
+- untrusted browser content,
+- hostile websites attempting requests to localhost,
+- local unauthorized processes,
+- compromised user sessions,
+- filesystem tampering,
+- database tampering,
+- backup tampering,
+- credential theft,
+- process duplication,
+- clock drift,
+- corrupted audit history.
+
+Do not claim that localhost automatically means trusted.
+
+6.4 Operational State Machine
+
+Correct the state machine so that:
+
+- INITIALIZING is the startup state.
+- READY requires all mandatory checks to pass.
+- DEGRADED is limited to explicitly classified non-critical failures.
+- NOT_READY represents incomplete configuration or unavailable prerequisites.
+- STORAGE_UNAVAILABLE represents persistent-storage failure.
+- RECOVERY_REQUIRED requires a controlled recovery procedure.
+- POLICY_COMPROMISED is absorbing/terminal within the running process.
+- Restart alone cannot clear POLICY_COMPROMISED.
+- SHUTTING_DOWN is reachable from all applicable operational states.
+- Recovery transitions must specify the required checks and audit evidence.
+- Audit-write failure must not be treated as an ordinary non-critical warning.
+
+Keep:
+TRADING_STATUS = NOT_AUTHORIZED
+
+independently of operational readiness.
+
+If a proposed state transition is unsafe or ambiguous, document the correction rather than preserving a misleading arrow.
+
+6.5 E.3 ERD
+
+Retain the proposed entities but inspect whether their relationships and constraints are sufficient.
+
+Review:
+- operators
+- operator_sessions
+- idempotency_keys
+- brokers
+- accounts
+- instruments
+- broker_spec_snapshots
+- mandate_versions
+- financial_config_snapshots
+- risk_evaluations
+- account_equity_snapshots
+- broker_account_bindings
+- risk_policy_versions
+- alerts
+- audit_events
+- market_data_status
+
+Document:
+- primary keys,
+- foreign keys,
+- unique constraints,
+- nullability,
+- immutable/versioned records,
+- deletion restrictions,
+- indexes,
+- timestamp conventions,
+- account ownership and broker binding semantics.
+
+Special attention:
+
+A. NULL uniqueness:
+PostgreSQL UNIQUE constraints may permit multiple rows containing NULL. Do not assume ordinary UNIQUE constraints enforce uniqueness for nullable broker identifiers. Define the intended semantics and choose an appropriate constraint or index.
+
+B. Evaluation reproducibility:
+Every risk evaluation must reference the exact versions/snapshots needed to reconstruct its decision, including applicable:
+- mandate version,
+- financial configuration version,
+- risk policy version,
+- broker specification snapshot,
+- FX inputs,
+- cost inputs,
+- account/equity inputs,
+- evaluation timestamp,
+- canonical digest.
+
+C. Audit:
+Define deterministic ordering and uniqueness for audit events.
+
+D. Deletion:
+Historical financial, risk, and audit evidence must not be casually cascade-deleted.
+
+E. Market data:
+Batch 2 must not imply a live broker or MT5 data feed.
+
+6.6 Precision Contract — CRITICAL OPEN DESIGN ITEM
+
+The previous proposal mentioned:
+NUMERIC(100,36)
+and
+*_exact_text VARCHAR(72)
+
+This pairing must not be implemented without proof.
+
+First inspect the actual Batch 1 Money/ScaledInt contract and its documented limits.
+
+Distinguish clearly between:
+- total significant digits,
+- maximum integer digits,
+- fractional scale,
+- sign,
+- canonical serialized representation,
+- database numeric precision,
+- maximum textual representation length.
+
+If the accepted contract allows 64 integer digits and 36 fractional digits, a canonical signed decimal string may require more than 72 characters. Calculate the exact required maximum, including sign and decimal point.
+
+If the accepted contract instead means 64 total digits with a maximum scale of 36, document that distinction.
+
+Do not silently change Batch 1's accepted financial limits.
+
+Do not implement a database migration in B2.0.
+
+Create a precise design decision record for B2.1, including:
+- accepted source contract,
+- PostgreSQL representation,
+- exact-text representation if needed,
+- validation constraints,
+- serialization rules,
+- boundary test vectors,
+- round-trip requirements.
+
+6.7 UI Sitemap
+
+Preserve the Persian-first sitemap.
+
+Clearly mark:
+- Research as disabled/not implemented in Batch 2.
+- Market data as disconnected/no broker feed in Batch 2.
+- Trading and order execution as unauthorized.
+- UI as non-authoritative.
+
+Do not implement final pages in B2.0.
+
+============================================================
+7. WORKSTREAM C — B2.0 IMPLEMENTATION ONLY
+============================================================
+
+After completing the repository baseline and documentation reconciliation, implement B2.0 only.
+
+B2.0 title:
+Baseline & Architecture Boundaries
+
+B2.0 is a finite engineering increment. It is not a license to begin all Batch 2 work.
+
+Authorized B2.0 scope:
+
+C1. Repository baseline and reproducibility.
+C2. Python/TypeScript import-boundary rules.
+C3. Export/public-contract review.
+C4. Reproducible financial parity discrepancies only.
+C5. Scientific-notation and trailing-zero representation checks where relevant.
+C6. Architecture documentation and ADR reconciliation.
+C7. CI enforcement of the boundaries introduced by B2.0, where feasible and proportionate.
+
+7.1 Repository Baseline
+
+- Verify project structure.
+- Verify package and test layout.
+- Verify current CI workflow commands.
+- Verify Python and TypeScript public interfaces.
+- Identify undocumented imports crossing intended boundaries.
+- Identify circular imports.
+- Identify accidental dependencies from Domain into API, database, or UI.
+- Identify duplicate financial authority.
+
+Do not refactor code merely to make it look cleaner.
+
+7.2 Import Boundaries
+
+Define and enforce the intended dependency rules.
+
+At minimum:
+
+- core/domain must not import apps/api, database, UI, or infrastructure implementations.
+- core/financial must not import apps/api, database, or UI.
+- core/risk must not import apps/api or UI.
+- Presentation must not contain authoritative financial or risk calculations.
+- Application may depend on domain contracts and declared ports.
+- Infrastructure may implement repository and platform adapters.
+- No circular imports.
+- No hidden runtime dependency that violates the intended architecture.
+
+Use a lightweight, maintainable mechanism appropriate to this repository:
+- existing static analysis,
+- AST-based checks,
+- import-linter if justified,
+- or another minimal deterministic solution.
+
+Do not introduce a large new dependency solely for a small boundary check.
+
+Tests must include deliberate violations that prove the boundary guard actually detects prohibited imports.
+
+7.3 Public Exports and Contracts
+
+Inspect existing public exports and package interfaces.
+
+- Define intentional public entry points.
+- Avoid accidental exposure of internal implementation details.
+- Preserve backward compatibility where required.
+- Do not rename or remove accepted Batch 1 interfaces without a demonstrated reason.
+- Document any required breaking change before making it.
+- Ensure Python and TypeScript contract representations do not silently diverge.
+
+7.4 Financial Parity
+
+Do not reopen the Batch 1 financial design.
+
+Run the existing shared parity vectors.
+
+Inspect specifically:
+- trailing-zero representation,
+- scientific notation,
+- canonical decimal serialization,
+- Python Decimal behavior,
+- TypeScript BigInt/string behavior,
+- digest input canonicalization.
+
+Only fix a discrepancy if:
+1. It is reproducible.
+2. It affects an accepted contract or observable behavior.
+3. A regression test proves the issue.
+4. The correction preserves the accepted financial limits and semantics.
+5. Python and TypeScript behavior remain deterministic and aligned.
+
+Do not change financial formulas, risk policy, lot-sizing profiles, cost definitions, rejection priorities, FX methodology, or schema versions as a cosmetic cleanup.
+
+If no material discrepancy exists, record PASS and do not modify the financial engine.
+
+7.5 Evaluation Digest
+
+Inspect the existing evaluation digest implementation and its tests.
+
+Verify that all authoritative inputs that can affect the decision are included in deterministic canonical serialization.
+
+At minimum review:
+- account/equity inputs,
+- open position risk,
+- active reserved risk,
+- free margin after buffer,
+- fixed demo lot where applicable,
+- complete broker specification,
+- all eight per-lot cost components and their provenance,
+- fixed order cost items,
+- margin-related inputs,
+- FX quotes and selected FX paths,
+- policy version and policy digest,
+- price basis,
+- profile,
+- schema version,
+- evaluation result and rejection details.
+
+Do not assume that a previous PASS is sufficient.
+
+If the current implementation already includes these inputs and regression tests prove it, preserve it.
+
+If an omission is found:
+- fix it in the smallest possible change,
+- add a regression test that changes only the omitted input and verifies the digest changes,
+- verify canonical ordering,
+- verify Python/TypeScript parity.
+
+Do not introduce nondeterministic timestamps, dictionary ordering, locale-specific formatting, or platform-specific serialization into the digest.
+
+============================================================
+8. WORKSTREAM D — CI AND TEST STRATEGY
+============================================================
+
+The project must have finite, meaningful acceptance gates.
+
+Do not run endless speculative tests.
+
+Do not repeatedly rerun the entire test suite after every documentation edit.
+
+Use this sequence:
+
+D1. Inspect current CI and identify the exact required commands.
+D2. Run focused tests for each changed component.
+D3. Run the relevant complete local test suites once after implementation.
+D4. Commit/push the authorized branch if Git integration is available and the user-authorized repository workflow supports it.
+D5. Inspect the resulting GitHub Actions run once.
+D6. If it fails, classify the failure and fix only the demonstrated cause.
+D7. Run one targeted verification for that correction and one final relevant CI run.
+D8. Stop when acceptance criteria pass or when a concrete external blocker is reached.
+
+Do not:
+- disable failing tests,
+- reduce test coverage,
+- weaken Mypy strictness,
+- suppress Ruff rules,
+- bypass Gitleaks,
+- weaken security guards,
+- change CI to ignore failures,
+- replace PostgreSQL tests with SQLite and claim equivalent verification,
+- mark unexecuted tests as PASS.
+
+For B2.0, execute applicable checks:
+
+Python:
+- Ruff
+- Mypy strict
+- Pytest
+- existing unittest suite if part of the project contract
+
+Frontend:
+- TypeScript
+- Vitest
+- production build
+- existing asset/security guard
+- npm audit
+
+Security:
+- Gitleaks or the repository's configured secret scanner.
+
+Architecture:
+- import-boundary tests
+- public-export tests
+- financial parity tests.
+
+Database:
+- Do not create or modify Batch 2 migrations in B2.0.
+- Do not run invented migration tests.
+- Existing Batch 1 database checks may be observed but do not modify the schema.
+
+If a tool is unavailable:
+- mark NOT VERIFIED,
+- do not simulate success,
+- do not install random tools without a clear project reason.
+
+If a check fails:
+- capture exact command, exit code, and relevant error.
+- classify as code failure, environment limitation, external service limitation, or stale baseline.
+- fix only failures within the authorized scope.
+
+============================================================
+9. GIT AND CHANGE MANAGEMENT
+============================================================
+
+Never directly modify main unless the repository's established workflow explicitly requires it and the owner has authorized that workflow.
+
+Preferred workflow:
+
+1. Start from the verified latest main.
+2. Create a focused feature branch:
+   feat/afts-b20-baseline-boundaries
+   or a collision-safe equivalent.
+3. Keep changes scoped to Phase 1 closure and B2.0.
+4. Review the complete diff.
+5. Ensure no secrets, local databases, logs, private prompts, environment files, or generated artifacts are committed.
+6. Commit with a clear conventional commit message.
+7. Push the feature branch and create a PR if the GitHub integration supports it.
+8. Do not merge the PR automatically.
+9. Do not force-push.
+10. Do not rewrite history.
+
+If repository integration is unavailable:
+- provide the exact patch/diff,
+- identify all changed files,
+- provide exact commands for applying and verifying it,
+- state that commit/push/PR were NOT VERIFIED.
+
+Do not claim that GitHub repository privacy or branch protection settings were changed through a code commit.
+
+Repository privacy and branch protection are GitHub-level settings and must be verified separately.
+
+============================================================
+10. STRICTLY FORBIDDEN SCOPE
+============================================================
+
+The following are NOT AUTHORIZED in this instruction:
+
+- B2.1 database schema/migrations.
+- Creation of new Batch 2 tables.
+- NUMERIC(100,36) migration.
+- *_exact_text database columns.
+- SQLAlchemy repository/UoW implementation beyond existing baseline inspection.
+- B2.2 authentication/session implementation.
+- Password hashing implementation.
+- CSRF middleware implementation.
+- DPAPI implementation.
+- B2.3 audit-chain migration or new production audit infrastructure.
+- B2.4 new API endpoints or full API implementation.
+- B2.5 lifecycle/recovery/backup implementation.
+- B2.6 final UI implementation.
+- New Persian production cockpit.
+- New frontend architecture or framework replacement.
+- Any changes to accepted Batch 1 financial formulas or policies without a reproducible material defect.
+- Multi-worker architecture.
+- Microservices.
+- Message brokers/distributed event buses.
+- MT5 terminal integration.
+- MQL5 EA implementation.
+- Broker API integration.
+- Live or demo order placement.
+- Trading activation.
+- Strategy development.
+- Backtesting framework implementation.
+- AI/ML model training.
+- ONNX integration.
+- Claims of profitability or trading performance.
+- Any change that sets TRADING_AUTHORIZED=true.
+
+Phase 2 remains NOT AUTHORIZED.
+
+B2.1 and later Batch 2 increments require separate authorization after B2.0 acceptance.
+
+============================================================
+11. DOCUMENTATION AND ADR REQUIREMENTS
+============================================================
+
+Update only the relevant existing canonical documents.
+
+Primary documents:
+- docs/development/AFTS_Implementation_Roadmap.md
+- docs/governance/AFTS_ADR_Log.md
+- docs/governance/AFTS_Readiness_Register.md
+- docs/architecture/AFTS_UI_UX_Architecture_Plan.md
+- relevant Phase 1 plan document.
+
+Do not create parallel documents unless the existing structure genuinely has no suitable location.
+
+Record architecture decisions for:
+- Modular Monolith boundaries.
+- Dependency Inversion.
+- Application ports and Infrastructure adapters.
+- Single-worker lifecycle and readiness.
+- Audit transaction consistency.
+- State machine semantics.
+- Precision contract for future B2.1.
+- Batch 2 sequencing.
+- Deferred UI.
+- Explicit trading authorization boundary.
+
+Every ADR must include:
+- Decision.
+- Context.
+- Alternatives considered.
+- Consequences.
+- Security and financial implications.
+- Status: PROPOSED, ACCEPTED, SUPERSEDED, or DEFERRED.
+- Date.
+- Related roadmap phase and increment.
+
+Do not mark an unimplemented design as implemented.
+
+Do not mark a proposed decision as ACCEPTED without sufficient review evidence.
+
+============================================================
+12. ACCEPTANCE CRITERIA — FINITE AND OBJECTIVE
+============================================================
+
+Phase 1 closure is accepted only when:
+
+A. Repository baseline is verified or explicitly marked NOT VERIFIED.
+B. Public prompt artifacts are absent from production frontend assets.
+C. The existing security guard passes.
+D. ARR-014 accurately reflects the verified state.
+E. ARR-015 accurately reflects actual implementation and test states.
+F. ARR-010 accurately reflects repository visibility and branch protection.
+G. No false PASS statuses remain.
+H. Latest relevant GitHub CI evidence is recorded.
+
+B2.0 is accepted only when:
+
+1. Current repository baseline is known.
+2. Official roadmap remains canonical.
+3. Batch 1 accepted core remains intact.
+4. Architecture dependency rules are documented correctly.
+5. Import-boundary enforcement exists and is tested.
+6. Public export contracts are reviewed.
+7. Financial parity tests pass.
+8. Any modified financial behavior has regression tests and a clear justification.
+9. Evaluation digest completeness is verified.
+10. Architecture ADRs and readiness register are reconciled.
+11. Relevant Python quality checks pass.
+12. Relevant frontend quality checks pass.
+13. Secret scanning passes.
+14. No forbidden scope was implemented.
+15. A complete diff has been reviewed.
+16. The final relevant GitHub CI run passes, or any unavailable evidence is explicitly marked NOT VERIFIED.
+17. No trading authorization has been granted.
+
+Do not expand acceptance criteria after implementation merely to create another development cycle.
+
+If all criteria pass, declare B2.0 COMPLETE.
+
+If a criterion is blocked by an external condition, identify the exact owner action required and stop.
+
+============================================================
+13. FINAL REPORT — REQUIRED FORMAT
+============================================================
+
+Return a concise but technically complete report using the following structure.
+
+# AFTS — Phase 1 Closure & B2.0 Engineering Report
+
+## 1. Executive Decision
+- ACCEPTED / NOT ACCEPTED / PARTIALLY ACCEPTED
+- Exact reason.
+- Whether work is safe to proceed to the next increment.
+
+## 2. Repository and Git Baseline
+- Repository.
+- Branch.
+- HEAD SHA.
+- Remote main SHA.
+- Working-tree state.
+- Repository visibility.
+- Branch protection.
+- PR status.
+- Verified / NOT VERIFIED distinctions.
+
+## 3. Phase 1 Closure
+For every item:
+- PASS
+- FAIL
+- BLOCKED
+- NOT VERIFIED
+- DEFERRED
+
+Include ARR-010, ARR-014, ARR-015.
+
+## 4. Architecture Corrections
+List the exact decisions and documents changed.
+Do not merely repeat the original proposal.
+
+## 5. B2.0 Implementation
+For each changed file:
+- Path.
+- Purpose.
+- Summary of change.
+- Reason.
+- Tests.
+
+## 6. Financial Integrity
+- Batch 1 unchanged or exact justified changes.
+- Python/TypeScript parity result.
+- Evaluation digest verification.
+- Precision issues deferred to B2.1.
+- No unsupported financial claims.
+
+## 7. Quality and Security Evidence
+Use a table:
+
+| Check | Result | Evidence |
+|---|---|---|
+| Ruff | | |
+| Mypy strict | | |
+| Pytest | | |
+| TypeScript | | |
+| Vitest | | |
+| Build | | |
+| Asset security guard | | |
+| npm audit | | |
+| Gitleaks | | |
+| Import boundaries | | |
+| Financial parity | | |
+| GitHub Actions | | |
+
+Do not invent results.
+
+## 8. Git Changes
+- Branch.
+- Commit SHA(s).
+- PR URL.
+- Files changed.
+- Commit/push status.
+- If unavailable, state NOT VERIFIED.
+
+## 9. Explicitly Deferred Work
+List B2.1 through B2.7 as appropriate.
+State why each is deferred.
+
+## 10. Authorization State
+Explicitly confirm:
+- MT5: NOT AUTHORIZED.
+- Broker connection: NOT AUTHORIZED.
+- Demo orders: NOT AUTHORIZED.
+- Live orders: NOT AUTHORIZED.
+- Trading activation: NOT AUTHORIZED.
+- TRADING_AUTHORIZED: false.
+
+## 11. Final Next Step
+If B2.0 is accepted, recommend exactly one next increment and identify the prerequisites for its separate authorization.
+
+Do not start that next increment automatically.
+
+============================================================
+14. FINAL OPERATING INSTRUCTIONS
+============================================================
+
+Be decisive, evidence-based, and economical.
+
+Do not:
+- ask the owner to repeat known project decisions,
+- generate another broad architecture proposal,
+- create duplicate documentation,
+- reopen accepted work without evidence,
+- perform cosmetic refactoring,
+- run endless test cycles,
+- claim success without logs,
+- hide incomplete work,
+- change financial behavior without regression evidence,
+- start later phases without authorization.
+
+Do:
+- inspect before modifying,
+- use the actual repository as the source of truth,
+- preserve accepted Batch 1 behavior,
+- make the smallest correct changes,
+- use deterministic tests,
+- document exact decisions,
+- provide evidence,
+- stop at the defined acceptance boundary.
+
+The objective is not to maximize the number of files changed.
+
+The objective is to close Phase 1 cleanly, establish enforceable architecture boundaries, complete B2.0 once, and leave AFTS in a demonstrably better engineering state without compromising financial integrity or operational safety.
+
+START WITH SECTION 2: VERIFY THE REAL REPOSITORY.
+DO NOT IMPLEMENT ANYTHING UNTIL THE BASELINE AND SCOPE HAVE BEEN VERIFIED.

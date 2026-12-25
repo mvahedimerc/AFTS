@@ -1,7 +1,7 @@
 # Phase 1 — برنامه اجرایی Engineering Foundation (منطبق با نقشه راه رسمی ۷ فازی)
 
-**وضعیت:** آماده بررسی مالک پس از تأیید Baseline Phase 0 — **هنوز اجرا نشده است.**
-**پیش‌نیاز:** تصویب صریح Baseline Phase 0 (`Gate A`) و مشخص‌شدن نحوه همگام‌سازی Git (`ARR-012`).
+**وضعیت (`2026-12-25`):** پیاده‌سازی پایه Phase 1 و بستن بهداشت محلی (`ARR-014`، `ARR-015`) و `B2.0` در فضای کاری تکمیل شده‌اند. مورد **`ARR-010`** (وضعیت Private/Branch Protection در GitHub) همچنان **`OPEN / BLOCKED`** است. ابزارهای غایب در کانتینر (`ruff`, `mypy`, `pytest`, `alembic`, `gitleaks`, `pip-audit`, `psql`, Git/GitHub CI) **`NOT VERIFIED`** باقی می‌مانند؛ بنابراین ادعای سبز بودن کامل تمام Gateهای Phase 1 مجاز نیست.
+**پیش‌نیاز:** تصویب Baseline Phase 0 (`Gate A`) و تأیید مالک بر روی GitHub (`ARR-010` / `ARR-012`). Phase 2 و MT5 همچنان **`NOT AUTHORIZED`** هستند.
 
 ---
 

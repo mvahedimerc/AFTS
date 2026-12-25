@@ -61,3 +61,21 @@ Phase 0 (Audit & Reconciled Baseline) [Gate A]
 ## Phase 7 — Qualification, ≥ 90-Day Demo & Release Governance
 - **Objective:** Full E2E integration, security penetration/audit checks, failure injection (Python/EA/MT5/DB/Internet crash), recovery drills, strategy qualification, full **Broker Qualification** (Spec Sec. 15 incl. legal entity, license, KYC, EA/API terms, actual withdrawal test), and **minimum 90 days automated Demo operation**.
 - **Exit:** **`Gate G`** (extend Demo if evidence is insufficient — time alone never passes a Gate) → **`Gate H`** (**explicit written owner approval** to enable Live). Live stays strictly disabled otherwise.
+
+---
+
+## Batch 2 Increment Mapping (Non-Competing Sub-Increments Inside Official Phases 1 / 3 / 6)
+
+*Batch 2 does NOT replace or reorder Phases `0–7` (`ADR-0001`, `ADR-0012`).*  
+**Authorization Invariant:** `OPERATIONAL_READINESS != TRADING_AUTHORIZATION`. Capital base remains **USD 2,000** (no external funding assumptions). **Phase 2 / MT5 / Demo / Live remain `NOT AUTHORIZED` (`TRADING_AUTHORIZED = false`).**
+
+| Increment | Maps Into Official Phase | Scope Summary | Current Status |
+|---|---|---|---|
+| **`B2.0`** | Phase 1 | Baseline hygiene closure, AST import-boundary & cycle guard (`D.5`), trailing-zero FX parity & digest regression tests | **Implemented locally (`2026-12-25`); CI/remote tools `NOT VERIFIED`** |
+| **`B2.1`** | Phase 3 | Forward-only Alembic migration `0002`, `NUMERIC(100,36)` + SQL `CHECK` (`64/36`), `VARCHAR(66)` exact text if added (`VARCHAR(72)` retired), `NULL` uniqueness, `ON DELETE RESTRICT` (`ADR-0011`) | `DEFERRED` (Not Authorized) |
+| **`B2.2`** | Phase 1 / 6 (`P13`) | Localhost auth/CSRF/hashing/DPAPI secret boundary (`D.7`) | `DEFERRED` (Not Authorized) |
+| **`B2.3`** | Phase 3 (`P9` / `P13`) | Append-only `audit_events` hash-chain w/ genesis & legacy cutoff rules (`ADR-0010`) | `DEFERRED` (Not Authorized) |
+| **`B2.4`** | Phase 3 / 6 | Transaction-atomic `D.6` config update API & read-only governance endpoints | `DEFERRED` (Not Authorized) |
+| **`B2.5`** | Phase 1 / 6 (`P14`) | Single-Worker lifecycle, Operational State Machine, backup/restore drills (`ADR-0010`) | `DEFERRED` (Not Authorized) |
+| **`B2.6`** | Phase 6 (`P15`) | Final Persian RTL UI build (`Vazirmatn` interim until Peyda license verified; Research disabled; Market data disconnected) | `DEFERRED` (Not Authorized) |
+| **`B2.7`** | Phase 1 / 6 | Batch 2 qualification, security review & operational readiness sign-off (still `TRADING_AUTHORIZED = false`) | `DEFERRED` (Not Authorized) |

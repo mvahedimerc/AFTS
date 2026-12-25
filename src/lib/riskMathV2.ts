@@ -1409,6 +1409,40 @@ function validateMoneyField(
   return { amount: amt, currency: ccy, errors };
 }
 
+function canonDigestDecimalStr(raw: string, fieldName: string): string {
+  // Validates grammar & 64/36 bounds (rejects scientific notation/NaN/Infinity),
+  // then mirrors Python format(Decimal(s), "f"): strips leading '+' and redundant
+  // leading integer zeros while preserving sign and fractional trailing zeros.
+  parseScaledInt(raw, fieldName);
+  const neg = raw.startsWith('-');
+  const body = raw[0] === '+' || raw[0] === '-' ? raw.slice(1) : raw;
+  const dotIdx = body.indexOf('.');
+  const rawInt = dotIdx >= 0 ? body.slice(0, dotIdx) : body;
+  const fracPart = dotIdx >= 0 ? body.slice(dotIdx + 1) : '';
+  const normInt = rawInt.replace(/^0+(?=\d)/, '');
+  const prefix = neg ? '-' : '';
+  return dotIdx >= 0 ? `${prefix}${normInt}.${fracPart}` : `${prefix}${normInt}`;
+}
+
+function decimalStringsEqual(a: string, b: string): boolean {
+  try {
+    return scaledCmp(parseScaledInt(a, 'fx_rate'), parseScaledInt(b, 'fx_rate')) === 0;
+  } catch {
+    return a === b;
+  }
+}
+
+function utcTimestampsEqual(a: string, b: string): boolean {
+  try {
+    return (
+      parseStrictUtcTimestamp(a, 'captured_at_utc').epochMicros ===
+      parseStrictUtcTimestamp(b, 'captured_at_utc').epochMicros
+    );
+  } catch {
+    return a === b;
+  }
+}
+
 function canonMoneyObj(val: unknown): { amount: string; currency: string } | string {
   if (isValidMoney(val)) {
     return { amount: val.amount, currency: val.currency };
@@ -1456,9 +1490,9 @@ export function computeEvaluationDigestSha256(
   const suppliedFx = [...req.fxQuotes]
     .sort((a, b) => compareAscii(a.quoteId, b.quoteId))
     .map((q) => ({
-      ask: q.ask,
+      ask: canonDigestDecimalStr(q.ask, 'fx_quotes.ask'),
       base_currency: q.baseCurrency,
-      bid: q.bid,
+      bid: canonDigestDecimalStr(q.bid, 'fx_quotes.bid'),
       broker_id: q.brokerId,
       broker_symbol: q.brokerSymbol,
       captured_at_utc: parseStrictUtcTimestamp(q.capturedAtUtc, 'captured_at_utc').canonical,
@@ -1567,8 +1601,8 @@ export function computeEvaluationDigestSha256(
     schema_version: SCHEMA_VERSION_V2,
     selected_fx_quotes: result.selectedFxQuotes.map((q) => ({
       account_currency: q.accountCurrency,
-      ask: q.ask,
-      bid: q.bid,
+      ask: canonDigestDecimalStr(q.ask, 'selected_fx_quotes.ask'),
+      bid: canonDigestDecimalStr(q.bid, 'selected_fx_quotes.bid'),
       broker_id: q.brokerId,
       broker_symbol: q.brokerSymbol,
       captured_at_utc: q.capturedAtUtc,
@@ -1577,7 +1611,7 @@ export function computeEvaluationDigestSha256(
       orientation: q.orientation,
       priority_rank: q.priorityRank,
       quote_id: q.quoteId,
-      selected_rate: q.selectedRate,
+      selected_rate: canonDigestDecimalStr(q.selectedRate, 'selected_fx_quotes.selected_rate'),
       selected_side: q.selectedSide,
       source: q.source,
       source_currency: q.sourceCurrency,
@@ -1595,10 +1629,10 @@ function quotesEqual(a: FxConversionQuoteV2, b: FxConversionQuoteV2): boolean {
     a.counterCurrency === b.counterCurrency &&
     a.mappingRef === b.mappingRef &&
     a.orientation === b.orientation &&
-    a.bid === b.bid &&
-    a.ask === b.ask &&
+    decimalStringsEqual(a.bid, b.bid) &&
+    decimalStringsEqual(a.ask, b.ask) &&
     a.source === b.source &&
-    a.capturedAtUtc === b.capturedAtUtc
+    utcTimestampsEqual(a.capturedAtUtc, b.capturedAtUtc)
   );
 }
 
@@ -2233,8 +2267,8 @@ function evaluateTradeRiskV2Core(
       const ref = tied[0];
       const conflicting = tied.slice(1).some(
         (q) =>
-          q.bid !== ref.bid ||
-          q.ask !== ref.ask ||
+          !decimalStringsEqual(q.bid, ref.bid) ||
+          !decimalStringsEqual(q.ask, ref.ask) ||
           q.orientation !== ref.orientation ||
           q.brokerSymbol !== ref.brokerSymbol ||
           q.mappingRef !== ref.mappingRef
@@ -2292,9 +2326,9 @@ function evaluateTradeRiskV2Core(
       mappingRef: q.mappingRef,
       orientation: q.orientation,
       selectedSide: isDir ? 'ASK' : 'BID',
-      selectedRate: isDir ? q.ask : q.bid,
-      bid: q.bid,
-      ask: q.ask,
+      selectedRate: canonDigestDecimalStr(isDir ? q.ask : q.bid, 'selected_fx_quotes.selected_rate'),
+      bid: canonDigestDecimalStr(q.bid, 'selected_fx_quotes.bid'),
+      ask: canonDigestDecimalStr(q.ask, 'selected_fx_quotes.ask'),
       source: q.source,
       priorityRank: prio,
       capturedAtUtc: parseStrictUtcTimestamp(q.capturedAtUtc, 'captured_at_utc').canonical,

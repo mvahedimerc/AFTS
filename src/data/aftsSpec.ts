@@ -81,8 +81,8 @@ export const READINESS_FINDINGS: ReadinessFinding[] = [
     impact:
       'No Demo/Live trading or broker verification is possible yet. All Phase 2–7 acceptance checks remain NOT IMPLEMENTED or BLOCKED.',
     resolution:
-      'Initialize Phase 0 foundation cleanly on the intended Windows + Python 3.12+ + MQL5 repository, and treat this web app strictly as a read-only readiness workbench & risk calculator.',
-    testRequired: 'Phase 0 CI boot, DB health check, pytest execution, secret scan',
+      'Complete Phase 1 hygiene and B2.0 baseline boundaries; keep Phase 2–7 NOT IMPLEMENTED / NOT AUTHORIZED until separately approved, and treat this web app strictly as a non-authoritative readiness workbench & mirror calculator.',
+    testRequired: 'Phase 1 CI, DB health check, pytest execution, secret scan, B2.0 boundary & parity tests',
     ownerApprovalRequired: true,
   },
   {
@@ -94,7 +94,7 @@ export const READINESS_FINDINGS: ReadinessFinding[] = [
     impact:
       'Live or Demo MT5 execution, Broker Capability Discovery (P1.5), and EA Local Execution Guard (P7.8) cannot be tested inside this Linux preview container.',
     resolution:
-      'Develop and unit-test Python core and React dashboard modules separately; execute Phase 1 (MT5 read-only gateway) integration tests strictly on a real Windows host with IFC Markets Demo.',
+      'Develop and unit-test Python core and React dashboard modules separately; execute Phase 2 (MT5 read-only gateway) integration tests strictly on a real Windows host with IFC Markets Demo once authorized.',
     testRequired: 'CON-001 through CON-006 on real Windows MT5 terminal',
     ownerApprovalRequired: false,
   },
@@ -118,9 +118,9 @@ export const READINESS_FINDINGS: ReadinessFinding[] = [
     evidence:
       'Spec Section 6.1 specifies TCP 127.0.0.1, length-prefix JSON, auth, nonce/replay protection, and sequence numbers, but does not lock endianness (uint32 BE vs LE), HMAC algorithm, max frame size, or handshake timeout.',
     impact:
-      'MQL5 EA and Python AsyncIO server implementations can diverge or fail closed unpredictably during Phase 1.',
+      'MQL5 EA and Python AsyncIO server implementations can diverge or fail closed unpredictably during Phase 2.',
     resolution:
-      'Lock IFC-07 before writing Phase 1: 4-byte unsigned big-endian length prefix, max 1 MiB frame, UTF-8 JSON, HMAC-SHA256 with rotating session nonce and Windows DPAPI secret storage.',
+      'Lock IFC-07 before writing Phase 2: 4-byte unsigned big-endian length prefix, max 1 MiB frame, UTF-8 JSON, HMAC-SHA256 with rotating session nonce and Windows DPAPI secret storage.',
     testRequired: 'IFC-07 contract tests, CON-004 duplicate/replay test',
     ownerApprovalRequired: false,
   },
@@ -159,9 +159,9 @@ export const READINESS_FINDINGS: ReadinessFinding[] = [
     impact:
       'Building a simulated trading engine would violate AFTS truthfulness rules; shipping no app prevents the environment from booting.',
     resolution:
-      'Provide this non-trading Architecture Readiness & Risk Specification Workbench using zero mock execution or fabricated pass claims, pending owner approval to begin Phase 0.',
-    testRequired: 'Manual owner review of readiness report',
-    ownerApprovalRequired: true,
+      'Enforce ADR-0006 mirror-only status: this non-trading Architecture Readiness & Risk Specification Workbench uses zero mock execution or fabricated pass claims; Python P7/P9 remains sole authoritative engine.',
+    testRequired: 'Manual owner review of readiness report & parity mirror tests',
+    ownerApprovalRequired: false,
   },
   {
     id: 'ARR-008',
@@ -172,7 +172,7 @@ export const READINESS_FINDINGS: ReadinessFinding[] = [
     impact:
       'Developers could inadvertently allow UNKNOWN -> SUBMITTED retries, violating the No Blind Retry mandate.',
     resolution:
-      'Publish formal state transition matrix in IFC-08 before Phase 3 coding, forbidding any outbound retry from UNKNOWN without passing through RECONCILING.',
+      'Publish formal state transition matrix in IFC-08 before Phase 4 (P8) coding, forbidding any outbound retry from UNKNOWN without passing through RECONCILING.',
     testRequired: 'RSK-007, RSK-008, EMG-010 state machine property tests',
     ownerApprovalRequired: false,
   },
@@ -192,14 +192,14 @@ export const READINESS_FINDINGS: ReadinessFinding[] = [
   {
     id: 'ARR-010',
     severity: 'LOW',
-    title: 'Phase 1 repo hygiene files created; remote GitHub governance unverified',
+    title: 'Remote GitHub visibility & branch protection OPEN / BLOCKED (NOT VERIFIED)',
     evidence:
-      '.gitignore, .env.example, pyproject.toml, alembic.ini, docker-compose.yml, .github/workflows/ci.yml, and ADR log now exist locally. Container has no .git remote, so private visibility, branch protection, and GitHub secret scanning require owner verification.',
+      '.gitignore, .env.example, pyproject.toml, alembic.ini, docker-compose.yml, .github/workflows/ci.yml, and ADR log exist locally. Container has no .git remote; live GitHub settings are NOT VERIFIED (historically reported PUBLIC with main unprotected).',
     impact:
-      'Local hygiene is in place; remote repository controls remain unverified until confirmed on GitHub.',
+      'Remote repository privacy, push protection, and required CI status checks remain OPEN / BLOCKED until confirmed directly on GitHub by the owner.',
     resolution:
-      'Owner confirms private repo, protects main, enables required CI checks, push protection, and dependency scanning on GitHub.',
-    testRequired: 'CI gitleaks + pip-audit + npm audit on real GitHub repository',
+      'Owner sets mvahedimerc/AFTS to Private (or confirms public policy), protects main with required CI checks, and enables push protection & dependency scanning on GitHub.',
+    testRequired: 'CI gitleaks + pip-audit + npm audit + branch protection check on real GitHub repository',
     ownerApprovalRequired: true,
   },
 ];
