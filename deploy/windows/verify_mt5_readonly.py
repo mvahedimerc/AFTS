@@ -28,6 +28,7 @@ from core.broker.models import (
     FreshnessStatus,
     MT5ReadOnlyError,
     ReadinessState,
+    SymbolSpecDTO,
     safety_invariants_dict,
     serialize_broker_profile,
     validate_profile_binding,
@@ -214,7 +215,7 @@ def run_verification(
             )
 
     # 6. Symbol list read
-    symbols = ()
+    symbols: tuple[SymbolSpecDTO, ...] = ()
     try:
         symbols = adapter.read_symbols()
         _record(
