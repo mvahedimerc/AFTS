@@ -112,15 +112,24 @@
 - **Consequences:** Clear implementation contract for `B2.1–B2.5` with minimal moving parts; intentional refusal to scale horizontally until shared coordination exists.
 - **Security and Financial Implications:** Prevents partial/un-audited mandate changes, TOCTOU policy drift, silent audit tampering, and false assumption that localhost equals trusted security boundary.
 
-## ADR-0011 — `B2.1` Exact Decimal Precision Contract (`NUMERIC(100,36)` Envelope, SQL `CHECK`, Retire `VARCHAR(72)`)
-- **Status:** `PROPOSED` (Design reconciled for `B2.1`; NO migration executed in `B2.0`)
+## ADR-0011 — `B2.1` Exact Decimal Precision Contract (Open Design — `NUMERIC(100,36)` Pre-`CHECK` Rounding Risk & Unbounded `NUMERIC` Candidate)
+- **Status:** `PROPOSED` (**OPEN — NOT FINALIZED FOR `B2.1`**; NO migration executed in `B2.0`; requires PostgreSQL 16 verification before lock)
 - **Date:** `2026-12-25`
 - **Related Roadmap Phase & Increment:** `Phase 3` (`B2.1` — Database Schema `0002` & Precision Contract)
-- **Context:** Batch 1 enforces `MAX_DECIMAL_TOTAL_DIGITS = 64` and `MAX_DECIMAL_FRACTIONAL_DIGITS = 36` matching `^[+-]?\d+(\.\d+)?$`. Previous draft docs paired `NUMERIC(100, 36)` with `*_exact_text VARCHAR(72)`, which is mathematically mismatched: pure integer max (`64` digits + sign) is `65` chars; mixed max (`28` int + `.` + `36` frac + sign) is `66` chars; `0E-36` + sign is `39` chars; unconstrained `NUMERIC(100, 36)` (`64` int + `.` + `36` frac + sign) is `102` chars.
-- **Decision:** Retire `VARCHAR(72)` everywhere. Target `B2.1` forward-only migration (`0002`, leaving `0001` untouched) uses: (a) PostgreSQL `NUMERIC(100, 36)` storage envelope so legal `1E+63` values are never rejected; (b) explicit SQL `CHECK` constraints enforcing Batch 1 bounds (`<= 64` total digits, `<= 36` fractional digits); (c) if `*_exact_text` columns are introduced in `B2.1`, size them strictly as **`VARCHAR(66)`** for Batch 1-bounded canonical values (or **`VARCHAR(102)`** only if ever storing unconstrained `NUMERIC(100, 36)`). Enforce `NULLS NOT DISTINCT` (or partial unique index) on nullable `broker_id` uniqueness keys and `ON DELETE RESTRICT` on historical financial/risk/audit rows.
-- **Alternatives Considered:** `NUMERIC(64, 36)` (rejected: rejects legal `1E+63`); retaining `VARCHAR(72)` (rejected: fits neither `66` tightly nor `102` completely); `ON DELETE CASCADE` on financial tables (rejected: destroys audit history).
-- **Consequences:** Mathematically exact lossless persistence contract for `B2.1` with zero premature DB churn in `B2.0`.
-- **Security and Financial Implications:** Eliminates silent rounding, truncation, overflow, duplicate-key bypass via `NULL`, and destructive cascade deletion of financial audit evidence.
+- **Context:** Batch 1 enforces `MAX_DECIMAL_TOTAL_DIGITS = 64` and `MAX_DECIMAL_FRACTIONAL_DIGITS = 36` matching `^[+-]?\d+(\.\d+)?$`. Previous draft docs paired `NUMERIC(100, 36)` with `*_exact_text VARCHAR(72)`, which has **two defects**:
+  1. **Length mismatch (`VARCHAR(72)` retired):** Pure integer max (`64` digits + sign) is `65` chars; mixed max (`28` int + `.` + `36` frac + sign) is `66` chars; `0E-36` + sign is `39` chars; unconstrained `NUMERIC(100, 36)` (`64` int + `.` + `36` frac + sign) is `102` chars.
+  2. **Pre-`CHECK` silent rounding risk in `NUMERIC(100, 36)`:** In PostgreSQL, casting an input with `> 36` fractional digits (e.g., `0.` + `37` digits) into a typmod-constrained `NUMERIC(100, 36)` column **silently rounds the input BEFORE any `CHECK` constraint executes**. A `CHECK` constraint attached to `NUMERIC(100, 36)` therefore **cannot detect or reject** excess fractional precision!
+- **Decision (Candidate Design — Pending PostgreSQL 16 Verification in `B2.1`):**
+  1. **Retire `VARCHAR(72)`** everywhere and **do NOT lock `NUMERIC(100, 36)` as final** for `B2.1`.
+  2. **Testable Primary Candidate:** Use PostgreSQL **unbounded `NUMERIC`** (no typmod scale cast, so zero silent rounding occurs before validation) combined with:
+     - `CHECK (scale(val) <= 36)` (PostgreSQL 13+ `scale()` inspects exact stored fractional digits),
+     - Exact total-digit `CHECK` (integer + fractional digits `<= 64`, rejecting `65`-digit integers and overflowing mixed values),
+     - Plus non-negativity/positivity `CHECK`s per column semantics.
+  3. **Optional Exact Text Companion:** If `*_exact_text` columns are added in `B2.1`, validate raw strings against Batch 1 regex **prior to casting** and size them strictly at **`VARCHAR(66)`** for Batch 1-bounded canonical values (`VARCHAR(102)` only if unconstrained `(64, 36)` storage were ever authorized).
+  4. **Integrity rules retained for `B2.1`:** `NULLS NOT DISTINCT` (or partial unique index) on nullable `broker_id` uniqueness keys, and `ON DELETE RESTRICT` on historical financial/risk/audit rows.
+- **Alternatives Considered:** `NUMERIC(64, 36)` (rejected: rejects legal `1E+63` and rounds >36 frac digits); `NUMERIC(100, 36)` + `CHECK` alone (rejected as final: silently rounds >36 frac digits *before* `CHECK`); retaining `VARCHAR(72)` (rejected: inconsistent size); `ON DELETE CASCADE` (rejected: destroys audit history).
+- **Consequences:** Eliminates false confidence in `NUMERIC(100, 36)` + `CHECK` and gives `B2.1` a concrete, falsifiable PostgreSQL 16 test matrix (`37` fractional digits rejected, `65` total digits rejected, `1E+63` / `0E-36` / signed `28+36` accepted) without altering Batch 1 or executing any migration in `B2.0`.
+- **Security and Financial Implications:** Prevents silent rounding/truncation of financial values on DB write, eliminates `NULL` uniqueness bypass, and protects historical audit integrity.
 
 ## ADR-0012 — Batch 2 Sequencing Inside Official 7-Phase Roadmap, Deferred RTL UI & `Vazirmatn` Interim Font
 - **Status:** `ACCEPTED` (Governance) / `DEFERRED` (Final UI Build)

@@ -8,14 +8,14 @@
 
 ## 1. Identified Mismatches
 
-| Table | Column / Constraint | Current (`0001_phase1_foundation`) | Schema `v2.0.0` / `B2.1` Target Contract | Risk / Impact |
+| Table | Column / Constraint | Current (`0001_phase1_foundation`) | Candidate `B2.1` Target (OPEN — NOT FINALIZED) | Risk / Impact |
 |---|---|---|---|---|
-| `mandate_versions` | `base_capital` | `Numeric(28, 8)` | `NUMERIC(100, 36)` + SQL `CHECK` (`<= 64` total, `<= 36` frac) | Values with `> 20` integer digits or `> 8` fractional digits overflow or truncate silently on write. |
-| `broker_spec_snapshots` | `volume_min`, `volume_max`, `volume_step`, `symbol_volume_limit` | `Numeric(28, 8)` | `NUMERIC(100, 36)` + SQL `CHECK` (`<= 64` total, `<= 36` frac) | High-precision broker step/limit specs cannot be persisted losslessly. |
+| `mandate_versions` | `base_capital` | `Numeric(28, 8)` | Unbounded `NUMERIC` + `CHECK (scale(v) <= 36)` + exact digit `CHECK (<= 64)` | Values with `> 20` integer digits or `> 8` fractional digits overflow/truncate; `NUMERIC(100,36)` silently rounds `> 36` frac digits *before* `CHECK`. |
+| `broker_spec_snapshots` | `volume_min`, `volume_max`, `volume_step`, `symbol_volume_limit` | `Numeric(28, 8)` | Unbounded `NUMERIC` + `CHECK (scale(v) <= 36)` + exact digit `CHECK (<= 64)` | High-precision broker step/limit specs cannot be persisted losslessly without preventing pre-`CHECK` rounding. |
 | `broker_spec_snapshots` | `broker_id` | Missing | Required `String(64) NOT NULL` | Multi-broker uniqueness cannot be enforced (`uq_broker_spec_symbol_version` lacks `broker_id`). |
 | `broker_spec_snapshots` | `base_asset`, `quote_currency`, `account_currency`, `profit_currency`, `margin_currency` | Missing | Required `String(3) NOT NULL` (validated against pinned ISO-4217 registry or active extension) | Cannot persist full denomination metadata for FX binding & audit replay. |
 | `broker_spec_snapshots` | `margin_calc_mode` | Missing | Required `String(32) NOT NULL` | Cannot fail closed on unsupported margin modes from persisted snapshots. |
-| `broker_spec_snapshots` | `contract_size`, `tick_size`, `tick_value`, `stops_level` | Missing | Nullable `NUMERIC(100, 36)` + SQL `CHECK` (validated non-null/positive before approval) | Incomplete audit record for deterministic `P7` replay. |
+| `broker_spec_snapshots` | `contract_size`, `tick_size`, `tick_value`, `stops_level` | Missing | Nullable unbounded `NUMERIC` + `CHECK` (validated non-null/positive before approval) | Incomplete audit record for deterministic `P7` replay. |
 | `broker_spec_snapshots` | Unique constraint | `(symbol, spec_version)` | `(broker_id, symbol, spec_version)` (handling nullable legacy `broker_id` safely) | Two brokers using the same symbol/version collide, or `NULL` bypasses uniqueness. |
 
 *(Note: Full `P7` risk reservation, `P9` canonical ledger, `fx_conversion_quotes`, and `cost_provenance_records` tables remain scheduled for `B2.1` / Phase 3–4 per `ADR-0001`.)*
@@ -33,11 +33,16 @@ From `core/domain/models.py` (`MAX_DECIMAL_TOTAL_DIGITS = 64`, `MAX_DECIMAL_FRAC
 | Zero with max negative exponent (`0E-36`) | `±` + `0.` + 36 fractional zeros | **`39` chars** |
 | Unconstrained PostgreSQL `NUMERIC(100, 36)` | `±` + 64 integer digits + `.` + 36 fractional digits | **`102` chars** |
 
-- **Mathematical mismatch retired:** Previous draft text pairing `NUMERIC(100, 36)` with `*_exact_text VARCHAR(72)` is **mathematically inconsistent** and **RETIRED** (it fits neither the exact Batch 1 cap of `66` tightly nor the unconstrained `NUMERIC(100, 36)` cap of `102`).
-- **Locked `B2.1` Target Contract:**
-  1. Use PostgreSQL **`NUMERIC(100, 36)`** as the numeric storage envelope (unlike `NUMERIC(64, 36)`, it never rejects legal `Decimal("1E+63")`).
-  2. Enforce Batch 1 bounds via explicit SQL `CHECK` constraints (`total_digits <= 64`, `fractional_digits <= 36`, plus non-negativity/positivity where required).
-  3. If `*_exact_text` columns are added in `B2.1`, size them strictly as **`VARCHAR(66)`** scoped to Batch 1-bounded canonical values (or **`VARCHAR(102)`** only if ever storing unconstrained `NUMERIC(100, 36)` values).
+- **Defect 1 — Length mismatch (`VARCHAR(72)` retired):** Previous draft text pairing `NUMERIC(100, 36)` with `*_exact_text VARCHAR(72)` is mathematically inconsistent and **RETIRED** (fits neither `66` tightly nor `102` completely).
+- **Defect 2 — Pre-`CHECK` silent rounding in `NUMERIC(100, 36)`:** In PostgreSQL, casting an input with `> 36` fractional digits (e.g., `0.` + `37` digits such as `0.000...00015`) into a typmod-constrained `NUMERIC(100, 36)` column **silently rounds the input BEFORE any `CHECK` constraint executes**. Therefore, a `CHECK` constraint on `NUMERIC(100, 36)` **cannot detect or reject** excess fractional precision!
+- **Candidate `B2.1` Storage Design (OPEN — NOT FINALIZED Until Tested on PostgreSQL 16):**
+  1. **Primary Candidate — Unbounded `NUMERIC` (no typmod cast rounding)** paired with explicit SQL `CHECK` constraints:
+     - `scale(val) <= 36` (PostgreSQL 13+ `scale()` inspects exact unrounded fractional digits),
+     - Exact total-digit `CHECK`: integer + fractional digits `<= 64` (using `val::text` canonical regex/digit-length check or exact `abs(val)` bound),
+     - Plus non-negativity/positivity `CHECK`s per column semantics.
+     - *Note:* Also reject `NaN` / `Infinity` / `-Infinity` explicitly (PostgreSQL `NUMERIC` otherwise accepts `NaN` and `Infinity`!).
+  2. **Optional Companion `*_exact_text`:** If raw string persistence is added in `B2.1`, validate against Batch 1 regex **before casting to `NUMERIC`** and size strictly as **`VARCHAR(66)`** for Batch 1-bounded canonical values (`VARCHAR(102)` only if unconstrained `(64, 36)` values were ever authorized).
+  3. **Alternative if typmod is ever required:** Reject excess precision in a `BEFORE INSERT OR UPDATE` trigger or validated `VARCHAR(66)`-first ingress before casting; never rely on `CHECK` after `NUMERIC(100, 36)`.
 
 ---
 
@@ -52,13 +57,13 @@ From `core/domain/models.py` (`MAX_DECIMAL_TOTAL_DIGITS = 64`, `MAX_DECIMAL_FRAC
 
 ## 4. Backward-Compatibility & Rollout Plan (`B2.1`)
 
-1. **Expand (`0002_schema_v2_precision_and_multicurrency`):**
-   - Widen `Numeric(28, 8)` columns to `NUMERIC(100, 36)` + SQL `CHECK` constraints (`<= 64` total, `<= 36` frac).
+1. **Expand (`0002_schema_v2_precision_and_multicurrency` — future `B2.1`, NOT executed here):**
+   - Widen `Numeric(28, 8)` columns to the verified `B2.1` contract (candidate: unbounded `NUMERIC` + `NaN`/`Infinity` rejection + `scale(val) <= 36` + exact total-digit `CHECK <= 64`).
    - Add new broker-scoping & currency columns as `NULL` first (or explicit `'LEGACY_UNMIGRATED'` sentinel rejected by `P7` fail-closed guards), backfill existing rows if any, tighten `NOT NULL`, and apply `NULLS NOT DISTINCT` / `(broker_id, symbol, spec_version)` uniqueness.
-2. **Verify:**
-   - Run `alembic upgrade head && alembic downgrade -1 && alembic upgrade head` against live PostgreSQL in CI.
-   - Assert exact round-trip of: `Decimal("1E+63")`, `Decimal("0." + "0"*35 + "1")`, `Decimal("1" * 28 + "." + "0" * 36)`, `Decimal("0E-36")`, and `JPY`/`BHD`/`CLF` minor-unit boundaries.
-   - Verify `VARCHAR(66)` rejects `67`-char strings and accepts max legal Batch 1 `66`-char mixed signed values.
+2. **Verify (Mandatory PostgreSQL 16 Test Matrix Before Locking `B2.1`):**
+   - Run `alembic upgrade head && alembic downgrade -1 && alembic upgrade head` against live PostgreSQL 16 in CI.
+   - **Must ACCEPT & round-trip losslessly:** `Decimal("1E+63")`, `Decimal("0." + "0"*35 + "1")`, `Decimal("-" + "1"*28 + "." + "0"*36)` (`66` chars signed), `Decimal("0E-36")`, and `JPY`/`BHD`/`CLF` minor-unit boundaries.
+   - **Must REJECT (NO silent rounding!):** `0.` + `37` digits (`scale = 37`), `65`-digit integer (`1E+64`), `29`-int + `36`-frac mixed (`65` total digits), `NaN`, `Infinity`, `-Infinity`, and `67`-char `*_exact_text` strings.
 3. **Contract:**
    - Remove temporary nullable transition defaults only after all producers write full Schema `v2.0.0` rows.
 

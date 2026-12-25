@@ -72,7 +72,7 @@ Phase 0 (Audit & Reconciled Baseline) [Gate A]
 | Increment | Maps Into Official Phase | Scope Summary | Current Status |
 |---|---|---|---|
 | **`B2.0`** | Phase 1 | Baseline hygiene closure, AST import-boundary & cycle guard (`D.5`), trailing-zero FX parity & digest regression tests | **Implemented locally (`2026-12-25`); CI/remote tools `NOT VERIFIED`** |
-| **`B2.1`** | Phase 3 | Forward-only Alembic migration `0002`, `NUMERIC(100,36)` + SQL `CHECK` (`64/36`), `VARCHAR(66)` exact text if added (`VARCHAR(72)` retired), `NULL` uniqueness, `ON DELETE RESTRICT` (`ADR-0011`) | `DEFERRED` (Not Authorized) |
+| **`B2.1`** | Phase 3 | Forward-only Alembic migration `0002`, open precision contract pending PG16 verification (candidate: unbounded `NUMERIC` + `scale`/`total_digits`/`NaN`/`Inf` `CHECK`, `VARCHAR(66)` pre-cast text if added; `VARCHAR(72)` retired & `NUMERIC(100,36)` pre-`CHECK` rounding risk documented), `NULL` uniqueness, `ON DELETE RESTRICT` (`ADR-0011`) | `DEFERRED` (Not Authorized) |
 | **`B2.2`** | Phase 1 / 6 (`P13`) | Localhost auth/CSRF/hashing/DPAPI secret boundary (`D.7`) | `DEFERRED` (Not Authorized) |
 | **`B2.3`** | Phase 3 (`P9` / `P13`) | Append-only `audit_events` hash-chain w/ genesis & legacy cutoff rules (`ADR-0010`) | `DEFERRED` (Not Authorized) |
 | **`B2.4`** | Phase 3 / 6 | Transaction-atomic `D.6` config update API & read-only governance endpoints | `DEFERRED` (Not Authorized) |
