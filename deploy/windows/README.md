@@ -41,9 +41,9 @@
 
 ---
 
-## 3. Guided Real MT5 Read-Only Verification (15 Checks)
+## 3. Guided Real MT5 Read-Only Verification & Unified Gate B Qualification
 
-Run the harness while MT5 is open and manually signed into your confirmed Demo account:
+Run the single unified qualification entry point while MT5 is open and manually signed into your confirmed Demo account (`Algo Trading` **OFF**):
 ```powershell
 .\deploy\windows\verify_readonly_integration.ps1 `
   -TerminalPath "C:\Path\To\terminal64.exe" `
@@ -51,9 +51,12 @@ Run the harness while MT5 is open and manually signed into your confirmed Demo a
   -ExpectedServer "<CONFIRMED_SERVER_NAME>" `
   -ExpectedLogin "<CONFIRMED_DEMO_LOGIN>" `
   -TerminalId "WIN-TERM-01" `
-  -Symbol "EURUSD"
+  -Symbol "EURUSD" `
+  -VerifyApi
 ```
-Every check outputs `REAL`, `SIMULATED`, `UNKNOWN`, `STALE`, or `INVALID`, never mixes simulated and real data, and exports a redacted report to `%LOCALAPPDATA%\AFTS\reports\mt5_readonly_verification_<timestamp>.json` (account login masked to last 3 digits; zero passwords/keys).
+This runs preflight checks, executes the 15-check strict READ-ONLY MT5 harness, verifies loopback API safety invariants (starting and cleanly stopping a temporary `127.0.0.1` instance), and writes a consolidated machine-readable report matching `deploy/windows/qualification_report_schema.json` to `%LOCALAPPDATA%\AFTS\reports\qualification_report_<timestamp>.json` (account login masked to last 3 digits; zero passwords/keys).
+
+For the Persian operational and troubleshooting manual, see `deploy/windows/FA_OPERATIONAL_AND_TROUBLESHOOTING_GUIDE.md`.
 
 ---
 

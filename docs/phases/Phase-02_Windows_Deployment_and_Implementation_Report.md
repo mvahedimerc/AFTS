@@ -1,8 +1,9 @@
 # AFTS Phase 2 — Windows Deployment & Read-Only Implementation Report
 
-**Status:** `IMPLEMENTED (STRICT READ-ONLY)` — **Real Windows / MT5 / MQL5 Compiler: `NOT VERIFIED`**  
-**Gate B Status:** **`BLOCKED`** (external Windows host, broker identity reconciliation, real `BrokerCapabilityProfile`, MQL5 compilation, and GitHub CI verification pending)  
-**Non-Negotiable Safety Invariants:** `TRADING_AUTHORIZED = false`, `EXECUTION_ENABLED = false`, `PHASE_4_EXECUTION = NOT AUTHORIZED`, `DEMO_ORDER_PERMISSION = false`, `LIVE_ORDER_PERMISSION = false`.
+**Status:** `IMPLEMENTED (STRICT READ-ONLY)` — **CI Run #16 (`51865979531`, `e063bbda`): `PASS`** · **Real Windows / `Forexer` MT5 / MQL5 Compiler: `NOT_VERIFIED`**  
+**Gate B Status:** **`BLOCKED`** — Single consolidated status matrix: `docs/phases/Phase-02_Gate_B_Qualification_Matrix.md`  
+**Windows Qualification Bundle:** `deploy/windows/verify_readonly_integration.ps1` (unified entry point), `deploy/windows/qualification_report_schema.json`, `deploy/windows/FA_OPERATIONAL_AND_TROUBLESHOOTING_GUIDE.md`.  
+**Non-Negotiable Safety Invariants:** `TRADING_AUTHORIZED = false`, `EXECUTION_ENABLED = false`, `PHASE_4_EXECUTION = NOT_AUTHORIZED`, `DEMO_ORDER_PERMISSION = false`, `LIVE_ORDER_PERMISSION = false`.
 
 ---
 

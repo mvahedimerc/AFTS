@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AFTS Phase 2 Windows Read-Only Qualification Report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "timestamp_utc",
+    "intended_broker",
+    "broker_id_supplied",
+    "expected_server_supplied",
+    "expected_login_supplied",
+    "terminal_id_supplied",
+    "symbol_checked",
+    "trading_authorized",
+    "execution_enabled",
+    "phase_4_execution",
+    "demo_order_permission",
+    "live_order_permission",
+    "secrets_included",
+    "results",
+    "artifacts",
+    "gate_b_status"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "timestamp_utc": { "type": "string", "minLength": 20 },
+    "intended_broker": { "type": "string" },
+    "broker_id_supplied": { "type": "string" },
+    "expected_server_supplied": { "type": "string" },
+    "expected_login_supplied": { "enum": ["REDACTED_SUPPLIED", "NOT_CONFIGURED"] },
+    "terminal_id_supplied": { "type": "string" },
+    "symbol_checked": { "type": "string" },
+    "trading_authorized": { "const": false },
+    "execution_enabled": { "const": false },
+    "phase_4_execution": { "const": "NOT_AUTHORIZED" },
+    "demo_order_permission": { "const": false },
+    "live_order_permission": { "const": false },
+    "secrets_included": { "const": false },
+    "results": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "preflight",
+        "mt5_readonly_15_checks",
+        "api_loopback_health",
+        "metaeditor_mql5_compile",
+        "mql5_runtime_ifc07_parity"
+      ],
+      "properties": {
+        "preflight": { "enum": ["PASS", "FAIL", "NOT_VERIFIED"] },
+        "mt5_readonly_15_checks": { "enum": ["PASS", "FAIL", "NOT_VERIFIED"] },
+        "api_loopback_health": { "enum": ["PASS", "FAIL", "NOT_VERIFIED"] },
+        "metaeditor_mql5_compile": { "enum": ["PASS", "FAIL", "NOT_VERIFIED"] },
+        "mql5_runtime_ifc07_parity": { "enum": ["PASS", "FAIL", "NOT_VERIFIED"] }
+      }
+    },
+    "artifacts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["preflight_report", "mt5_verification_report", "api_health_report"],
+      "properties": {
+        "preflight_report": { "type": "string" },
+        "mt5_verification_report": { "type": "string" },
+        "api_health_report": { "type": ["string", "null"] }
+      }
+    },
+    "gate_b_status": { "enum": ["BLOCKED", "FAIL", "READY_FOR_REVIEW"] }
+  }
+}

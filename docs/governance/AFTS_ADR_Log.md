@@ -142,7 +142,7 @@
 - **Security and Financial Implications:** Prevents premature Demo/Live activation and eliminates misleading UI comfort or third-party font licensing exposure.
 
 ## ADR-0013 — Phase 2 Strict Read-Only MT5 Adapter Boundary, Lazy Loading & Broker-Neutral Contracts
-- **Status:** `ACCEPTED` (Implemented locally in Phase 2 read-only; Windows/MT5/MQL5 compiler `NOT VERIFIED`)
+- **Status:** `ACCEPTED` (CI Run #16 `PASS` on `e063bbda`; Windows/`Forexer` MT5/MQL5 compiler `NOT_VERIFIED` — see `docs/phases/Phase-02_Gate_B_Qualification_Matrix.md`)
 - **Date:** `2026-12-26`
 - **Related Roadmap Phase & Increment:** `Phase 2` (`P2-B..P2-H`, `Gate B`)
 - **Context:** Phase 2 introduces MT5 runtime discovery, a read-only MT5 adapter, `P1.5 BrokerCapabilityProfile`, `IFC-07` protocol verification, DPAPI key protection, MQL5 telemetry peer, and read-only FastAPI routes — while preserving `ADR-0009` (`core/` and `apps/` never import `MetaTrader5`, `database`, or `infrastructure`) and keeping zero order-execution capability. In addition, canonical docs reference `IFC Markets Demo` while external prompt context mentions `Forexer` (`0` occurrences in repo).

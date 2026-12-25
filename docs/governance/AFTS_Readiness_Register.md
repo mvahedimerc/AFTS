@@ -1,6 +1,6 @@
 # AFTS — Readiness Register (`ARR-001`–`ARR-020`), Workbench Audit & Owner Decisions
 
-**Last Verified:** 2026-12-26 (`B2.0` reconciled w/ reported GitHub Actions Run #11 `51853306564` / commit `627c6878b53b1ecc49571f1d4e176d674832a4b7`; remote state `NOT VERIFIED` in container. Phase 2 strict READ-ONLY software foundation implemented locally w/ `SIMULATED` doubles; `ARR-014` updated w/ Dec 26 2:43AM SHA-256; `IFC Markets Demo` vs `Forexer` discrepancy recorded under `ARR-003`/`OWN-002`; Windows/MT5/MQL5 compiler/GitHub CI/`ruff`/`mypy`/`pytest`/`alembic`/`gitleaks`/`pip-audit`/`psql` remain `NOT VERIFIED` inside container.)
+**Last Verified:** 2026-12-26 (Authoritative CI baseline: GitHub Actions **Run #16 `51865979531` ALL JOBS SUCCESS**, commit `e063bbdae31701cf75e5d970fdea356638f15348`. Phase 2 finalization & Windows Gate B qualification bundle completed locally; see `docs/phases/Phase-02_Gate_B_Qualification_Matrix.md` as single Gate B status source. Real Windows host, `Forexer` MT5 profile, MetaEditor compile, and MQL5 runtime parity remain `NOT_VERIFIED` / `BLOCKED`.)
 
 ---
 

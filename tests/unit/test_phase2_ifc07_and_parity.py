@@ -335,6 +335,38 @@ class TestIFC07ProtocolAndParity(unittest.TestCase):
             )
         self.assertEqual(idle_ctx.exception.code, IFC07ErrorCode.ERR_IDLE_TIMEOUT)
 
+        # 5b) Session TTL expiration (ERR_SESSION_EXPIRED)
+        s_ttl = _make_session(self.key)
+        s_ttl.verify_incoming(
+            _sign(self.key, seq=0, msg_type="HELLO", nonce="n-ttl-0"), now_utc=_NOW
+        )
+        later = _NOW + timedelta(seconds=3601)
+        with self.assertRaises(IFC07Error) as ttl_ctx:
+            s_ttl.verify_incoming(
+                _sign(self.key, seq=1, msg_type="HEARTBEAT", nonce="n-ttl-1", ts=later),
+                now_utc=later,
+            )
+        self.assertEqual(ttl_ctx.exception.code, IFC07ErrorCode.ERR_SESSION_EXPIRED)
+
+        # 5c) Bad handshake challenge response fails closed with ERR_AUTH_FAILED
+        s_chal = _make_session(self.key)
+        s_chal.issue_server_challenge()
+        s_chal.verify_incoming(
+            _sign(self.key, seq=0, msg_type="HELLO", nonce="n-ch-0"), now_utc=_NOW
+        )
+        with self.assertRaises(IFC07Error) as chal_ctx:
+            s_chal.verify_incoming(
+                _sign(
+                    self.key,
+                    seq=1,
+                    msg_type="CLIENT_PROOF",
+                    nonce="n-ch-1",
+                    payload={"challenge": "wrong-challenge"},
+                ),
+                now_utc=_NOW,
+            )
+        self.assertEqual(chal_ctx.exception.code, IFC07ErrorCode.ERR_AUTH_FAILED)
+
         # 6) Forbidden command injected directly via IFC07Message closes session
         s_forb = _make_session(self.key)
         forbidden_name = self.fixture["forbidden_messages"][0]

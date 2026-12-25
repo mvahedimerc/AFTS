@@ -292,6 +292,45 @@ class TestPhase2SecurityAndExecutionProhibition(unittest.TestCase):
         )
         self.assertIn("AFTS_BROKER_ID=NOT_CONFIGURED", template)
 
+        prereq_ps1 = (REPO_ROOT / "deploy" / "windows" / "check_prerequisites.ps1").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn('\\"P\\"', prereq_ps1)
+        self.assertIn("@($results | Where-Object", prereq_ps1)
+        self.assertIn("windows_clock_sync", prereq_ps1)
+        self.assertIn("readonly_safety_invariants", prereq_ps1)
+        self.assertIn("dir_acl_restricted", prereq_ps1)
+        self.assertIn("existing_api_pid", prereq_ps1)
+        self.assertIn("python_core_dependencies", prereq_ps1)
+
+        health_ps1 = (REPO_ROOT / "deploy" / "windows" / "health_check.ps1").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("SAFETY_INVARIANT_VIOLATION", health_ps1)
+        self.assertIn("ConvertFrom-Json", health_ps1)
+        self.assertIn("INVALID_PORT", health_ps1)
+
+        verify_ps1 = (
+            REPO_ROOT / "deploy" / "windows" / "verify_readonly_integration.ps1"
+        ).read_text(encoding="utf-8")
+        self.assertIn("qualification_report_", verify_ps1)
+        self.assertIn("trading_authorized = $false", verify_ps1)
+        self.assertIn("execution_enabled = $false", verify_ps1)
+        self.assertIn("stop_readonly_api.ps1", verify_ps1)
+
+        schema_path = REPO_ROOT / "deploy" / "windows" / "qualification_report_schema.json"
+        self.assertTrue(schema_path.exists())
+        guide_path = (
+            REPO_ROOT / "deploy" / "windows" / "FA_OPERATIONAL_AND_TROUBLESHOOTING_GUIDE.md"
+        )
+        self.assertTrue(guide_path.exists())
+
+        for ps_file in sorted((REPO_ROOT / "deploy" / "windows").glob("*.ps1")):
+            content = ps_file.read_text(encoding="utf-8")
+            self.assertIn("#requires -Version 5.1", content, str(ps_file))
+            self.assertIn("Set-StrictMode -Version Latest", content, str(ps_file))
+            self.assertNotIn(_UNSPECIFIED_IPV4_BIND, content, str(ps_file))
+
 
 if __name__ == "__main__":
     unittest.main()
