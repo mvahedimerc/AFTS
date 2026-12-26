@@ -1,0 +1,1270 @@
+PROJECT: AFTS — PREMIUM FINANCIAL COMMAND CENTER
+TASK: INDEPENDENT UI/UX DESIGN SYSTEM, VISUAL EXPLORATION AND INTERACTIVE PROTOTYPE
+
+ROLE:
+Act as a world-class multidisciplinary product design team:
+- Principal Product Designer
+- Senior FinTech UX Architect
+- Enterprise Dashboard Designer
+- Design Systems Engineer
+- Motion and Interaction Designer
+- Accessibility Specialist
+- RTL and Persian Typography Specialist
+- Financial Data Visualization Specialist
+
+Your task is to design an exceptionally polished, modern, premium, professional user interface for AFTS (Automated Financial Trading System).
+
+This task is strictly a UI/UX design exercise, independent from backend development and the official implementation phases.
+
+==================================================
+1. NON-NEGOTIABLE PROJECT CONSTRAINTS
+==================================================
+
+Before making changes:
+
+1. Inspect the existing frontend architecture, components, styles, routes and package dependencies.
+2. Read and respect:
+   - docs/architecture/AFTS_UI_UX_Architecture_Plan.md
+   - docs/development/AFTS_Implementation_Roadmap.md
+   - existing dashboard components and API contracts.
+3. Preserve the existing Phase 2 operational dashboard.
+4. Do not modify Python backend, MQL5, database, API contracts, security mechanisms, financial calculations, or execution permissions.
+5. Do not modify the official roadmap or change phase authorization.
+6. Do not replace working application components merely to create a visual experiment.
+7. Do not add unnecessary dependencies.
+8. Do not create a second source of truth for financial calculations.
+
+Create a separate UI/UX Design Lab, accessible through a clearly isolated development route or an equivalent isolated preview environment.
+
+The Design Lab must:
+- Be visually independent from the production dashboard.
+- Never send trading commands.
+- Never connect to MT5.
+- Never change account settings.
+- Never write to backend or database.
+- Never modify existing safety flags.
+- Never simulate a successful real broker connection.
+
+All demonstration data must carry a permanent visible label:
+"پیش‌نمایش طراحی — داده‌های نمونه و غیرواقعی"
+
+Synthetic data must be isolated from production API clients and must never be presented as real account information.
+
+All five existing safety invariants must remain unchanged:
+
+TRADING_AUTHORIZED = false
+EXECUTION_ENABLED = false
+PHASE_4_EXECUTION = NOT_AUTHORIZED
+DEMO_ORDER_PERMISSION = false
+LIVE_ORDER_PERMISSION = false
+
+No trading, order placement, modification, cancellation, or execution interface may become operational through this design exercise.
+
+==================================================
+2. DESIGN VISION
+==================================================
+
+Create a premium financial command center inspired by the visual quality of:
+
+- Institutional trading terminals
+- High-end financial analytics platforms
+- Premium wealth management applications
+- Modern enterprise intelligence dashboards
+- Professional data visualization systems
+- High-quality glassmorphism interfaces
+
+The result must feel:
+
+- Sophisticated
+- Technologically advanced
+- Trustworthy
+- Precise
+- Calm
+- Professional
+- Modern
+- Visually distinctive
+- Easy to operate for extended periods
+
+Avoid:
+- Generic admin dashboard templates
+- Excessive gradients
+- Excessive rounded cards
+- Neon overload
+- Excessive animations
+- Decorative elements that reduce information density
+- Gaming-style interfaces
+- Cryptocurrency casino aesthetics
+- Unreadable glass panels
+- Low-contrast text
+- Fake real-time indicators
+
+The design should combine:
+
+PREMIUM GLASSMORPHISM
++
+INSTITUTIONAL FINANCIAL DESIGN
++
+HIGH-END DATA VISUALIZATION
++
+PERSIAN RTL EXCELLENCE
+
+The UI must look premium without compromising financial precision.
+
+==================================================
+3. DESIGN SYSTEM — VISUAL LANGUAGE
+==================================================
+
+Create a complete reusable design system.
+
+A. Overall visual architecture
+
+Use a layered visual composition:
+
+1. Background layer:
+   - Deep navy, charcoal, or refined neutral surfaces.
+   - Extremely subtle radial gradients.
+   - Optional soft ambient lighting.
+   - Very subtle noise texture only if performance allows.
+   - Avoid distracting backgrounds behind financial data.
+
+2. Main application layer:
+   - Structured dashboard grid.
+   - Clear hierarchy.
+   - Right-side navigation in RTL mode.
+   - Consistent content margins.
+   - Predictable card dimensions.
+   - Consistent spacing.
+
+3. Glass surfaces:
+   - Semi-transparent backgrounds.
+   - backdrop-filter blur.
+   - Thin low-opacity borders.
+   - Subtle inner highlights.
+   - Restrained shadows.
+   - Carefully controlled transparency.
+
+4. Highlight layer:
+   - Focus indicators.
+   - Active navigation indicators.
+   - Important status indicators.
+   - Carefully selected accent gradients.
+
+Glassmorphism must not reduce readability.
+
+Use solid or nearly opaque surfaces for:
+- Financial tables
+- Critical alerts
+- Important numerical values
+- Security states
+- Dense data
+- Modal dialogs
+
+B. Suggested visual themes
+
+Create three complete visual themes:
+
+THEME 1 — MIDNIGHT GLASS
+Primary theme.
+
+Characteristics:
+- Deep navy background.
+- Graphite and blue-gray surfaces.
+- Subtle cyan and blue highlights.
+- Restrained violet accents.
+- Soft glass panels.
+- High contrast numerical displays.
+
+THEME 2 — ARCTIC LIGHT
+Professional light theme.
+
+Characteristics:
+- Warm white or very light gray background.
+- White and translucent surfaces.
+- Dark navy typography.
+- Restrained blue accents.
+- Fine borders.
+- Soft elevation.
+- Excellent readability.
+
+THEME 3 — OBSIDIAN PRO
+Advanced dark theme.
+
+Characteristics:
+- Near-black graphite background.
+- Dark glass panels.
+- Refined silver and blue accents.
+- Minimal visual noise.
+- Dense financial information optimized for professional users.
+
+The three themes must share identical semantic colors and interaction logic.
+
+Create a theme switcher that changes the entire application consistently.
+
+C. Color system
+
+Define semantic tokens, not arbitrary colors scattered throughout components.
+
+Suggested palette:
+
+Background:
+- Deep Navy: #07111F
+- Graphite: #101B2A
+- Elevated Surface: #172437
+
+Accent:
+- Electric Blue: #4B8DFF
+- Cyan: #48D7E8
+- Soft Violet: #8C83FF
+
+Neutral:
+- Primary Text: #F3F6FC
+- Secondary Text: #A7B3C5
+- Muted Text: #75849A
+- Border: rgba(255,255,255,0.10)
+
+Semantic states:
+- Success: restrained emerald
+- Warning: amber
+- Error: controlled red
+- Information: blue
+- Disabled: neutral gray
+
+Important:
+Green must never imply trading authorization.
+A green connection indicator must not imply permission to trade.
+Connection state, policy state and execution authorization must be displayed independently.
+
+Critical statuses:
+- NOT_AUTHORIZED
+- POLICY_COMPROMISED
+- DISCONNECTED
+- STALE
+- INVALID
+- MIRROR_ONLY
+- DEMO_ONLY
+- UNAVAILABLE
+
+These statuses must have distinguishable visual treatments.
+
+==================================================
+4. TYPOGRAPHY — PERSIAN FIRST
+==================================================
+
+Typography is a major part of the product identity.
+
+Primary language:
+Persian (fa-IR)
+
+Direction:
+RTL across the entire application.
+
+Root document:
+<html lang="fa" dir="rtl">
+
+FONT STRATEGY:
+
+Primary production target:
+Peyda
+
+Interim legally permitted fallback:
+Vazirmatn
+
+Font stack:
+"Peyda", "Vazirmatn", system-ui, sans-serif
+
+Important:
+- Never download commercial fonts from unauthorized sources.
+- Never hotlink to unofficial font CDNs.
+- Do not claim Peyda is installed or licensed unless verified.
+- If the licensed Peyda font files are unavailable, use Vazirmatn.
+- Keep font loading architecture ready for a future licensed Peyda package.
+
+Recommended typography hierarchy:
+
+1. Main page heading:
+   24–30 px
+   Weight 700
+
+2. Section heading:
+   18–22 px
+   Weight 600
+
+3. Card heading:
+   15–17 px
+   Weight 600
+
+4. Body:
+   14–15 px
+   Weight 400–500
+
+5. Supporting labels:
+   12–13 px
+
+6. Critical financial numbers:
+   24–36 px depending on context
+   Weight 600–700
+
+7. Dense table data:
+   12–14 px
+
+Use a consistent typographic scale.
+
+NUMERIC TYPOGRAPHY:
+
+Financial values must use tabular numerals.
+
+Use:
+font-variant-numeric: tabular-nums;
+
+Machine values must remain LTR:
+- Prices
+- Lot sizes
+- Currency pairs
+- Timestamps
+- SHA-256 hashes
+- Account identifiers
+- Technical codes
+- Decimal values
+- API fields
+
+Use dir="ltr", <bdi>, or equivalent isolation.
+
+Use ASCII digits for:
+- Trade-related inputs
+- Prices
+- Lot sizes
+- SL/TP
+- Financial audit fields
+- Machine-readable values
+
+Persian digits may be used for ordinary prose and non-financial presentation where unambiguous.
+
+Never allow RTL direction to reverse decimal signs, separators, symbols or timestamps.
+
+Test:
+- -0.01
+- 0.03
+- EUR/GBP
+- USD
+- 2026-12-24T12:00:00Z
+- SHA-256 strings
+
+==================================================
+5. APPLICATION INFORMATION ARCHITECTURE
+==================================================
+
+Design a coherent multi-section application.
+
+Suggested navigation:
+
+1. نمای کلی
+2. داشبورد عملکرد
+3. وضعیت حساب
+4. بازار و نمادها
+5. تحلیل و هوش مصنوعی
+6. مدیریت ریسک
+7. ماشین‌حساب مالی
+8. سبد و مواجهه معاملاتی
+9. گزارش‌ها و ممیزی
+10. سیاست‌ها و حاکمیت
+11. وضعیت سیستم
+12. تنظیمات
+
+Important:
+These are visual information architecture concepts, not authorization to implement backend functionality.
+
+Sections that do not yet have real backend support must be clearly marked:
+- در حال طراحی
+- هنوز پیاده‌سازی نشده
+- داده در دسترس نیست
+- پیش‌نمایش طراحی
+
+Never create fake functional controls for unavailable capabilities.
+
+Do not expose a working order execution interface.
+
+==================================================
+6. MAIN COMMAND CENTER DASHBOARD
+==================================================
+
+Create a sophisticated executive overview.
+
+A. Header
+
+Include:
+- AFTS logo / wordmark
+- Page title
+- Current local time
+- System date
+- Theme switcher
+- Notification center (visual prototype only)
+- User/profile placeholder clearly marked as design-only
+- Connection status
+- Application environment label
+
+Header should be elegant and compact.
+
+B. Safety bar
+
+Create a permanent safety status strip.
+
+Show all five immutable safety flags:
+
+TRADING_AUTHORIZED
+EXECUTION_ENABLED
+PHASE_4_EXECUTION
+DEMO_ORDER_PERMISSION
+LIVE_ORDER_PERMISSION
+
+Every flag must be visibly disabled or not authorized.
+
+This strip must:
+- Remain visible on desktop.
+- Be accessible on mobile.
+- Never be hidden behind a menu.
+- Never be visually confused with normal connection status.
+
+C. Executive summary cards
+
+Design premium glass cards for:
+
+- Equity
+- Balance
+- Free Margin
+- Current Exposure
+- Open Position Risk
+- Daily P&L
+- Weekly P&L
+- Monthly P&L
+
+All prototype values must be labeled synthetic.
+
+Each card should support:
+- Clear title
+- Main numerical value
+- Currency
+- Small contextual subtitle
+- Optional trend visualization
+- Data freshness indicator
+- Tooltip
+- Loading state
+- Empty state
+- Error state
+
+Do not invent financial calculations.
+
+D. Performance overview
+
+Create a large chart area with:
+- Equity curve
+- Balance curve
+- Drawdown visualization
+- Daily performance
+- Weekly performance
+- Monthly performance
+
+Include:
+- Time-range selection
+- Crosshair
+- Hover tooltip
+- Axis labels
+- Legend
+- Responsive behavior
+
+All chart data in the design preview must be synthetic and clearly labeled.
+
+Never imply historical profitability or future returns.
+
+E. Risk overview
+
+Design a visually prominent risk section:
+- Daily drawdown
+- Maximum drawdown
+- Current exposure
+- Risk budget utilization
+- Margin utilization
+- Open risk
+- Reserved risk
+- Correlation exposure
+
+Use restrained progress indicators and threshold zones.
+
+Do not display invented safety limits as actual system policy.
+
+F. Market overview
+
+Design a professional market snapshot:
+- Symbol
+- Bid
+- Ask
+- Spread
+- Market status
+- Data freshness
+- Volatility state
+- Data quality
+
+Show sample currency pairs only as synthetic examples.
+
+Stale or unavailable data must be visually obvious.
+
+G. System health
+
+Include:
+- Python engine
+- API
+- MT5 connection
+- Database
+- PolicyGuard
+- Security protocol
+- Data feed
+- Background services
+
+Show independent status for each subsystem.
+
+Never infer that the entire system is healthy merely because the API is reachable.
+
+==================================================
+7. SPECIALIZED DASHBOARDS
+==================================================
+
+Create visually distinct pages for the following areas.
+
+A. Performance Intelligence
+
+Design:
+- Equity curve
+- Return distribution
+- Drawdown curve
+- Monthly performance heatmap
+- Risk-adjusted performance cards
+- Performance attribution
+- Strategy comparison
+- Periodic reports
+
+Use professional financial chart conventions.
+
+Avoid decorative chart effects that distort scale or interpretation.
+
+B. Risk Management
+
+Design:
+- Risk budget
+- Daily loss utilization
+- Drawdown
+- Position exposure
+- Currency exposure
+- Correlation matrix
+- Margin utilization
+- Cost breakdown
+- Risk rejection history
+
+Risk values must be prominent and unambiguous.
+
+C. Market Intelligence
+
+Design:
+- Currency pair cards
+- Spread monitoring
+- Volatility
+- Liquidity quality
+- Market session
+- News/event status placeholder
+- Data quality and freshness
+- Multi-timeframe chart layouts
+
+Never create fake live prices.
+
+D. AI Research Center
+
+Design a premium AI research workspace.
+
+Visual modules:
+- Strategy analysis
+- Market regime classification
+- Model status
+- Prediction quality
+- Confidence calibration
+- Drift monitoring
+- Research experiments
+- Backtest evidence
+- Independent challenge reports
+
+AI predictions must be presented as estimates with uncertainty, not facts.
+
+Clearly distinguish:
+- Observed data
+- Model output
+- Human-approved policy
+- Hypothesis
+- Historical evidence
+
+AI must never appear to have direct execution authority.
+
+E. Audit and Governance
+
+Design:
+- Immutable event timeline
+- Evaluation digest
+- Policy version
+- SHA-256 identifiers
+- Rejection reason explorer
+- Configuration history
+- Security events
+- Qualification reports
+
+Technical values should be selectable and copyable.
+
+F. System Operations
+
+Design:
+- Service health
+- Runtime state
+- Last successful update
+- Connection history
+- Error log
+- Warning center
+- Operational readiness
+- Gate status
+
+Use clear distinctions between:
+READY
+DEGRADED
+BLOCKED
+NOT_VERIFIED
+UNAVAILABLE
+
+==================================================
+8. GLASSMORPHISM AND VISUAL EFFECTS
+==================================================
+
+This is a major visual requirement.
+
+Implement premium, restrained glass effects.
+
+A. Glass cards
+
+Use:
+- backdrop-filter: blur(...)
+- Semi-transparent backgrounds
+- Thin borders
+- Soft shadows
+- Subtle inner highlights
+- Carefully controlled transparency
+
+Suggested range:
+- Blur: 12–24 px
+- Border opacity: 8–16%
+- Surface opacity: adjusted for contrast and readability
+
+B. Ambient lighting
+
+Use subtle radial gradients behind:
+- Main dashboard header
+- Large performance chart
+- Selected KPI panels
+- Important section headings
+
+C. Hover effects
+
+Cards may have:
+- Slight elevation
+- Subtle border illumination
+- Gentle background transition
+- Small icon movement
+
+Do not use exaggerated scaling.
+
+D. Depth and layering
+
+Use consistent elevation levels:
+- Base
+- Raised
+- Floating
+- Modal
+
+E. Gradient usage
+
+Use gradients for:
+- Selected highlights
+- Decorative ambient lighting
+- Limited accent borders
+- Small visual emphasis
+
+Do not use gradients on every card or every text element.
+
+F. Visual focus
+
+The most important numerical and safety information must remain more prominent than decorative effects.
+
+G. Fallback
+
+If backdrop-filter is unsupported or expensive:
+- Use an opaque fallback surface.
+- Preserve contrast.
+- Preserve all information.
+- Never depend on blur for readability.
+
+==================================================
+9. MOTION DESIGN AND MICRO-INTERACTIONS
+==================================================
+
+Create a consistent motion language.
+
+Recommended motion:
+
+- Page transition: 160–240 ms
+- Hover: 140–180 ms
+- Tooltip: 100–150 ms
+- Modal: 180–220 ms
+- Drawer: 200–260 ms
+- Chart transitions: 200–350 ms
+
+Effects:
+- Gentle fade-in
+- Small directional slide
+- Soft hover elevation
+- Animated navigation indicator
+- Subtle status pulse only when meaningful
+- Smooth theme transition
+- Loading skeleton shimmer
+- Chart data transitions
+
+Avoid:
+- Constant motion
+- Flashing alerts
+- Excessive parallax
+- Large scaling effects
+- Motion on every dashboard element
+- Animations that delay critical information
+
+Respect:
+prefers-reduced-motion
+
+When reduced motion is enabled:
+- Disable nonessential animation.
+- Remove parallax.
+- Use instant or minimal transitions.
+- Preserve state visibility.
+
+==================================================
+10. CHARTS AND FINANCIAL DATA VISUALIZATION
+==================================================
+
+Use professional data visualization principles.
+
+Preferred visualizations:
+
+1. Equity and balance:
+   Line chart.
+
+2. Drawdown:
+   Area chart below the zero line.
+
+3. Monthly performance:
+   Calendar heatmap.
+
+4. Risk budget:
+   Progress / bullet chart.
+
+5. Currency exposure:
+   Horizontal bar chart.
+
+6. Correlation:
+   Heatmap.
+
+7. Cost breakdown:
+   Stacked bar or waterfall.
+
+8. Strategy comparison:
+   Multi-series chart.
+
+9. Market prices:
+   Candlestick chart.
+
+10. System events:
+    Timeline.
+
+Every chart must include:
+- Clear title
+- Unit
+- Time range
+- Legend
+- Axis labels
+- Tooltip
+- Empty state
+- Error state
+- Loading state
+- Data source label
+- Freshness information where applicable
+
+Do not:
+- Manipulate chart axes to exaggerate returns.
+- Hide negative performance.
+- Use color as the only way to distinguish data.
+- Show invented live market data.
+- Present model predictions as actual results.
+
+Use accessible patterns and keyboard-compatible chart alternatives where possible.
+
+==================================================
+11. TABLES AND DATA EXPLORERS
+==================================================
+
+Create premium financial tables.
+
+Features:
+- Sticky headers
+- Column alignment
+- Sortable columns
+- Search
+- Filters
+- Pagination
+- Column visibility
+- Responsive overflow
+- Copy values
+- Export preview
+- Empty state
+- Loading skeleton
+- Error state
+
+For numerical columns:
+- Right-aligned or consistently aligned according to RTL layout.
+- Tabular numerals.
+- Fixed decimal formatting.
+- Consistent currency placement.
+- No automatic floating-point conversions.
+
+For technical fields:
+- LTR display.
+- Monospace font.
+- Copy button.
+- Truncation only when the full value remains accessible.
+
+Mobile:
+Use carefully designed responsive tables or compact record cards.
+Never silently remove critical financial columns.
+
+==================================================
+12. INTERACTION AND COMPONENT LIBRARY
+==================================================
+
+Build reusable components:
+
+- AppShell
+- RightSidebar
+- MobileNavigationDrawer
+- TopBar
+- SafetyBar
+- StatusBadge
+- GlassCard
+- KPIStatCard
+- ChartCard
+- DataTable
+- FilterBar
+- SearchField
+- DateRangeSelector
+- ThemeSwitcher
+- NotificationPanel
+- Tooltip
+- Modal
+- ConfirmationDialog
+- EmptyState
+- ErrorState
+- LoadingSkeleton
+- DataFreshnessIndicator
+- ConnectionStatus
+- RiskIndicator
+- AuditTimeline
+- MetricComparison
+- CopyableTechnicalValue
+- ResponsiveChartContainer
+
+Components must have consistent:
+- Spacing
+- Typography
+- Border radius
+- Elevation
+- Focus behavior
+- Hover behavior
+- Disabled state
+- Loading state
+
+Create reusable design tokens for all colors, spacing, radii, shadows, typography and motion.
+
+Avoid duplicated one-off styles.
+
+==================================================
+13. RESPONSIVE DESIGN
+==================================================
+
+Support at least:
+
+Mobile:
+390 × 844
+
+Large mobile:
+430 × 932
+
+Tablet:
+768 × 1024
+
+Laptop:
+1366 × 768
+
+Desktop:
+1440 × 900
+
+Large desktop:
+1920 × 1080
+
+Requirements:
+
+Desktop:
+- Full right-side navigation.
+- Multi-column dashboard.
+- High information density.
+- Large chart workspace.
+
+Tablet:
+- Collapsible navigation.
+- Adaptive card grid.
+- Simplified chart arrangement.
+
+Mobile:
+- Right-side drawer.
+- Single-column layout.
+- Important KPIs first.
+- Horizontally scrollable chart controls.
+- Compact but readable cards.
+- No horizontal page overflow.
+- Persistent visibility of safety status.
+
+Use CSS logical properties:
+- margin-inline
+- padding-inline
+- inset-inline
+- text-align: start/end
+
+Prefer logical Tailwind utilities:
+- ms-*
+- me-*
+- ps-*
+- pe-*
+- text-start
+- text-end
+
+Avoid hard-coded left/right assumptions.
+
+==================================================
+14. ACCESSIBILITY AND USABILITY
+==================================================
+
+Target WCAG 2.2 AA.
+
+Implement:
+- Sufficient contrast.
+- Keyboard navigation.
+- Visible focus indicators.
+- Semantic HTML.
+- ARIA labels where needed.
+- Accessible dialogs.
+- Accessible tooltips.
+- Screen-reader-friendly status announcements.
+- Proper heading hierarchy.
+- Reduced-motion support.
+- Touch targets preferably 44 × 44 px.
+- Clear error messages.
+- No color-only status encoding.
+
+Critical warnings must be announced appropriately.
+
+Do not use decorative animation to communicate an important state.
+
+==================================================
+15. FINANCIAL SAFETY UX
+==================================================
+
+This is an especially important requirement.
+
+The application handles capital, financial risk and potentially automated trading.
+
+The design must prevent ambiguity.
+
+Separate these concepts:
+
+1. MT5 connection state
+2. Account binding state
+3. Broker capability validity
+4. Market data freshness
+5. PolicyGuard state
+6. Operational readiness
+7. Trading authorization
+8. Execution permission
+
+Never combine them into one green "Connected" badge.
+
+Use clear status vocabulary:
+
+CONNECTED
+DISCONNECTED
+STALE
+INVALID
+VERIFIED
+NOT_VERIFIED
+BLOCKED
+NOT_AUTHORIZED
+POLICY_COMPROMISED
+MIRROR_ONLY
+UNAVAILABLE
+
+Never show:
+- "Ready to Trade" when execution is unauthorized.
+- Fake profit notifications.
+- Fake successful orders.
+- Fake broker connection.
+- Fake account balances as real data.
+- Fake AI confidence as certainty.
+- A green execution button.
+
+The visual prototype must not include functional trading actions.
+
+==================================================
+16. SETTINGS AND PERSONALIZATION
+==================================================
+
+Design a complete settings experience.
+
+Include:
+
+- Theme
+- Language
+- Typography
+- Number formatting
+- Date and time formatting
+- Dashboard layout preferences
+- Compact / comfortable density
+- Chart preferences
+- Notification preferences
+- Accessibility
+- Application information
+
+Language:
+Persian default.
+
+Number format:
+- ASCII financial values.
+- Optional Persian digits for ordinary text.
+
+Theme:
+- Midnight Glass
+- Arctic Light
+- Obsidian Pro
+
+Persist only local design preferences if needed.
+Never store financial credentials or sensitive account information in browser storage.
+
+==================================================
+17. PERFORMANCE AND TECHNICAL QUALITY
+==================================================
+
+The design must be production-quality in its architecture, even though it is an isolated prototype.
+
+Requirements:
+
+- Reuse existing frontend stack.
+- Avoid unnecessary dependencies.
+- Avoid large animation libraries unless justified.
+- Avoid excessive backdrop filters.
+- Lazy-load nonessential visual modules.
+- Prevent layout shifts.
+- Avoid unnecessary rerenders.
+- Preserve responsive performance.
+- Ensure charts remain usable on mobile.
+- Provide accessible fallbacks.
+- Avoid browser console errors.
+
+Suggested quality targets:
+- Lighthouse Performance: 90+
+- Accessibility: 95+
+- Best Practices: 95+
+- SEO: appropriate for a private application; do not optimize at the expense of security.
+
+These are targets to measure, not claims to fabricate.
+
+==================================================
+18. DESIGN LAB DELIVERABLES
+==================================================
+
+Create the following deliverables:
+
+A. Design System
+- Color tokens
+- Typography system
+- Spacing scale
+- Border radius scale
+- Shadow system
+- Glass surface variants
+- Motion tokens
+- Semantic state tokens
+
+B. Theme Showcase
+- Midnight Glass
+- Arctic Light
+- Obsidian Pro
+
+C. Main Dashboard Prototype
+- Full RTL layout
+- Premium header
+- Right navigation
+- Safety bar
+- KPI cards
+- Performance chart
+- Risk overview
+- Market snapshot
+- System health
+
+D. Specialized Views
+- Performance Intelligence
+- Risk Management
+- Market Intelligence
+- AI Research Center
+- Audit and Governance
+- System Operations
+- Settings
+
+E. Component Showcase
+Create a page that demonstrates all reusable components and their states.
+
+F. Responsive Showcase
+Provide working responsive layouts for:
+- 390px
+- 768px
+- 1440px
+- 1920px
+
+G. Interaction Showcase
+Demonstrate:
+- Theme switching
+- Navigation
+- Collapsible sidebar
+- Tooltips
+- Modals
+- Filters
+- Table sorting
+- Chart hover
+- Date-range selection
+- Responsive drawer
+- Loading and error states
+
+H. Visual documentation
+Create:
+- Design system documentation
+- Component usage guidelines
+- Interaction guidelines
+- Responsive behavior documentation
+- Typography and RTL rules
+- Financial safety UX rules
+
+==================================================
+19. REQUIRED QUALITY REVIEW
+==================================================
+
+After implementation, perform a systematic review.
+
+Check:
+
+1. Is the Persian typography visually balanced?
+2. Is the RTL direction correct in every component?
+3. Are numbers and technical strings correctly isolated as LTR?
+4. Is glassmorphism readable?
+5. Are critical financial values immediately visible?
+6. Is the dashboard too visually dense?
+7. Are colors semantically consistent?
+8. Are safety states unmistakable?
+9. Are charts understandable without relying on color alone?
+10. Does mobile layout work without horizontal overflow?
+11. Does reduced-motion mode work?
+12. Are all controls keyboard accessible?
+13. Are empty/loading/error states implemented?
+14. Is synthetic data clearly labeled?
+15. Has any production API or safety behavior been modified?
+16. Are there any fake claims of real connectivity or trading readiness?
+
+Perform actual browser-based visual inspection if browser preview is available.
+
+Do not claim visual verification based only on TypeScript compilation, SSR or a successful production build.
+
+Capture and inspect screenshots at:
+- 390px
+- 768px
+- 1440px
+- 1920px
+
+Fix visual defects before finalizing.
+
+==================================================
+20. STRICT SCOPE BOUNDARIES
+==================================================
+
+This task does not authorize:
+
+- Phase 3 development
+- Phase 4 development
+- Any order execution
+- Demo or Live trading
+- Backend refactoring
+- Database migrations
+- API contract changes
+- MT5 connection changes
+- Security policy changes
+- Changes to financial calculations
+- Changes to safety flags
+- Replacement of the Phase 2 operational dashboard
+- Deployment to production
+
+The Design Lab must remain isolated.
+
+Do not turn this task into an endless audit cycle.
+
+Make the design decisions independently using professional judgment.
+Do not repeatedly ask the user to select minor visual parameters.
+Use the best professional defaults.
+
+==================================================
+21. FINAL REPORT
+==================================================
+
+At completion provide a structured report:
+
+1. Design vision implemented
+2. Files created
+3. Files modified
+4. Existing components preserved
+5. Themes implemented
+6. Font status and licensing status
+7. RTL and typography verification
+8. Responsive verification
+9. Accessibility verification
+10. Browser screenshot verification
+11. Performance measurements
+12. Dependencies added
+13. Confirmation that backend was untouched
+14. Confirmation that safety flags remain unchanged
+15. Known limitations
+16. Recommended next design refinements
+
+Use these statuses:
+PASS
+FAIL
+NOT VERIFIED
+DEFERRED
+
+Do not claim success for anything not actually tested.
+
+FINAL OBJECTIVE:
+
+Deliver a visually exceptional, premium, modern and professional Persian RTL financial command center.
+
+The design should feel like a sophisticated institutional financial platform, with elegant glassmorphism, refined lighting, beautiful typography, precise financial data presentation, excellent information hierarchy and fluid micro-interactions.
+
+It must be beautiful, but above all trustworthy, readable, fast, accessible and safe.
