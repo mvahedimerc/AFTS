@@ -5,9 +5,9 @@ interface SafetyBarProps {
   snapshot: DashboardSnapshot | null;
 }
 
-interface FlagState {
-  key: string;
-  value: string;
+interface SafetyFlagItem {
+  flagName: string;
+  displayValue: string;
   violated: boolean;
 }
 
@@ -37,32 +37,32 @@ export function SafetyBar({ snapshot }: SafetyBarProps) {
       ? snapshot.mt5Status.data
       : null;
 
-  const flags: FlagState[] = [
+  const flags: SafetyFlagItem[] = [
     {
-      key: 'TRADING_AUTHORIZED',
-      value: String(mt5Data?.trading_authorized ?? false),
+      flagName: 'TRADING_AUTHORIZED',
+      displayValue: String(mt5Data?.trading_authorized ?? false),
       violated: mt5Data?.trading_authorized === true,
     },
     {
-      key: 'EXECUTION_ENABLED',
-      value: String(mt5Data?.execution_enabled ?? false),
+      flagName: 'EXECUTION_ENABLED',
+      displayValue: String(mt5Data?.execution_enabled ?? false),
       violated: mt5Data?.execution_enabled === true,
     },
     {
-      key: 'PHASE_4_EXECUTION',
-      value: mt5Data?.phase_4_execution ?? 'NOT_AUTHORIZED',
+      flagName: 'PHASE_4_EXECUTION',
+      displayValue: mt5Data?.phase_4_execution ?? 'NOT_AUTHORIZED',
       violated:
         mt5Data?.phase_4_execution !== undefined &&
         mt5Data.phase_4_execution !== 'NOT_AUTHORIZED',
     },
     {
-      key: 'DEMO_ORDER_PERMISSION',
-      value: String(mt5Data?.demo_order_permission ?? false),
+      flagName: 'DEMO_ORDER_PERMISSION',
+      displayValue: String(mt5Data?.demo_order_permission ?? false),
       violated: mt5Data?.demo_order_permission === true,
     },
     {
-      key: 'LIVE_ORDER_PERMISSION',
-      value: String(mt5Data?.live_order_permission ?? false),
+      flagName: 'LIVE_ORDER_PERMISSION',
+      displayValue: String(mt5Data?.live_order_permission ?? false),
       violated: mt5Data?.live_order_permission === true,
     },
   ];
@@ -95,14 +95,14 @@ export function SafetyBar({ snapshot }: SafetyBarProps) {
           className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] tabular-nums"
         >
           {flags.map((f, idx) => (
-            <span key={f.key} className="inline-flex items-center gap-1">
-              <span className="text-slate-500">{f.key}=</span>
+            <span key={f.flagName} className="inline-flex items-center gap-1">
+              <span className="text-slate-500">{f.flagName}=</span>
               <span
                 className={
                   f.violated ? 'font-bold text-red-700' : 'font-semibold text-slate-900'
                 }
               >
-                {f.value}
+                {f.displayValue}
               </span>
               {idx < flags.length - 1 && (
                 <span className="ms-2 text-slate-300" aria-hidden="true">

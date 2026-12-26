@@ -20,11 +20,36 @@ export function SecuritySection({ baseUrl, snapshot }: SecuritySectionProps) {
     profileRes?.kind === 'fail_closed' && profileRes.code === 'PROFILE_BINDING_MISMATCH';
 
   const safetyRows = [
-    { key: 'TRADING_AUTHORIZED', expected: 'false', actual: String(mt5Data?.trading_authorized ?? false), ok: mt5Data?.trading_authorized !== true },
-    { key: 'EXECUTION_ENABLED', expected: 'false', actual: String(mt5Data?.execution_enabled ?? false), ok: mt5Data?.execution_enabled !== true },
-    { key: 'PHASE_4_EXECUTION', expected: 'NOT_AUTHORIZED', actual: mt5Data?.phase_4_execution ?? 'NOT_AUTHORIZED', ok: !mt5Data?.phase_4_execution || mt5Data.phase_4_execution === 'NOT_AUTHORIZED' },
-    { key: 'DEMO_ORDER_PERMISSION', expected: 'false', actual: String(mt5Data?.demo_order_permission ?? false), ok: mt5Data?.demo_order_permission !== true },
-    { key: 'LIVE_ORDER_PERMISSION', expected: 'false', actual: String(mt5Data?.live_order_permission ?? false), ok: mt5Data?.live_order_permission !== true },
+    {
+      flagName: 'TRADING_AUTHORIZED',
+      expectedValue: 'false',
+      observedValue: String(mt5Data?.trading_authorized ?? false),
+      isCompliant: mt5Data?.trading_authorized !== true,
+    },
+    {
+      flagName: 'EXECUTION_ENABLED',
+      expectedValue: 'false',
+      observedValue: String(mt5Data?.execution_enabled ?? false),
+      isCompliant: mt5Data?.execution_enabled !== true,
+    },
+    {
+      flagName: 'PHASE_4_EXECUTION',
+      expectedValue: 'NOT_AUTHORIZED',
+      observedValue: mt5Data?.phase_4_execution ?? 'NOT_AUTHORIZED',
+      isCompliant: !mt5Data?.phase_4_execution || mt5Data.phase_4_execution === 'NOT_AUTHORIZED',
+    },
+    {
+      flagName: 'DEMO_ORDER_PERMISSION',
+      expectedValue: 'false',
+      observedValue: String(mt5Data?.demo_order_permission ?? false),
+      isCompliant: mt5Data?.demo_order_permission !== true,
+    },
+    {
+      flagName: 'LIVE_ORDER_PERMISSION',
+      expectedValue: 'false',
+      observedValue: String(mt5Data?.live_order_permission ?? false),
+      isCompliant: mt5Data?.live_order_permission !== true,
+    },
   ];
 
   return (
@@ -63,20 +88,20 @@ export function SecuritySection({ baseUrl, snapshot }: SecuritySectionProps) {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {safetyRows.map((row) => (
-                <tr key={row.key}>
+                <tr key={row.flagName}>
                   <td dir="ltr" className="px-3 py-2.5 font-mono font-medium text-slate-900">
-                    {row.key}
+                    {row.flagName}
                   </td>
                   <td dir="ltr" className="px-3 py-2.5 font-mono text-slate-600">
-                    {row.expected}
+                    {row.expectedValue}
                   </td>
                   <td dir="ltr" className="px-3 py-2.5 font-mono text-slate-900">
-                    {row.actual}
+                    {row.observedValue}
                   </td>
                   <td className="px-3 py-2.5">
                     <StatusLabel
-                      label={row.ok ? 'ایمن (منطبق)' : 'نقض سیاست!'}
-                      tone={row.ok ? 'ok' : 'error'}
+                      label={row.isCompliant ? 'ایمن (منطبق)' : 'نقض سیاست!'}
+                      tone={row.isCompliant ? 'ok' : 'error'}
                     />
                   </td>
                 </tr>
