@@ -399,6 +399,22 @@ class TestIFC07ProtocolAndParity(unittest.TestCase):
         )
         self.assertIsNone(banned_pattern.search(header))
 
+    def test_mql5_parity_script_covers_fixture_vectors(self) -> None:
+        script_path = REPO_ROOT / "mql5" / "Scripts" / "AFTS_IFC07_Parity_Test.mq5"
+        script = script_path.read_text(encoding="utf-8")
+        self.assertIn("#include <AFTS_IFC07_ReadOnly.mqh>", script)
+        for msg_type in self.fixture["allowlist_messages"]:
+            self.assertIn(f'"{msg_type}"', script)
+        for forbidden in self.fixture["forbidden_messages"]:
+            self.assertIn(f'"{forbidden}"', script)
+        for fid in (
+            "FRAME-01-BE-TINY",
+            "FRAME-02-ZERO-LEN",
+            "FRAME-03-OVERSIZED",
+            "FRAME-04-TRUNCATED-HDR",
+        ):
+            self.assertIn(fid, script)
+
 
 if __name__ == "__main__":
     unittest.main()

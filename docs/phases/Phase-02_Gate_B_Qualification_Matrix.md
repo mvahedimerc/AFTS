@@ -1,6 +1,6 @@
 # AFTS Phase 2 — Consolidated Gate B Qualification Matrix
 
-**Authoritative Baseline:** GitHub `main` commit `e063bbdae31701cf75e5d970fdea356638f15348` · CI **Run #16 (`ALL JOBS SUCCESS`)**: `https://github.com/mvahedimerc/AFTS/actions/runs/51865979531`  
+**Authoritative Baseline:** GitHub `main` commit `701fd3d488a363d80869d1e84d6e3961503411be` · CI **Run #22 (`ALL PASS`, owner-confirmed)**  
 **Intended Target Broker:** **`Forexer`** (unverified; historical `IFC Markets Demo` reference superseded — do **not** auto-connect; actual server/login/currency/leverage/symbol specs remain **`NOT_CONFIGURED`** until verified on the real Windows terminal).  
 **Gate B Decision:** **`BLOCKED`** (all software and CI layers pass; external Windows host, MetaEditor compile, MQL5 runtime parity, and real `Forexer` MT5 evidence remain outstanding).  
 **Status Taxonomy:** `PASS` | `FAIL` | `NOT_VERIFIED` | `BLOCKED` | `NOT_APPLICABLE`  
@@ -20,9 +20,9 @@
 | `GB-C06` | Read-only application service & 10 strict `GET`-only FastAPI routes (fail-closed `503`/`400`) | `apps/application/read_only_mt5_service.py`, `apps/api/mt5_routes.py`, `apps/api/main.py` | `PASS` |
 | `GB-C07` | Non-Windows DPAPI fail-closed behavior (zero plaintext fallback, min 32-byte key check) | `infrastructure/security/dpapi.py`, `test_phase2_security_guards.py` | `PASS` |
 | `GB-C08` | Windows deployment scripts (`check_prerequisites.ps1`, `start_readonly_api.ps1`, `stop_readonly_api.ps1`, `health_check.ps1`, `verify_readonly_integration.ps1`) PS 5.1 static safety, PID ownership, ACL, fail-closed env, invariant check | `deploy/windows/*.ps1`, `test_phase2_security_guards.py` | `PASS` |
-| `GB-C09` | 15-check harness covers `PASS`, `STALE`, `INVALID`, binding mismatch `FAIL`, missing account `FAIL`, incomplete spec `WARN`, login redaction (`***<last3>`) | `deploy/windows/verify_mt5_readonly.py`, `test_phase2_verify_harness.py` | `PASS` |
-| `GB-C10` | MQL5 static zero-execution scan & contract constant/allowlist/error-code parity with Python header | `mql5/`, `test_phase2_ifc07_and_parity.py` | `PASS` |
-| `GB-C11` | Unified qualification JSON schema + Persian operational & troubleshooting guide | `deploy/windows/qualification_report_schema.json`, `FA_OPERATIONAL_AND_TROUBLESHOOTING_GUIDE.md` | `PASS` |
+| `GB-C09` | 15-check harness covers `PASS`, `STALE`, `INVALID` (fail-closed step 8), `symbol_spec` capture, redacted `profile_summary`, binding mismatch `FAIL`, missing account `FAIL`, incomplete spec `WARN`, login redaction (`***<last3>`) | `deploy/windows/verify_mt5_readonly.py`, `test_phase2_verify_harness.py` | `PASS` |
+| `GB-C10` | MQL5 static zero-execution scan & contract constant/allowlist/error-code parity + standalone MT5 on-terminal parity script (`AFTS_IFC07_Parity_Test.mq5`, uncompiled on Linux) | `mql5/`, `test_phase2_ifc07_and_parity.py` | `PASS` |
+| `GB-C11` | Unified qualification JSON schema, offline report validator (`validate_qualification_report.py`), + Persian operational & troubleshooting guide | `deploy/windows/qualification_report_schema.json`, `deploy/windows/validate_qualification_report.py`, `FA_OPERATIONAL_AND_TROUBLESHOOTING_GUIDE.md` | `PASS` |
 | `GB-C12` | Architecture import-boundary AST guards & cycle detection (`D.5` / `ADR-0009`) | `tests/unit/test_arch_boundaries.py` | `PASS` |
 
 ---

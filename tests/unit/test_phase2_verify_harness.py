@@ -103,8 +103,122 @@ class TestVerifyMT5ReadOnlyHarness(unittest.TestCase):
             clock=lambda: _BASE_NOW,
         )
         step8 = next(c for c in report["checks"] if c["step"] == 8)
+        self.assertEqual(step8["status"], "FAIL")
+        self.assertEqual(step8["source"], "INVALID")
         self.assertIn("validity=INVALID", step8["detail"])
+        self.assertEqual(report["overall_status"], "FAIL")
         self.assertFalse(report["execution_enabled"])
+
+    def test_symbol_spec_and_redacted_profile_summary_captured_without_raw_login(self) -> None:
+        report = run_verification(
+            broker_id="Forexer",
+            expected_server="SIMULATED-DEMO-SERVER",
+            expected_login="987654",
+            expected_terminal_id="TERM-SIM-01",
+            symbol="EURUSD",
+            mt5_client=_FakeMT5ReadOnlyClient(login=987654, tick_age_seconds=2),
+            clock=lambda: _BASE_NOW,
+        )
+        step7 = next(c for c in report["checks"] if c["step"] == 7)
+        step12 = next(c for c in report["checks"] if c["step"] == 12)
+        self.assertEqual(step7["data"]["field_count"], 27)
+        self.assertEqual(step7["data"]["symbol_spec"]["symbol"], "EURUSD")
+        summary = step12["data"]["profile_summary"]
+        self.assertEqual(summary["account_id_redacted"], "***654")
+        self.assertEqual(summary["symbol_count"], summary["complete_symbol_count"])
+        serialized = json.dumps(report)
+        self.assertNotIn('"987654"', serialized)
+
+    def test_validate_qualification_report_enforces_schema_safety_and_honesty(self) -> None:
+        from deploy.windows.validate_qualification_report import validate_qualification_bundle
+
+        base_qual: dict[str, object] = {
+            "schema_version": "1.0.0",
+            "timestamp_utc": "2026-12-26T12:00:00Z",
+            "intended_broker": "Forexer",
+            "broker_id_supplied": "Forexer",
+            "expected_server_supplied": "SIMULATED-DEMO-SERVER",
+            "expected_login_supplied": "REDACTED_SUPPLIED",
+            "terminal_id_supplied": "TERM-01",
+            "symbol_checked": "EURUSD",
+            "trading_authorized": False,
+            "execution_enabled": False,
+            "phase_4_execution": "NOT_AUTHORIZED",
+            "demo_order_permission": False,
+            "live_order_permission": False,
+            "secrets_included": False,
+            "results": {
+                "preflight": "PASS",
+                "mt5_readonly_15_checks": "PASS",
+                "api_loopback_health": "PASS",
+                "metaeditor_mql5_compile": "NOT_VERIFIED",
+                "mql5_runtime_ifc07_parity": "NOT_VERIFIED",
+            },
+            "artifacts": {
+                "preflight_report": "prereq.json",
+                "mt5_verification_report": "mt5.json",
+                "api_health_report": "health.json",
+            },
+            "gate_b_status": "BLOCKED",
+        }
+        sim_mt5 = run_verification(
+            broker_id="Forexer",
+            expected_server="SIMULATED-DEMO-SERVER",
+            expected_login="123456",
+            expected_terminal_id="TERM-01",
+            symbol="EURUSD",
+            mt5_client=_FakeMT5ReadOnlyClient(login=123456, tick_age_seconds=2),
+            clock=lambda: _BASE_NOW,
+        )
+        res_blocked = validate_qualification_bundle(base_qual, sim_mt5, forbidden_login="123456")
+        self.assertTrue(res_blocked["valid_schema"])
+        self.assertEqual(res_blocked["verdict"], "BLOCKED")
+
+        # Tampered safety flag fails immediately
+        tampered = {**base_qual, "trading_authorized": True}
+        res_bad = validate_qualification_bundle(tampered)
+        self.assertFalse(res_bad["valid_schema"])
+        self.assertEqual(res_bad["verdict"], "FAIL")
+
+        # Mixed REAL + SIMULATED sources fail immediately
+        mixed_mt5 = {
+            **sim_mt5,
+            "run_mode": "REAL_MT5_PROBE",
+            "checks": [
+                {**c, "source": "REAL"} if i == 0 else c
+                for i, c in enumerate(sim_mt5["checks"])
+            ],
+        }
+        res_mixed = validate_qualification_bundle(base_qual, mixed_mt5)
+        self.assertEqual(res_mixed["verdict"], "FAIL")
+
+        # Leaked raw login fails immediately
+        res_leak = validate_qualification_bundle(
+            {**base_qual, "expected_server_supplied": "leak-123456"},
+            forbidden_login="123456",
+        )
+        self.assertEqual(res_leak["verdict"], "FAIL")
+
+        # Complete real-mode bundle reaches READY_FOR_GATE_B_SIGN_OFF
+        all_pass_qual = {
+            **base_qual,
+            "results": {
+                "preflight": "PASS",
+                "mt5_readonly_15_checks": "PASS",
+                "api_loopback_health": "PASS",
+                "metaeditor_mql5_compile": "PASS",
+                "mql5_runtime_ifc07_parity": "PASS",
+            },
+            "gate_b_status": "READY_FOR_REVIEW",
+        }
+        real_mt5 = {
+            **sim_mt5,
+            "run_mode": "REAL_MT5_PROBE",
+            "checks": [{**c, "source": "REAL"} for c in sim_mt5["checks"]],
+        }
+        res_ready = validate_qualification_bundle(all_pass_qual, real_mt5, forbidden_login="123456")
+        self.assertTrue(res_ready["valid_schema"])
+        self.assertEqual(res_ready["verdict"], "READY_FOR_GATE_B_SIGN_OFF")
 
 
 if __name__ == "__main__":

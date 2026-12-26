@@ -25,6 +25,7 @@ from typing import Any, Literal
 from core.broker.models import (
     DEFAULT_QUOTE_MAX_AGE_SECONDS,
     DataSourceStatus,
+    DataValidityStatus,
     FreshnessStatus,
     MT5ReadOnlyError,
     ReadinessState,
@@ -258,6 +259,7 @@ def run_verification(
                 "field_count": len(spec.to_dict()),
                 "missing_essential_fields": missing,
                 "validity": sym_env.validity.value,
+                "symbol_spec": spec.to_dict(),
             },
         )
     except MT5ReadOnlyError as exc:
@@ -283,17 +285,25 @@ def run_verification(
                 else tick_src
             )
         )
+        quote_invalid = tick.envelope.validity == DataValidityStatus.INVALID
+        quote_step_status: Literal["PASS", "FAIL"] = (
+            "PASS"
+            if (tick.bid is not None and tick.ask is not None and not quote_invalid)
+            else "FAIL"
+        )
+        quote_step_source: SourceLabel = "INVALID" if quote_invalid else tick_src
         _record(
             results,
             step=8,
             name="current_quotes_read",
-            status="PASS" if tick.bid is not None and tick.ask is not None else "FAIL",
-            source=tick_src,
+            status=quote_step_status,
+            source=quote_step_source,
             detail=f"symbol={tick.symbol}, validity={tick.envelope.validity.value}",
             data={
                 "symbol": tick.symbol,
                 "bid": str(tick.bid) if tick.bid is not None else None,
                 "ask": str(tick.ask) if tick.ask is not None else None,
+                "validity": tick.envelope.validity.value,
             },
         )
         _record(
@@ -395,6 +405,7 @@ def run_verification(
     try:
         profile = adapter.capture_broker_profile("p1.5-gate-b-verify")
         p_src = _source_label(profile.source_status)
+        missing_by_sym = profile.missing_essential_by_symbol()
         _record(
             results,
             step=12,
@@ -403,8 +414,27 @@ def run_verification(
             source=p_src,
             detail=(
                 f"symbols={len(profile.symbols)}, is_complete={profile.is_complete()}, "
-                f"missing={len(profile.missing_essential_by_symbol())}"
+                f"missing={len(missing_by_sym)}"
             ),
+            data={
+                "profile_summary": {
+                    "broker_id": profile.broker_id,
+                    "broker_company": profile.broker_company,
+                    "broker_server": profile.broker_server,
+                    "account_id_redacted": _redact_account_login(profile.account_id),
+                    "account_currency": profile.account_currency,
+                    "account_type": profile.account_type,
+                    "terminal_id": profile.terminal_id,
+                    "profile_version": profile.profile_version,
+                    "source_status": profile.source_status.value,
+                    "symbol_count": len(profile.symbols),
+                    "complete_symbol_count": len(profile.symbols) - len(missing_by_sym),
+                    "is_complete": profile.is_complete(),
+                    "missing_essential_by_symbol": {
+                        k: list(v) for k, v in missing_by_sym.items()
+                    },
+                }
+            },
         )
         ser_a = serialize_broker_profile(profile)
         ser_b = serialize_broker_profile(profile)
