@@ -145,6 +145,19 @@ export function DesignLabApp({
     return () => window.clearInterval(id);
   }, []);
 
+  useEffect(() => {
+    if (!mobileMenuOpen && !notifOpen && !profileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileMenuOpen(false);
+        setNotifOpen(false);
+        setProfileOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen, notifOpen, profileOpen]);
+
   const updatePrefs = (patch: Partial<DesignLabPreferences>) => {
     setPrefs((prev) => {
       const next = { ...prev, ...patch };
@@ -248,6 +261,7 @@ export function DesignLabApp({
                   key={item.id}
                   type="button"
                   onClick={() => handleSelectView(item.id)}
+                  aria-current={active ? 'page' : undefined}
                   title={prefs.sidebarCollapsed ? item.labelFa : undefined}
                   className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-start text-xs font-medium transition-colors"
                   style={{
@@ -325,6 +339,7 @@ export function DesignLabApp({
                       key={item.id}
                       type="button"
                       onClick={() => handleSelectView(item.id)}
+                      aria-current={active ? 'page' : undefined}
                       className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-start text-xs font-medium"
                       style={{
                         backgroundColor: active ? 'var(--dl-accent-soft)' : 'transparent',
@@ -365,6 +380,7 @@ export function DesignLabApp({
                   type="button"
                   onClick={() => setMobileMenuOpen(true)}
                   aria-label="باز کردن منو"
+                  aria-expanded={mobileMenuOpen}
                   className="rounded-lg border p-2 lg:hidden"
                   style={{ borderColor: 'var(--dl-border)', color: 'var(--dl-text-primary)' }}
                 >
@@ -408,6 +424,7 @@ export function DesignLabApp({
                       setProfileOpen(false);
                     }}
                     aria-label="اعلان‌های پیش‌نمایش"
+                    aria-expanded={notifOpen}
                     className="rounded-lg border p-2"
                     style={{ borderColor: 'var(--dl-border)', color: 'var(--dl-text-secondary)' }}
                   >
@@ -434,6 +451,7 @@ export function DesignLabApp({
                       setNotifOpen(false);
                     }}
                     aria-label="پروفایل پیش‌نمایش طراحی"
+                    aria-expanded={profileOpen}
                     className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs"
                     style={{ borderColor: 'var(--dl-border)', color: 'var(--dl-text-primary)' }}
                   >

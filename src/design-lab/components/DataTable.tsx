@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowUpDown, Columns3, Download, Search } from 'lucide-react';
 import { EmptyState, ErrorState, LoadingSkeleton } from './Primitives';
 import type { ViewDemoState } from '../types';
@@ -36,6 +36,15 @@ export function DataTable<T extends { id: string }>({
   const [hiddenCols, setHiddenCols] = useState<Record<string, boolean>>({});
   const [showColMenu, setShowColMenu] = useState(false);
   const [exportNotice, setExportNotice] = useState(false);
+
+  useEffect(() => {
+    if (!showColMenu) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowColMenu(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showColMenu]);
 
   const visibleCols = useMemo(
     () => columns.filter((c) => !hiddenCols[c.id]),
@@ -129,6 +138,7 @@ export function DataTable<T extends { id: string }>({
             <button
               type="button"
               onClick={() => setShowColMenu((v) => !v)}
+              aria-expanded={showColMenu}
               className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium"
               style={{ borderColor: 'var(--dl-border)', color: 'var(--dl-text-secondary)' }}
             >

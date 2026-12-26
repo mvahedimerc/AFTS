@@ -91,7 +91,7 @@
   --dl-accent-soft: rgba(75, 141, 255, 0.16);
   --dl-accent-cyan: #48d7e8;
   --dl-accent-violet: #8c83ff;
-  --dl-accent-ink: #ffffff;
+  --dl-accent-ink: #07111f;
   --dl-ok: #34d399;
   --dl-ok-soft: rgba(52, 211, 153, 0.14);
   --dl-warn: #fbbf24;
@@ -255,6 +255,11 @@
 
 .dl-row-hover:hover {
   background-color: var(--dl-surface-hover);
+}
+
+.dl-root .divide-y > :not(:first-child),
+.dl-root .divide-y > :not(:last-child) {
+  border-color: var(--dl-border);
 }
 
 @keyframes dlFadeIn {

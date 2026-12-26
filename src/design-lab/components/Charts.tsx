@@ -245,8 +245,8 @@ export function MonthlyHeatmapChart({
             m.pct === null
               ? 'var(--dl-surface-inset)'
               : isNeg
-                ? `rgba(248, 113, 113, ${(0.12 + intensity * 0.28).toFixed(2)})`
-                : `rgba(52, 211, 153, ${(0.12 + intensity * 0.28).toFixed(2)})`;
+                ? `rgba(248, 113, 113, ${(0.06 + intensity * 0.12).toFixed(2)})`
+                : `rgba(52, 211, 153, ${(0.06 + intensity * 0.12).toFixed(2)})`;
           return (
             <button
               key={m.month}
@@ -490,25 +490,27 @@ export function HistogramChart({
 }) {
   const maxC = Math.max(...buckets.map((b) => b.count), 1);
   return (
-    <div className="grid grid-cols-8 items-end gap-2 pt-4" style={{ minHeight: 168 }}>
-      {buckets.map((b) => (
-        <div key={b.bucket} className="flex flex-col items-center gap-1.5">
-          <bdi dir="ltr" className="font-mono text-[10px] tabular-nums" style={{ color: 'var(--dl-text-muted)' }}>
-            {b.count}
-          </bdi>
-          <div
-            className="w-full rounded-t-md transition-all"
-            style={{
-              height: `${Math.max(10, (b.count / maxC) * 116)}px`,
-              backgroundColor: b.negative ? 'var(--dl-error)' : 'var(--dl-chart-equity)',
-              opacity: b.negative ? 0.85 : 0.9,
-            }}
-          />
-          <bdi dir="ltr" className="font-mono text-[10px] tabular-nums" style={{ color: 'var(--dl-text-secondary)' }}>
-            {b.bucket}
-          </bdi>
-        </div>
-      ))}
+    <div className="w-full overflow-x-auto">
+      <div className="grid min-w-[380px] grid-cols-8 items-end gap-2 pt-4" style={{ minHeight: 168 }}>
+        {buckets.map((b) => (
+          <div key={b.bucket} className="flex flex-col items-center gap-1.5">
+            <bdi dir="ltr" className="font-mono text-[10px] tabular-nums" style={{ color: 'var(--dl-text-muted)' }}>
+              {b.count}
+            </bdi>
+            <div
+              className="w-full rounded-t-md transition-all"
+              style={{
+                height: `${Math.max(10, (b.count / maxC) * 116)}px`,
+                backgroundColor: b.negative ? 'var(--dl-error)' : 'var(--dl-chart-equity)',
+                opacity: b.negative ? 0.85 : 0.9,
+              }}
+            />
+            <bdi dir="ltr" className="font-mono text-[10px] tabular-nums" style={{ color: 'var(--dl-text-secondary)' }}>
+              {b.bucket}
+            </bdi>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

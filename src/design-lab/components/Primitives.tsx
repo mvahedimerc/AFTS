@@ -137,7 +137,7 @@ export function Tooltip({
       {open && (
         <span
           role="tooltip"
-          className="dl-glass-elevated pointer-events-none absolute bottom-full start-0 z-40 mb-2 w-60 rounded-lg px-3 py-2 text-[11px] leading-relaxed"
+          className="dl-glass-elevated pointer-events-none absolute bottom-full end-0 z-40 mb-2 w-56 max-w-[72vw] rounded-lg px-3 py-2 text-[11px] leading-relaxed"
           style={{ color: 'var(--dl-text-primary)' }}
         >
           {text}

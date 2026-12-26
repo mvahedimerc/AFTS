@@ -76,6 +76,7 @@ export function OverviewView({
                 key={st.id}
                 type="button"
                 onClick={() => setDemoState(st.id)}
+                aria-pressed={active}
                 className="rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors"
                 style={{
                   backgroundColor: active ? 'var(--dl-accent)' : 'transparent',
@@ -136,6 +137,7 @@ export function OverviewView({
                     key={r}
                     type="button"
                     onClick={() => setRange(r)}
+                    aria-pressed={range === r}
                     className="rounded-md px-2.5 py-1 font-mono text-[11px] font-medium transition-colors"
                     style={{
                       backgroundColor: range === r ? 'var(--dl-accent)' : 'transparent',

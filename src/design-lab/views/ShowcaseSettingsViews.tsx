@@ -287,6 +287,7 @@ export function SettingsView({
                   key={d.id}
                   type="button"
                   onClick={() => onUpdate({ density: d.id })}
+                  aria-pressed={prefs.density === d.id}
                   className="rounded-md px-3 py-1.5 text-xs font-medium"
                   style={{
                     backgroundColor: prefs.density === d.id ? 'var(--dl-accent)' : 'transparent',
@@ -317,6 +318,7 @@ export function SettingsView({
                   key={m.id}
                   type="button"
                   onClick={() => onUpdate({ proseNumerals: m.id })}
+                  aria-pressed={prefs.proseNumerals === m.id}
                   className="rounded-md px-3 py-1.5 text-xs font-medium"
                   style={{
                     backgroundColor: prefs.proseNumerals === m.id ? 'var(--dl-accent)' : 'transparent',

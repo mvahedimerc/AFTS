@@ -15,7 +15,7 @@ export function PerformanceView() {
   const [chartMode, setChartMode] = useState<'equity' | 'strategies'>('equity');
 
   const sampleMetrics = [
-    { label: 'بازده نمونه دوره', value: '+2.43%', note: 'غيرواقعی · صرفاً مثال بصری' },
+    { label: 'بازده نمونه دوره', value: '+2.43%', note: 'غیرواقعی · صرفاً مثال بصری' },
     { label: 'حداکثر افت نمونه', value: '-0.98%', note: 'حفظ شفافیت افت سرمایه' },
     { label: 'نسبت بازده به ریسک (نمونه)', value: '1.42', note: 'بدون پشتوانه واقعی' },
     { label: 'نسبت برد نمونه', value: '54.0%', note: 'فاز ۵ هنوز آغاز نشده' },
@@ -65,6 +65,7 @@ export function PerformanceView() {
             <button
               type="button"
               onClick={() => setChartMode('equity')}
+              aria-pressed={chartMode === 'equity'}
               className="rounded-md px-3 py-1 text-xs font-medium"
               style={{
                 backgroundColor: chartMode === 'equity' ? 'var(--dl-accent)' : 'transparent',
@@ -76,6 +77,7 @@ export function PerformanceView() {
             <button
               type="button"
               onClick={() => setChartMode('strategies')}
+              aria-pressed={chartMode === 'strategies'}
               className="rounded-md px-3 py-1 text-xs font-medium"
               style={{
                 backgroundColor: chartMode === 'strategies' ? 'var(--dl-accent)' : 'transparent',

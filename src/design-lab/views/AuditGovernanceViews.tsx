@@ -216,6 +216,7 @@ export function AuditView() {
               key={t}
               type="button"
               onClick={() => setFilterType(t)}
+              aria-pressed={filterType === t}
               className="rounded-md px-2.5 py-1 font-mono text-[11px]"
               style={{
                 backgroundColor: filterType === t ? 'var(--dl-accent)' : 'transparent',

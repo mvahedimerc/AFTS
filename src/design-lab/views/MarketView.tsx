@@ -29,11 +29,11 @@ export function MarketView() {
               key={row.symbol}
               type="button"
               onClick={() => setSelectedSymbol(row.symbol)}
-              className={`dl-glass dl-card-hover rounded-xl p-3.5 text-start ${
-                active ? 'ring-2' : ''
-              }`}
+              aria-pressed={active}
+              className="dl-glass dl-card-hover rounded-xl p-3.5 text-start"
               style={{
                 borderColor: active ? 'var(--dl-accent)' : 'var(--dl-border)',
+                boxShadow: active ? '0 0 0 2px var(--dl-accent)' : undefined,
               }}
             >
               <div className="flex items-center justify-between gap-2">
@@ -72,6 +72,7 @@ export function MarketView() {
                 key={tf}
                 type="button"
                 onClick={() => setTimeframe(tf)}
+                aria-pressed={timeframe === tf}
                 className="rounded-md px-2.5 py-1 font-mono text-[11px] font-medium"
                 style={{
                   backgroundColor: timeframe === tf ? 'var(--dl-accent)' : 'transparent',
