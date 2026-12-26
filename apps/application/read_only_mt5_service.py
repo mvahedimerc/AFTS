@@ -212,10 +212,19 @@ class ReadOnlyMT5ApplicationService:
             self._verify_account_binding(
                 dto.envelope.account_id, dto.envelope.broker_server
             )
+            account_payload = dto.to_dict()
+            raw_login = dto.login
+            masked_login = (
+                None
+                if not raw_login
+                else ("***" if len(raw_login) <= 3 else f"***{raw_login[-3:]}")
+            )
+            account_payload["login"] = masked_login
+            account_payload["login_redacted"] = masked_login
             return 200, {
                 "ok": True,
                 "readiness_state": ReadinessState.READ_ONLY_CONNECTED.value,
-                "data": dto.to_dict(),
+                "data": account_payload,
                 **safety_invariants_dict(),
             }
         except MT5ReadOnlyError as exc:

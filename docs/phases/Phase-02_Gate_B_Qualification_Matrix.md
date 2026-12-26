@@ -40,7 +40,7 @@
 | `GB-CI07` | Frontend (`tsc`, Vitest `85/85`, `vite build`, `npm audit`, asset guard) | Run #16 + local container execution | `PASS` |
 | `GB-CI08` | Secret scan (`gitleaks`) | Run #16 `51865979531` | `PASS` |
 
-*Note:* New edits created after Run #16 (`deploy/windows/` hardening, tests, docs) must trigger a subsequent GitHub Actions run to confirm continued green CI before Gate B closure.
+*Note:* New edits created after Run #16 (`deploy/windows/` hardening, read-only `/v1/qualification/*` endpoints, login masking in `read_only_mt5_service.py`, Persian RTL Phase 2 Operational Dashboard, tests, docs) must trigger a subsequent GitHub Actions run to confirm continued green CI before Gate B closure. Canonical Gate B counts remain `22 PASS / 0 FAIL / 7 NOT_VERIFIED / 7 BLOCKED / 2 NOT_APPLICABLE` (`Gate B = BLOCKED`).
 
 ---
 

@@ -26,9 +26,14 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import Engine
 
 from apps.api.mt5_routes import build_mt5_read_only_router
+from apps.api.qualification_routes import build_qualification_read_only_router
 from apps.application.read_only_mt5_service import (
     ReadOnlyMT5ApplicationService,
     build_unconfigured_read_only_service,
+)
+from apps.application.read_only_qualification_service import (
+    ReadOnlyQualificationService,
+    build_default_qualification_service,
 )
 
 logger = logging.getLogger("afts.api")
@@ -39,10 +44,12 @@ def create_app(
     settings: Settings | None = None,
     db_engine: Engine | None = None,
     read_only_mt5_service: ReadOnlyMT5ApplicationService | None = None,
+    qualification_service: ReadOnlyQualificationService | None = None,
 ) -> FastAPI:
     cfg = settings or get_settings()
     configure_logging(cfg.afts_log_level)
     mt5_service = read_only_mt5_service or build_unconfigured_read_only_service()
+    qual_service = qualification_service or build_default_qualification_service()
 
     engine = db_engine
     if engine is None and cfg.database_url is not None:
@@ -138,6 +145,7 @@ def create_app(
         }
 
     app.include_router(build_mt5_read_only_router(mt5_service))
+    app.include_router(build_qualification_read_only_router(qual_service))
 
     return app
 
