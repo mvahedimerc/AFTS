@@ -8,23 +8,16 @@
 - `DEMO_ORDER_PERMISSION = false`
 - `LIVE_ORDER_PERMISSION = false`
 
-**بروکر هدف مورد نظر:** `Forexer` (تا زمان تأیید روی ترمینال واقعی Windows، تمام مقادیر سرور، شماره حساب، ارز، اهرم و مشخصات نمادها `NOT_CONFIGURED` می‌مانند). مرجع قدیمی `IFC Markets Demo` منسوخ است و نباید اتصال خودکار به آن انجام شود.
+**بروکر عملیاتی تأییدشده روی Windows:** `IFC Markets` (`broker_id=ifc_markets`، سرور `IFCMarkets-Demo`، حساب `DEMO`، مسیر ترمینال `C:\Program Files\IFC Markets MT5\terminal64.exe`). هیچ رمز عبوری در مخزن یا فایل `.env` ذخیره نمی‌شود.
 
 ---
 
 ## ۱. حداقل کارهای دستی مورد نیاز مالک (فقط ۳ گام)
 
-1. **ترمینال MetaTrader 5** را روی Windows x64 باز کنید، به حساب Demo بروکر **Forexer** به‌صورت دستی وارد شوید و مطمئن شوید گزینه **Algo Trading / AutoTrading خاموش (OFF)** است. *(هیچ رمز عبوری در کد، چت یا فایل `.env` قرار ندهید.)*
-2. **یک فرمان واحد ارزیابی (Qualification Entry Point)** را در PowerShell 5.1 داخل ریشه پروژه اجرا کنید:
+1. **ترمینال MetaTrader 5** را روی Windows x64 باز کنید، به حساب Demo بروکر **IFC Markets** (`IFCMarkets-Demo`) به‌صورت دستی وارد شوید و مطمئن شوید گزینه **Algo Trading / AutoTrading خاموش (OFF)** است. *(هیچ رمز عبوری در کد، چت یا فایل `.env` قرار ندهید.)*
+2. **یک فرمان واحد ارزیابی (Qualification Entry Point)** را در PowerShell 5.1 داخل `D:\WRK\AFTS` اجرا کنید *(تک‌خطی)*:
    ```powershell
-   .\deploy\windows\verify_readonly_integration.ps1 `
-     -TerminalPath "C:\Path\To\terminal64.exe" `
-     -BrokerId "Forexer" `
-     -ExpectedServer "<SERVER_FROM_MT5>" `
-     -ExpectedLogin "<DEMO_LOGIN_FROM_MT5>" `
-     -TerminalId "WIN-TERM-01" `
-     -Symbol "EURUSD" `
-     -VerifyApi
+   .\deploy\windows\verify_readonly_integration.ps1 -TerminalPath "C:\Program Files\IFC Markets MT5\terminal64.exe" -BrokerId "ifc_markets" -ExpectedServer "IFCMarkets-Demo" -ExpectedLogin "<DEMO_LOGIN_FROM_MT5>" -TerminalId "WIN-TERM-01" -Symbol "EURUSD" -PythonExe "$env:LOCALAPPDATA\AFTS\venv\Scripts\python.exe" -VerifyApi
    ```
 3. فایل گزارش خروجی ذخیره‌شده در مسیر زیر را بررسی کنید (شماره حساب به‌صورت `***<last3>` سانسور شده و هیچ رمزی ذخیره نمی‌شود):
    ```text

@@ -12,6 +12,7 @@ const FILTER_OPTIONS: ('ALL' | GateBStatus)[] = [
   'ALL',
   'PASS',
   'FAIL',
+  'WARN',
   'NOT_VERIFIED',
   'BLOCKED',
   'NOT_APPLICABLE',
@@ -47,8 +48,8 @@ export function GateBSection({ snapshot }: GateBSectionProps) {
         </div>
 
         {/* Exact counts (zero fake % progress bar) */}
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
-          {(['PASS', 'FAIL', 'NOT_VERIFIED', 'BLOCKED', 'NOT_APPLICABLE'] as const).map((st) => (
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {(['PASS', 'FAIL', 'WARN', 'NOT_VERIFIED', 'BLOCKED', 'NOT_APPLICABLE'] as const).map((st) => (
             <div key={st} className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5">
               <div dir="ltr" className="font-mono text-[11px] font-medium text-slate-500">
                 {st}

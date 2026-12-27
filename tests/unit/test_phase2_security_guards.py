@@ -302,6 +302,8 @@ class TestPhase2SecurityAndExecutionProhibition(unittest.TestCase):
         self.assertIn("dir_acl_restricted", prereq_ps1)
         self.assertIn("existing_api_pid", prereq_ps1)
         self.assertIn("python_core_dependencies", prereq_ps1)
+        self.assertIn("IFC Markets MT5", prereq_ps1)
+        self.assertIn("metaeditor64.exe NOT_VERIFIED", prereq_ps1)
 
         health_ps1 = (REPO_ROOT / "deploy" / "windows" / "health_check.ps1").read_text(
             encoding="utf-8"
@@ -317,6 +319,9 @@ class TestPhase2SecurityAndExecutionProhibition(unittest.TestCase):
         self.assertIn("trading_authorized = $false", verify_ps1)
         self.assertIn("execution_enabled = $false", verify_ps1)
         self.assertIn("stop_readonly_api.ps1", verify_ps1)
+        self.assertIn('intended_broker = "IFC Markets"', verify_ps1)
+        self.assertIn("quote_freshness_open_market", verify_ps1)
+        self.assertIn('$allStatuses -notcontains "NOT_VERIFIED"', verify_ps1)
 
         schema_path = REPO_ROOT / "deploy" / "windows" / "qualification_report_schema.json"
         self.assertTrue(schema_path.exists())

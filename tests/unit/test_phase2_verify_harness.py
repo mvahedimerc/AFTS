@@ -42,19 +42,26 @@ class TestVerifyMT5ReadOnlyHarness(unittest.TestCase):
         self.assertEqual(len(report["broker_profile_sha256"]), 64)
 
     def test_stale_quote_marks_source_stale_and_warns(self) -> None:
+        from datetime import UTC, datetime
+
+        sunday_utc = datetime(2026, 12, 27, 12, 0, 0, tzinfo=UTC)
         report = run_verification(
+            broker_id="ifc_markets",
             symbol="EURUSD",
             mt5_client=_FakeMT5ReadOnlyClient(tick_age_seconds=120),
-            clock=lambda: _BASE_NOW,
+            clock=lambda: sunday_utc,
         )
         step14 = next(c for c in report["checks"] if c["step"] == 14)
         self.assertEqual(step14["source"], "STALE")
         self.assertEqual(step14["status"], "WARN")
+        self.assertTrue(step14["data"]["market_closure_suspected"])
+        self.assertEqual(step14["data"]["max_age_seconds"], 15)
+        self.assertIn("NOT weakened", step14["data"]["explanatory_note"])
         self.assertEqual(report["overall_status"], "WARN")
 
     def test_binding_mismatch_fails_closed(self) -> None:
         report = run_verification(
-            broker_id="Forexer",
+            broker_id="ifc_markets",
             expected_server="OTHER-SERVER",
             expected_login="999999",
             expected_terminal_id="TERM-SIM-01",
@@ -103,15 +110,18 @@ class TestVerifyMT5ReadOnlyHarness(unittest.TestCase):
             clock=lambda: _BASE_NOW,
         )
         step8 = next(c for c in report["checks"] if c["step"] == 8)
+        step14 = next(c for c in report["checks"] if c["step"] == 14)
         self.assertEqual(step8["status"], "FAIL")
         self.assertEqual(step8["source"], "INVALID")
         self.assertIn("validity=INVALID", step8["detail"])
+        self.assertEqual(step14["status"], "FAIL")
+        self.assertEqual(step14["source"], "INVALID")
         self.assertEqual(report["overall_status"], "FAIL")
         self.assertFalse(report["execution_enabled"])
 
     def test_symbol_spec_and_redacted_profile_summary_captured_without_raw_login(self) -> None:
         report = run_verification(
-            broker_id="Forexer",
+            broker_id="ifc_markets",
             expected_server="SIMULATED-DEMO-SERVER",
             expected_login="987654",
             expected_terminal_id="TERM-SIM-01",
@@ -135,8 +145,8 @@ class TestVerifyMT5ReadOnlyHarness(unittest.TestCase):
         base_qual: dict[str, object] = {
             "schema_version": "1.0.0",
             "timestamp_utc": "2026-12-26T12:00:00Z",
-            "intended_broker": "Forexer",
-            "broker_id_supplied": "Forexer",
+            "intended_broker": "IFC Markets",
+            "broker_id_supplied": "ifc_markets",
             "expected_server_supplied": "SIMULATED-DEMO-SERVER",
             "expected_login_supplied": "REDACTED_SUPPLIED",
             "terminal_id_supplied": "TERM-01",
@@ -149,10 +159,14 @@ class TestVerifyMT5ReadOnlyHarness(unittest.TestCase):
             "secrets_included": False,
             "results": {
                 "preflight": "PASS",
-                "mt5_readonly_15_checks": "PASS",
+                "mt5_readonly_15_checks": "WARN",
                 "api_loopback_health": "PASS",
                 "metaeditor_mql5_compile": "NOT_VERIFIED",
-                "mql5_runtime_ifc07_parity": "NOT_VERIFIED",
+                "mql5_runtime_ifc07_parity": "BLOCKED",
+                "dpapi_roundtrip": "NOT_VERIFIED",
+                "windows_acl_validation": "PASS",
+                "time_sync": "NOT_APPLICABLE",
+                "quote_freshness_open_market": "WARN",
             },
             "artifacts": {
                 "preflight_report": "prereq.json",
@@ -162,7 +176,7 @@ class TestVerifyMT5ReadOnlyHarness(unittest.TestCase):
             "gate_b_status": "BLOCKED",
         }
         sim_mt5 = run_verification(
-            broker_id="Forexer",
+            broker_id="ifc_markets",
             expected_server="SIMULATED-DEMO-SERVER",
             expected_login="123456",
             expected_terminal_id="TERM-01",
@@ -173,6 +187,11 @@ class TestVerifyMT5ReadOnlyHarness(unittest.TestCase):
         res_blocked = validate_qualification_bundle(base_qual, sim_mt5, forbidden_login="123456")
         self.assertTrue(res_blocked["valid_schema"])
         self.assertEqual(res_blocked["verdict"], "BLOCKED")
+        self.assertEqual(res_blocked["status_counts"]["WARN"], 2)
+        self.assertEqual(res_blocked["status_counts"]["BLOCKED"], 1)
+        self.assertEqual(res_blocked["status_counts"]["NOT_VERIFIED"], 2)
+        self.assertEqual(res_blocked["status_counts"]["NOT_APPLICABLE"], 1)
+        self.assertIn("dpapi_roundtrip:NOT_VERIFIED", res_blocked["windows_evidence_required"])
 
         # Tampered safety flag fails immediately
         tampered = {**base_qual, "trading_authorized": True}

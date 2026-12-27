@@ -293,6 +293,8 @@ class TestPhase2DiscoveryAndAdapter(unittest.TestCase):
         self.assertEqual(report.readiness_state, ReadinessState.READ_ONLY_CONNECTED)
         self.assertEqual(report.terminal_build, 4500)
         self.assertEqual(report.account_login_observed, "123456")
+        self.assertEqual(report.to_dict()["account_login_observed"], "***456")
+        self.assertNotIn('"123456"', json.dumps(report.to_dict()))
         self.assertTrue(report.terminal_process_running)
         self.assertTrue(fake.shutdown_called)
 

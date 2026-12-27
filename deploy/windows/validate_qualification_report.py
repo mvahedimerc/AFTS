@@ -58,11 +58,26 @@ REQUIRED_RESULT_KEYS: Final[frozenset[str]] = frozenset(
     }
 )
 
+OPTIONAL_WINDOWS_RESULT_KEYS: Final[frozenset[str]] = frozenset(
+    {
+        "dpapi_roundtrip",
+        "windows_acl_validation",
+        "time_sync",
+        "quote_freshness_open_market",
+    }
+)
+
+ALLOWED_RESULT_KEYS: Final[frozenset[str]] = (
+    REQUIRED_RESULT_KEYS | OPTIONAL_WINDOWS_RESULT_KEYS
+)
+
 REQUIRED_ARTIFACT_KEYS: Final[frozenset[str]] = frozenset(
     {"preflight_report", "mt5_verification_report", "api_health_report"}
 )
 
-ALLOWED_RESULT_VALUES: Final[frozenset[str]] = frozenset({"PASS", "FAIL", "NOT_VERIFIED"})
+ALLOWED_RESULT_VALUES: Final[frozenset[str]] = frozenset(
+    {"PASS", "FAIL", "WARN", "NOT_VERIFIED", "BLOCKED", "NOT_APPLICABLE"}
+)
 ALLOWED_GATE_B_VALUES: Final[frozenset[str]] = frozenset(
     {"BLOCKED", "FAIL", "READY_FOR_REVIEW"}
 )
@@ -119,24 +134,44 @@ def validate_qualification_bundle(
 
     _validate_safety_flags(qual_doc, errors, "qual")
 
+    status_counts: dict[str, int] = {
+        "PASS": 0,
+        "FAIL": 0,
+        "WARN": 0,
+        "NOT_VERIFIED": 0,
+        "BLOCKED": 0,
+        "NOT_APPLICABLE": 0,
+    }
+    windows_evidence_required: list[str] = []
+
     results_obj = qual_doc.get("results")
     if not isinstance(results_obj, dict):
         errors.append("qual: results must be an object")
     else:
         r_keys = set(results_obj.keys())
-        if r_keys != REQUIRED_RESULT_KEYS:
-            errors.append(
-                "qual.results: key mismatch; expected "
-                f"{sorted(REQUIRED_RESULT_KEYS)}, got {sorted(r_keys)}"
-            )
-        for key in sorted(REQUIRED_RESULT_KEYS & r_keys):
+        missing_res = sorted(REQUIRED_RESULT_KEYS - r_keys)
+        extra_res = sorted(r_keys - ALLOWED_RESULT_KEYS)
+        if missing_res:
+            errors.append(f"qual.results: missing required keys: {missing_res}")
+        if extra_res:
+            errors.append(f"qual.results: unexpected extra keys: {extra_res}")
+        for key in sorted(r_keys & ALLOWED_RESULT_KEYS):
             val = results_obj.get(key)
-            if val not in ALLOWED_RESULT_VALUES:
+            if not isinstance(val, str) or val not in ALLOWED_RESULT_VALUES:
                 errors.append(f"qual.results.{key}: invalid value '{val}'")
-            elif val == "FAIL":
+                continue
+            status_counts[val] += 1
+            if val == "FAIL":
                 errors.append(f"qual.results.{key}: reported FAIL")
-            elif val == "NOT_VERIFIED":
-                blockers.append(f"qual.results.{key} is NOT_VERIFIED")
+            elif val in {"WARN", "NOT_VERIFIED", "BLOCKED"}:
+                blockers.append(f"qual.results.{key} is {val}")
+                if key in OPTIONAL_WINDOWS_RESULT_KEYS or key in {
+                    "metaeditor_mql5_compile",
+                    "mql5_runtime_ifc07_parity",
+                }:
+                    windows_evidence_required.append(f"{key}:{val}")
+        for win_key in sorted(OPTIONAL_WINDOWS_RESULT_KEYS - r_keys):
+            windows_evidence_required.append(f"{win_key}:MISSING_NOT_VERIFIED")
 
     artifacts_obj = qual_doc.get("artifacts")
     if not isinstance(artifacts_obj, dict):
@@ -238,6 +273,8 @@ def validate_qualification_bundle(
         "verdict": verdict,
         "errors": errors,
         "blockers": blockers,
+        "status_counts": status_counts,
+        "windows_evidence_required": windows_evidence_required,
         "trading_authorized": False,
         "execution_enabled": False,
         "phase_4_execution": "NOT_AUTHORIZED",

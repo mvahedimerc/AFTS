@@ -306,13 +306,64 @@ def run_verification(
                 "validity": tick.envelope.validity.value,
             },
         )
+        src_ts = tick.envelope.source_timestamp_utc
+        ret_ts = tick.envelope.retrieved_at_utc
+        age_sec: float | None = None
+        if src_ts is not None and ret_ts is not None:
+            age_sec = round((ret_ts - src_ts).total_seconds(), 3)
+        weekend_utc = ret_ts is not None and ret_ts.weekday() >= 5
+        fresh_invalid = (
+            quote_invalid or tick.envelope.freshness == FreshnessStatus.INVALID
+        )
+        if fresh_invalid:
+            step14_status: Literal["PASS", "FAIL", "WARN"] = "FAIL"
+            step14_source: SourceLabel = "INVALID"
+            closure_suspected = False
+            note = "Quote failed validity/integrity check (fail-closed INVALID)."
+        elif tick.envelope.freshness == FreshnessStatus.FRESH:
+            step14_status = "PASS"
+            step14_source = tick_src
+            closure_suspected = False
+            note = "Quote freshness is within max_age_seconds threshold."
+        elif tick.envelope.freshness == FreshnessStatus.STALE:
+            step14_status = "WARN"
+            step14_source = "STALE"
+            closure_suspected = weekend_utc
+            note = (
+                "Genuine STALE quote on weekend UTC (market closure suspected; "
+                "re-verify during open market; threshold NOT weakened)."
+                if weekend_utc
+                else (
+                    "Genuine STALE quote exceeds max_age_seconds; "
+                    "re-verify live feed (threshold NOT weakened)."
+                )
+            )
+        else:
+            step14_status = "WARN"
+            step14_source = q_source
+            closure_suspected = False
+            note = "Quote freshness is UNKNOWN; cannot satisfy Gate B."
         _record(
             results,
             step=14,
             name="data_freshness_validated",
-            status="PASS" if tick.envelope.freshness == FreshnessStatus.FRESH else "WARN",
-            source=q_source,
-            detail=f"freshness={tick.envelope.freshness.value}",
+            status=step14_status,
+            source=step14_source,
+            detail=f"freshness={tick.envelope.freshness.value}; {note}",
+            data={
+                "freshness": tick.envelope.freshness.value,
+                "validity": tick.envelope.validity.value,
+                "source_timestamp_utc": (
+                    src_ts.strftime("%Y-%m-%dT%H:%M:%SZ") if src_ts else None
+                ),
+                "retrieved_at_utc": (
+                    ret_ts.strftime("%Y-%m-%dT%H:%M:%SZ") if ret_ts else None
+                ),
+                "quote_age_seconds": age_sec,
+                "max_age_seconds": quote_max_age_seconds,
+                "market_closure_suspected": closure_suspected,
+                "explanatory_note": note,
+            },
         )
     except MT5ReadOnlyError as exc:
         _record(

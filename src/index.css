@@ -34,8 +34,43 @@
 /* =====================================================================
    AFTS Design Lab — Scoped Themes & Glassmorphism Tokens (.dl-root)
    Strictly isolated from Phase 2 Operational Dashboard styles.
-   Font stack ready for licensed Peyda assets; interim fallback Vazirmatn.
+   Peyda weights (400/500/600/700) resolve via local() installs ONLY —
+   no unlicensed CDN or missing .woff2 URLs. Once licensed .woff2 files
+   are supplied (OWN-004), place them in public/fonts/peyda/ and add
+   url("/fonts/peyda/...") entries before local().
    ===================================================================== */
+
+@font-face {
+  font-family: "Peyda";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local("Peyda Regular"), local("Peyda-Regular"), local("PeydaWeb-Regular"), local("Peyda");
+}
+
+@font-face {
+  font-family: "Peyda";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: local("Peyda Medium"), local("Peyda-Medium"), local("PeydaWeb-Medium");
+}
+
+@font-face {
+  font-family: "Peyda";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: local("Peyda SemiBold"), local("Peyda-SemiBold"), local("PeydaWeb-SemiBold");
+}
+
+@font-face {
+  font-family: "Peyda";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: local("Peyda Bold"), local("Peyda-Bold"), local("PeydaWeb-Bold");
+}
 
 .dl-root {
   --dl-font-sans: "Peyda", "Vazirmatn", "Noto Sans Arabic", "Tahoma", "Segoe UI",
@@ -51,6 +86,7 @@
   --dl-dur-slow: 280ms;
 
   font-family: var(--dl-font-sans);
+  font-weight: 400;
   background-color: var(--dl-bg);
   color: var(--dl-text-primary);
   transition: background-color var(--dl-dur-base) var(--dl-ease),

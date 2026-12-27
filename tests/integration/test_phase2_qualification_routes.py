@@ -84,7 +84,7 @@ class QualificationRoutesIntegrationTests(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         body = resp.json()
         self.assertEqual(body["matrix"]["overall_decision"], "BLOCKED")
-        self.assertEqual(body["matrix"]["intended_broker"], "Forexer")
+        self.assertEqual(body["matrix"]["intended_broker"], "IFC Markets")
 
     def test_mutation_methods_rejected_405(self) -> None:
         client = self._build_client(None)

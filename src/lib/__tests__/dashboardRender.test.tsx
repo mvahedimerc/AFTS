@@ -86,9 +86,9 @@ function buildSimulatedConnectedSnapshot(): DashboardSnapshot {
         readiness_state: 'BROKER_PROFILE_INCOMPLETE',
         ...safety,
         profile: {
-          broker_id: 'forexer-demo',
-          broker_company: 'Forexer',
-          broker_server: 'Forexer-Demo',
+          broker_id: 'ifc_markets',
+          broker_company: 'IFC Markets',
+          broker_server: 'IFCMarkets-Demo',
           account_id: '***456',
           account_currency: 'USD',
           account_type: 'DEMO',
@@ -176,7 +176,7 @@ describe('OperationalDashboard SSR verification', () => {
         disableAutoFetch
       />
     );
-    expect(html).toContain('Forexer');
+    expect(html).toContain('IFC Markets');
     expect(html).toContain('***456');
     expect(html).toContain('abc123def456');
     expect(html).toContain('ناقص (Fail-Closed)');
@@ -211,7 +211,7 @@ describe('OperationalDashboard SSR verification', () => {
             source_id: 'sim',
             source_status: 'SIMULATED',
             terminal_id: 'T1',
-            broker_server: 'Forexer-Demo',
+            broker_server: 'IFCMarkets-Demo',
             account_id: '***456',
             symbol: 'EURUSD',
             retrieved_at_utc: NOW_UTC,
@@ -249,6 +249,7 @@ describe('OperationalDashboard SSR verification', () => {
     expect(html).toContain('GB-W07');
     expect(html).toContain('GB-F06');
     expect(html).toContain('GB-O05');
+    expect(html).toContain('WARN');
     expect(html).toContain('BLOCKED');
     expect(html).toContain('منبع زنده: API محلی');
     expect(html).not.toMatch(/\d+%/);

@@ -86,7 +86,7 @@ export function AccountBrokerSection({ snapshot }: AccountBrokerSectionProps) {
               ? accountRes.message
               : accountRes?.kind === 'unavailable'
                 ? accountRes.message
-                : 'اطلاعات حساب هنوز پیکربندی یا واکشی نشده است. بروکر هدف: Forexer (تأییدنشده).'}
+                : 'اطلاعات حساب هنوز از API محلی واکشی نشده است. بروکر عملیاتی: IFC Markets (IFCMarkets-Demo).'}
           </div>
         ) : (
           <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 text-xs md:grid-cols-4">
@@ -150,7 +150,7 @@ export function AccountBrokerSection({ snapshot }: AccountBrokerSectionProps) {
               پروفایل قابلیت بروکر (P1.5 BrokerCapabilityProfile)
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              بروکر هدف مصوب: <span dir="ltr" className="font-mono font-medium">Forexer</span> (ارجاع تاریخی IFC Markets Demo منسوخ است)
+              بروکر عملیاتی تأییدشده: <span dir="ltr" className="font-mono font-medium">IFC Markets</span> (<span dir="ltr" className="font-mono">broker_id=ifc_markets</span> / <span dir="ltr" className="font-mono">IFCMarkets-Demo</span>)
             </p>
           </div>
           {profile ? (

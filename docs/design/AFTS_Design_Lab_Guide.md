@@ -32,7 +32,11 @@ All Design Lab tokens are scoped strictly under `.dl-root[data-dl-theme="..."]` 
 
 - **Direction:** `dir="rtl"` root shell using logical CSS properties (`start`/`end`, `ps`/`pe`, `border-e`, `insetInlineStart`).
 - **Font Stack:** `"Peyda", "Vazirmatn", "Noto Sans Arabic", "Tahoma", "Segoe UI", system-ui, sans-serif`.
-- **Font License Status (`OWN-004`):** `Peyda` is **NOT installed or licensed** yet. No unlicensed CDN links or font files are bundled. `Vazirmatn` / system fallbacks serve as interim typography.
+- **Font License Status (`OWN-004`):** Licensed `.woff2` files for `Peyda` are **NOT bundled** yet (zero unlicensed CDN links or hotlinks). `src/index.css` declares weight-matched `@font-face` rules (`400` Regular, `500` Medium, `600` SemiBold, `700` Bold) using `local()` only so any locally installed licensed `Peyda` works immediately without 404 errors, falling back cleanly to `Vazirmatn` / system fonts. When the owner supplies licensed webfont files, drop them into `public/fonts/peyda/`:
+  - `PeydaWeb-Regular.woff2` (`400`)
+  - `PeydaWeb-Medium.woff2` (`500`)
+  - `PeydaWeb-SemiBold.woff2` (`600`)
+  - `PeydaWeb-Bold.woff2` (`700`)
 - **BiDi Isolation:** Technical tokens, signed numbers (`-0.01`, `0.03`), currency pairs (`EUR/GBP`), ISO timestamps (`2026-12-24T12:00:00Z`), and SHA-256 hashes must always be wrapped in `<bdi dir="ltr" className="font-mono tabular-nums">`.
 - **Monospace:** Financial figures use `tabular-nums` so columns align strictly vertically.
 

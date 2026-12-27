@@ -48,6 +48,7 @@ export const VALIDITY_LABELS: Record<DataValidityStatus, { fa: string; tone: Sem
 export const GATE_B_STATUS_LABELS: Record<GateBStatus, { fa: string; tone: SemanticTone }> = {
   PASS: { fa: 'قبول (PASS)', tone: 'ok' },
   FAIL: { fa: 'مردود (FAIL)', tone: 'error' },
+  WARN: { fa: 'هشدار (WARN)', tone: 'warn' },
   BLOCKED: { fa: 'مسدود (BLOCKED)', tone: 'error' },
   NOT_VERIFIED: { fa: 'تأییدنشده (NOT_VERIFIED)', tone: 'warn' },
   NOT_APPLICABLE: { fa: 'خارج از دامنه (N/A)', tone: 'muted' },

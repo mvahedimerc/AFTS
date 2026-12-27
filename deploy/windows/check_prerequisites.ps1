@@ -116,38 +116,57 @@ $acctLogin = [System.Environment]::GetEnvironmentVariable("AFTS_ACCOUNT_LOGIN", 
 if (-not [string]::IsNullOrWhiteSpace($brokerId) -and $brokerId.Trim() -ne "NOT_CONFIGURED" -and -not [string]::IsNullOrWhiteSpace($brokerServer) -and -not [string]::IsNullOrWhiteSpace($acctLogin)) {
     Add-Check "broker_binding_config" "PASS" ("Configured broker={0}, server_set=True, login_set=True (values redacted)" -f $brokerId.Trim())
 } else {
-    Add-Check "broker_binding_config" "WARN" "NOT_CONFIGURED (intended target: Forexer; pass confirmed -BrokerId/-ExpectedServer/-ExpectedLogin during qualification)."
+    Add-Check "broker_binding_config" "WARN" "NOT_CONFIGURED (authoritative target: IFC Markets / broker_id=ifc_markets / IFCMarkets-Demo; pass confirmed -BrokerId/-ExpectedServer/-ExpectedLogin during qualification)."
 }
 
-# 6. MT5 terminal discovery (explicit path preferred; standard paths probed read-only)
-$candidateTerms = @()
-if ($TerminalPath) { $candidateTerms += $TerminalPath }
-$candidateTerms += @(
-    "C:\Program Files\MetaTrader 5\terminal64.exe",
-    "C:\Program Files\MetaTrader 5 Terminal\terminal64.exe"
-)
+# 6. MT5 terminal discovery (explicit path preferred; broker-branded & standard folders probed read-only)
+$probeRoots = @(
+    $env:ProgramFiles,
+    ${env:ProgramFiles(x86)},
+    (Join-Path $env:LOCALAPPDATA "Programs")
+) | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Container) }
+
+$discoveredDirs = [System.Collections.Generic.List[string]]::new()
+foreach ($root in $probeRoots) {
+    $dirs = Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '(MT5|MetaTrader|IFC Markets)' }
+    foreach ($d in $dirs) {
+        $discoveredDirs.Add($d.FullName)
+    }
+}
+
+$candidateTerms = [System.Collections.Generic.List[string]]::new()
+if ($TerminalPath) { $candidateTerms.Add($TerminalPath) }
+$candidateTerms.Add("C:\Program Files\IFC Markets MT5\terminal64.exe")
+$candidateTerms.Add("C:\Program Files\MetaTrader 5\terminal64.exe")
+$candidateTerms.Add("C:\Program Files\MetaTrader 5 Terminal\terminal64.exe")
+foreach ($dir in $discoveredDirs) {
+    $candidateTerms.Add((Join-Path $dir "terminal64.exe"))
+}
 $foundTerm = @($candidateTerms | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) }) | Select-Object -First 1
 if ($foundTerm) {
     Add-Check "mt5_terminal_binary" "PASS" ("Found: {0}" -f $foundTerm)
 } else {
-    Add-Check "mt5_terminal_binary" "WARN" "No terminal64.exe found at explicit/standard paths; pass -TerminalPath."
+    Add-Check "mt5_terminal_binary" "WARN" "No terminal64.exe found at explicit/standard/broker-branded paths; pass -TerminalPath."
 }
 
-# 7. MetaEditor discovery
-$candidateEditors = @()
+# 7. MetaEditor discovery (sibling of resolved terminal first, then standard/broker-branded layouts)
+$candidateEditors = [System.Collections.Generic.List[string]]::new()
 if ($foundTerm) {
     $termDir = Split-Path -Parent $foundTerm
-    $candidateEditors += (Join-Path $termDir "metaeditor64.exe")
+    $candidateEditors.Add((Join-Path $termDir "metaeditor64.exe"))
 }
-$candidateEditors += @(
-    "C:\Program Files\MetaTrader 5\metaeditor64.exe",
-    "C:\Program Files\MetaTrader 5 Terminal\metaeditor64.exe"
-)
+$candidateEditors.Add("C:\Program Files\IFC Markets MT5\metaeditor64.exe")
+$candidateEditors.Add("C:\Program Files\MetaTrader 5\metaeditor64.exe")
+$candidateEditors.Add("C:\Program Files\MetaTrader 5 Terminal\metaeditor64.exe")
+foreach ($dir in $discoveredDirs) {
+    $candidateEditors.Add((Join-Path $dir "metaeditor64.exe"))
+}
 $foundEditor = @($candidateEditors | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) }) | Select-Object -First 1
 if ($foundEditor) {
     Add-Check "metaeditor_binary" "PASS" ("Found: {0}" -f $foundEditor)
 } else {
-    Add-Check "metaeditor_binary" "WARN" "metaeditor64.exe not found; required for MQL5 compilation."
+    Add-Check "metaeditor_binary" "WARN" "metaeditor64.exe NOT_VERIFIED: install/enable MetaEditor alongside MT5 or verify path via Get-ChildItem; MQL5 compile remains NOT_VERIFIED."
 }
 
 # 8. MetaTrader5 Python package availability (metadata only, no initialize)

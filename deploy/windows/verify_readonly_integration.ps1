@@ -99,19 +99,80 @@ if ($VerifyApi) {
 
 $prereqStatus = if ($prereqExit -eq 0) { "PASS" } else { "FAIL" }
 $mt5Status = if ($mt5Exit -eq 0) { "PASS" } else { "FAIL" }
+$quoteOpenMarketStatus = "NOT_VERIFIED"
+$dpapiRoundtripStatus = "NOT_VERIFIED"
+$windowsAclStatus = "NOT_VERIFIED"
+$timeSyncStatus = "NOT_VERIFIED"
+
+if (Test-Path -LiteralPath $prereqOut -PathType Leaf) {
+    try {
+        $prereqJson = Get-Content -LiteralPath $prereqOut -Raw | ConvertFrom-Json
+        $aclCheck = $prereqJson.checks | Where-Object { $_.check -eq "dir_acl_restricted" } | Select-Object -First 1
+        if ($null -ne $aclCheck) { $windowsAclStatus = [string]$aclCheck.status }
+        $syncCheck = $prereqJson.checks | Where-Object { $_.check -eq "windows_clock_sync" } | Select-Object -First 1
+        if ($null -ne $syncCheck) { $timeSyncStatus = [string]$syncCheck.status }
+    } catch {
+        Write-Warning ("Could not parse preflight report for sub-check statuses: {0}" -f $_.Exception.Message)
+    }
+}
+
+if (Test-Path -LiteralPath $verifyOut -PathType Leaf) {
+    try {
+        $mt5Json = Get-Content -LiteralPath $verifyOut -Raw | ConvertFrom-Json
+        if ([string]$mt5Json.overall_status -eq "WARN") {
+            $mt5Status = "WARN"
+        } elseif ([string]$mt5Json.overall_status -eq "PASS") {
+            $mt5Status = "PASS"
+        }
+        $freshCheck = $mt5Json.checks | Where-Object { $_.step -eq 14 } | Select-Object -First 1
+        if ($null -ne $freshCheck) {
+            if ([string]$freshCheck.status -eq "PASS" -and [string]$mt5Json.run_mode -eq "REAL_MT5_PROBE") {
+                $quoteOpenMarketStatus = "PASS"
+            } elseif ([string]$freshCheck.status -eq "WARN") {
+                $quoteOpenMarketStatus = "WARN"
+            } elseif ([string]$freshCheck.status -eq "FAIL") {
+                $quoteOpenMarketStatus = "FAIL"
+            }
+        }
+    } catch {
+        Write-Warning ("Could not parse MT5 verification report for overall_status: {0}" -f $_.Exception.Message)
+    }
+}
+
+$metaeditorStatus = "NOT_VERIFIED"
+$parityStatus = "NOT_VERIFIED"
+$allStatuses = @(
+    $prereqStatus,
+    $mt5Status,
+    $apiStatus,
+    $metaeditorStatus,
+    $parityStatus,
+    $dpapiRoundtripStatus,
+    $windowsAclStatus,
+    $timeSyncStatus,
+    $quoteOpenMarketStatus
+)
 
 $gateBStatus = "BLOCKED"
-if ($prereqExit -ne 0 -or $mt5Exit -ne 0 -or ($VerifyApi -and $healthExit -ne 0)) {
+if ($prereqStatus -eq "FAIL" -or $mt5Status -eq "FAIL" -or $apiStatus -eq "FAIL" -or $quoteOpenMarketStatus -eq "FAIL") {
     $gateBStatus = "FAIL"
-} elseif ($BrokerId -ne "NOT_CONFIGURED" -and $ExpectedServer -and $ExpectedLogin -and $VerifyApi) {
-    # External MetaEditor compile + MQL5 parity must still be attached by reviewer
+} elseif (
+    $BrokerId -ne "NOT_CONFIGURED" -and
+    $ExpectedServer -and
+    $ExpectedLogin -and
+    $TerminalId -ne "NOT_CONFIGURED" -and
+    $VerifyApi -and
+    ($allStatuses -notcontains "NOT_VERIFIED") -and
+    ($allStatuses -notcontains "WARN") -and
+    ($allStatuses -notcontains "BLOCKED")
+) {
     $gateBStatus = "READY_FOR_REVIEW"
 }
 
 $qualification = [ordered]@{
     schema_version = "1.0.0"
     timestamp_utc = [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
-    intended_broker = "Forexer"
+    intended_broker = "IFC Markets"
     broker_id_supplied = $BrokerId
     expected_server_supplied = if ($ExpectedServer) { $ExpectedServer } else { "NOT_CONFIGURED" }
     expected_login_supplied = if ($ExpectedLogin) { "REDACTED_SUPPLIED" } else { "NOT_CONFIGURED" }
@@ -127,8 +188,12 @@ $qualification = [ordered]@{
         preflight = $prereqStatus
         mt5_readonly_15_checks = $mt5Status
         api_loopback_health = $apiStatus
-        metaeditor_mql5_compile = "NOT_VERIFIED"
-        mql5_runtime_ifc07_parity = "NOT_VERIFIED"
+        metaeditor_mql5_compile = $metaeditorStatus
+        mql5_runtime_ifc07_parity = $parityStatus
+        dpapi_roundtrip = $dpapiRoundtripStatus
+        windows_acl_validation = $windowsAclStatus
+        time_sync = $timeSyncStatus
+        quote_freshness_open_market = $quoteOpenMarketStatus
     }
     artifacts = [ordered]@{
         preflight_report = $prereqOut

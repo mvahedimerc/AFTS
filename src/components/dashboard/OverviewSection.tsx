@@ -128,7 +128,7 @@ export function OverviewSection({
           <div className="text-xs font-medium text-slate-500">بروکر هدف / وضعیت پروفایل</div>
           <div className="mt-2 flex items-baseline gap-2">
             <span dir="ltr" className="font-mono text-base font-bold text-slate-900">
-              {brokerProfileData?.broker_company ?? 'Forexer'}
+              {brokerProfileData?.broker_company ?? 'IFC Markets'}
             </span>
             <span className="text-[11px] text-slate-500">
               {brokerProfileData
@@ -139,7 +139,7 @@ export function OverviewSection({
             </span>
           </div>
           <div className="mt-2 text-[11px] text-slate-500">
-            اتصال واقعی Forexer:{' '}
+            اتصال واقعی IFC Markets:{' '}
             <span className="font-medium text-slate-700">
               {brokerProfileData && !isSimulated && mt5Data?.mt5_real_runtime_verified
                 ? 'تأیید شده'
@@ -158,7 +158,7 @@ export function OverviewSection({
           </div>
           <div className="mt-2 text-[11px] text-slate-500">
             <span dir="ltr" className="font-mono tabular-nums">
-              {gateB.counts.PASS} PASS · {gateB.counts.NOT_VERIFIED} NOT_VERIFIED ·{' '}
+              {gateB.counts.PASS} PASS · {gateB.counts.WARN} WARN · {gateB.counts.NOT_VERIFIED} NOT_VERIFIED ·{' '}
               {gateB.counts.BLOCKED} BLOCKED
             </span>
           </div>
@@ -259,7 +259,7 @@ export function OverviewSection({
               <span dir="ltr" className="font-mono text-[11px] font-semibold text-red-700">
                 GB-F01..06
               </span>
-              <span>اتصال فقط‌خواندنی واقعی به حساب دمو <span dir="ltr" className="font-mono">Forexer</span> و تکمیل ۲۷ فیلد نماد.</span>
+              <span>بررسی تازگی مظنه بازار باز در حساب دمو <span dir="ltr" className="font-mono">IFC Markets</span> (<span dir="ltr" className="font-mono">IFCMarkets-Demo</span>) — آخرین وضعیت <span dir="ltr" className="font-mono">STALE</span>.</span>
             </li>
             <li className="flex items-start gap-2">
               <span dir="ltr" className="font-mono text-[11px] font-semibold text-red-700">

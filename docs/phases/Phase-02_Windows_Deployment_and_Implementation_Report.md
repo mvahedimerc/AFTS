@@ -1,6 +1,6 @@
 # AFTS Phase 2 — Windows Deployment & Read-Only Implementation Report
 
-**Status:** `IMPLEMENTED (STRICT READ-ONLY)` — **CI Run #16 (`51865979531`, `e063bbda`): `PASS`** · **Real Windows / `Forexer` MT5 / MQL5 Compiler: `NOT_VERIFIED`**  
+**Status:** `IMPLEMENTED (STRICT READ-ONLY)` — **CI Run #23 (`0d82d68c`): `PASS`** · **Real Windows `IFC Markets` (`IFCMarkets-Demo`): Read-Only Connection Verified (`STALE` quote `WARN`) · DPAPI / MetaEditor / MQL5 Parity: `NOT_VERIFIED`**  
 **Gate B Status:** **`BLOCKED`** — Single consolidated status matrix: `docs/phases/Phase-02_Gate_B_Qualification_Matrix.md`  
 **Windows Qualification Bundle:** `deploy/windows/verify_readonly_integration.ps1` (unified entry point), `deploy/windows/qualification_report_schema.json`, `deploy/windows/FA_OPERATIONAL_AND_TROUBLESHOOTING_GUIDE.md`.  
 **Non-Negotiable Safety Invariants:** `TRADING_AUTHORIZED = false`, `EXECUTION_ENABLED = false`, `PHASE_4_EXECUTION = NOT_AUTHORIZED`, `DEMO_ORDER_PERMISSION = false`, `LIVE_ORDER_PERMISSION = false`.
@@ -45,9 +45,9 @@ All numeric values convert via `parse_exact_mt5_decimal`; missing/unavailable va
 
 ## 3. Reconciled Broker Identity Status (`NOT_CONFIGURED` Live Fields)
 
-- **Intended target broker (per owner directive):** **`Forexer`** (unverified — do **not** fabricate specs or assume connectivity).
-- **Superseded historical reference:** Older specification docs (`v1.1`, Phase 0 audit) mentioned **`IFC Markets Demo`**. **Do NOT connect to IFC Markets** based on historical docs.
-- **Live fields currently `NOT_CONFIGURED`:** `broker_server`, `account_login`, `account_currency`, `leverage`, symbol specifications, and contract sizes. All remain strictly `NOT_CONFIGURED` / `UNKNOWN` until read from the owner's real Windows MT5 terminal via `deploy/windows/verify_mt5_readonly.py`.
+- **Authoritative operational broker (owner-verified on Windows 10):** **`IFC Markets`** (`broker_id=ifc_markets`, server **`IFCMarkets-Demo`**, account type **`DEMO`**, terminal `C:\Program Files\IFC Markets MT5\terminal64.exe`).
+- **Superseded draft reference:** Earlier draft docs mentioned **`Forexer`**.
+- **Owner-verified read-only facts:** Real connection OK, 612 symbols read, EURUSD 27-field spec complete, `BrokerCapabilityProfile` complete, account-terminal binding validated. Current verifier warning: genuine `STALE` quote (`2026-12-24 18:59:59 UTC` vs Sunday `2026-12-27`). Credentials, raw logins, currency, and leverage are **never** hardcoded in the repo.
 - **Adapter design:** Remains strictly **broker-neutral** so any authorized broker can be configured through environment/config without code changes.
 
 ---

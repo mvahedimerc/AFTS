@@ -113,7 +113,7 @@ def _parse_gate_b_markdown(text: str) -> dict[str, Any]:
         requirement = parts[1]
         raw_status = parts[-1]
         match_status = re.search(
-            r"\b(PASS|FAIL|NOT_VERIFIED|BLOCKED|NOT_APPLICABLE)\b", raw_status
+            r"\b(PASS|FAIL|WARN|NOT_VERIFIED|BLOCKED|NOT_APPLICABLE)\b", raw_status
         )
         status = match_status.group(1) if match_status else "NOT_VERIFIED"
         evidence = parts[2] if len(parts) >= 4 else ""
@@ -131,6 +131,7 @@ def _parse_gate_b_markdown(text: str) -> dict[str, Any]:
     counts: dict[str, int] = {
         "PASS": 0,
         "FAIL": 0,
+        "WARN": 0,
         "BLOCKED": 0,
         "NOT_VERIFIED": 0,
         "NOT_APPLICABLE": 0,
@@ -143,10 +144,10 @@ def _parse_gate_b_markdown(text: str) -> dict[str, Any]:
 
     return {
         "overall_decision": overall_decision,
-        "intended_broker": "Forexer",
-        "broker_configuration_state": "NOT_CONFIGURED",
-        "baseline_commit": "e063bbdae31701cf75e5d970fdea356638f15348",
-        "baseline_ci_run": "51865979531",
+        "intended_broker": "IFC Markets",
+        "broker_configuration_state": "IFCMarkets-Demo (OWNER_VERIFIED_STALE_QUOTE)",
+        "baseline_commit": "0d82d68cef00e4df115fda2752f1be2030e764c2",
+        "baseline_ci_run": "23",
         "counts": counts,
         "sections": sections,
     }

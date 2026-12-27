@@ -48,11 +48,33 @@
         "mql5_runtime_ifc07_parity"
       ],
       "properties": {
-        "preflight": { "enum": ["PASS", "FAIL", "NOT_VERIFIED"] },
-        "mt5_readonly_15_checks": { "enum": ["PASS", "FAIL", "NOT_VERIFIED"] },
-        "api_loopback_health": { "enum": ["PASS", "FAIL", "NOT_VERIFIED"] },
-        "metaeditor_mql5_compile": { "enum": ["PASS", "FAIL", "NOT_VERIFIED"] },
-        "mql5_runtime_ifc07_parity": { "enum": ["PASS", "FAIL", "NOT_VERIFIED"] }
+        "preflight": {
+          "enum": ["PASS", "FAIL", "WARN", "NOT_VERIFIED", "BLOCKED", "NOT_APPLICABLE"]
+        },
+        "mt5_readonly_15_checks": {
+          "enum": ["PASS", "FAIL", "WARN", "NOT_VERIFIED", "BLOCKED", "NOT_APPLICABLE"]
+        },
+        "api_loopback_health": {
+          "enum": ["PASS", "FAIL", "WARN", "NOT_VERIFIED", "BLOCKED", "NOT_APPLICABLE"]
+        },
+        "metaeditor_mql5_compile": {
+          "enum": ["PASS", "FAIL", "WARN", "NOT_VERIFIED", "BLOCKED", "NOT_APPLICABLE"]
+        },
+        "mql5_runtime_ifc07_parity": {
+          "enum": ["PASS", "FAIL", "WARN", "NOT_VERIFIED", "BLOCKED", "NOT_APPLICABLE"]
+        },
+        "dpapi_roundtrip": {
+          "enum": ["PASS", "FAIL", "WARN", "NOT_VERIFIED", "BLOCKED", "NOT_APPLICABLE"]
+        },
+        "windows_acl_validation": {
+          "enum": ["PASS", "FAIL", "WARN", "NOT_VERIFIED", "BLOCKED", "NOT_APPLICABLE"]
+        },
+        "time_sync": {
+          "enum": ["PASS", "FAIL", "WARN", "NOT_VERIFIED", "BLOCKED", "NOT_APPLICABLE"]
+        },
+        "quote_freshness_open_market": {
+          "enum": ["PASS", "FAIL", "WARN", "NOT_VERIFIED", "BLOCKED", "NOT_APPLICABLE"]
+        }
       }
     },
     "artifacts": {

@@ -41,7 +41,7 @@ class _FakeAccountPort:
             source_id="unit-test",
             source_status=DataSourceStatus.SIMULATED,
             terminal_id="term-01",
-            broker_server="Forexer-Demo",
+            broker_server="IFCMarkets-Demo",
             account_id="987654321",
             retrieved_at_utc=now,
             source_timestamp_utc=now,
@@ -51,8 +51,8 @@ class _FakeAccountPort:
         return AccountInfoDTO(
             envelope=env,
             login="987654321",
-            server="Forexer-Demo",
-            company="Forexer",
+            server="IFCMarkets-Demo",
+            company="IFC Markets",
             currency="USD",
             account_type="DEMO",
             balance=Decimal("2000.00"),
@@ -181,15 +181,19 @@ class QualificationServiceTests(unittest.TestCase):
         self.assertTrue(body["ok"])
         matrix = body["matrix"]
         self.assertEqual(matrix["overall_decision"], "BLOCKED")
-        self.assertEqual(matrix["intended_broker"], "Forexer")
-        self.assertEqual(matrix["broker_configuration_state"], "NOT_CONFIGURED")
+        self.assertEqual(matrix["intended_broker"], "IFC Markets")
+        self.assertEqual(
+            matrix["broker_configuration_state"],
+            "IFCMarkets-Demo (OWNER_VERIFIED_STALE_QUOTE)",
+        )
         self.assertEqual(len(matrix["sections"]), 5)
         self.assertEqual(
             matrix["counts"],
             {
-                "PASS": 22,
+                "PASS": 27,
                 "FAIL": 0,
-                "BLOCKED": 7,
+                "WARN": 1,
+                "BLOCKED": 1,
                 "NOT_VERIFIED": 7,
                 "NOT_APPLICABLE": 2,
             },

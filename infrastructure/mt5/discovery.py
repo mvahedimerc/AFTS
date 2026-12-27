@@ -69,7 +69,7 @@ class RuntimeDiscoveryReport:
             "mt5_initialized": self.mt5_initialized,
             "terminal_connected": self.terminal_connected,
             "terminal_build": self.terminal_build,
-            "account_login_observed": self.account_login_observed,
+            "account_login_observed": _mask_login(self.account_login_observed),
             "broker_server_observed": self.broker_server_observed,
             "broker_company_observed": self.broker_company_observed,
             "readiness_state": self.readiness_state.value,
@@ -77,6 +77,16 @@ class RuntimeDiscoveryReport:
             "detail": self.detail,
             **safety_invariants_dict(),
         }
+
+
+def _mask_login(login: str | None) -> str | None:
+    if not login:
+        return None
+    if login.startswith("***"):
+        return login
+    if len(login) <= 3:
+        return "***"
+    return f"***{login[-3:]}"
 
 
 def _safe_load_mt5(

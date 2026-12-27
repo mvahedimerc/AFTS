@@ -52,7 +52,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { id: 'overview', label: 'نمای کلی', subtitle: 'وضعیت سرویس و موانع', icon: Activity },
   { id: 'mt5', label: 'اتصال MT5', subtitle: 'ترمینال و تازگی داده', icon: Server },
-  { id: 'account', label: 'حساب و بروکر', subtitle: 'Forexer و ۲۷ فیلد نماد', icon: Building2 },
+  { id: 'account', label: 'حساب و بروکر', subtitle: 'IFC Markets و ۲۷ فیلد نماد', icon: Building2 },
   { id: 'market', label: 'نمادها و بازار', subtitle: 'مظنه زنده فقط‌خواندنی', icon: TrendingUp },
   { id: 'security', label: 'امنیت و مجوزها', subtitle: 'قیود ایمنی و IFC-07', icon: ShieldCheck },
   { id: 'qualification', label: 'گزارش ارزیابی', subtitle: 'دانلود JSON ماسک‌شده', icon: FileCheck2 },
@@ -201,7 +201,7 @@ export function OperationalDashboard({
             <div>
               بروکر هدف:{' '}
               <span dir="ltr" className="font-mono font-semibold text-slate-800">
-                Forexer
+                IFC Markets
               </span>
             </div>
             <div className="mt-1">

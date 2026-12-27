@@ -358,7 +358,7 @@ export function SettingsView({
             <div>
               <div className="font-semibold" style={{ color: 'var(--dl-text-primary)' }}>وضعیت فونت و مجوز</div>
               <div className="mt-0.5 text-[11px]" style={{ color: 'var(--dl-text-muted)' }}>
-                <bdi dir="ltr" className="font-mono">Peyda</bdi>: نصب‌نشده / منتظر مجوز (<bdi dir="ltr" className="font-mono">OWN-004</bdi>) · fallback قانونی: <bdi dir="ltr" className="font-mono">Vazirmatn</bdi> / سیستم. هیچ فونت غیرمجازی دانلود یا hotlink نمی‌شود.
+                <bdi dir="ltr" className="font-mono">Peyda</bdi> (وزن‌های <bdi dir="ltr" className="font-mono">400 / 500 / 600 / 700</bdi>): صرفاً از طریق <bdi dir="ltr" className="font-mono">local()</bdi> سیستم فعال است؛ فایل‌های وب‌فونت لایسنس‌شده (<bdi dir="ltr" className="font-mono">.woff2</bdi>) هنوز تحویل نشده‌اند (<bdi dir="ltr" className="font-mono">OWN-004</bdi>). fallback: <bdi dir="ltr" className="font-mono">Vazirmatn</bdi> / سیستم.
               </div>
             </div>
             <StatusBadge code="NOT_VERIFIED" showCode={false} />

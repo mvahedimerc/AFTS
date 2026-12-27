@@ -29,6 +29,7 @@ export type DataValidityStatus =
 export type GateBStatus =
   | 'PASS'
   | 'FAIL'
+  | 'WARN'
   | 'BLOCKED'
   | 'NOT_VERIFIED'
   | 'NOT_APPLICABLE';
@@ -333,6 +334,7 @@ export interface GateBSection {
 export interface GateBCounts {
   PASS: number;
   FAIL: number;
+  WARN: number;
   BLOCKED: number;
   NOT_VERIFIED: number;
   NOT_APPLICABLE: number;

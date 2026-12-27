@@ -1,110 +1,103 @@
-# AFTS Phase 2 — Windows Read-Only Deployment, Verification & MetaEditor Guide
+# AFTS Phase 2 — Windows Read-Only Deployment, Qualification Runbook & MetaEditor Guide
 
-**Safety Invariants:** `TRADING_AUTHORIZED = false` · `EXECUTION_ENABLED = false` · `PHASE_4_EXECUTION = NOT_AUTHORIZED` · `DEMO_ORDER_PERMISSION = false` · `LIVE_ORDER_PERMISSION = false`.  
-**Execution Status in This Repo:** Windows scripts and harness were **NOT executed on Windows** inside the Linux build container.
-
----
-
-## 1. Installation Instructions (Windows x64)
-
-1. Install **Python 3.11+ (64-bit)** matching your 64-bit MetaTrader 5 terminal architecture.
-2. Clone the repository on your feature branch and create an isolated virtual environment:
-   ```powershell
-   python -m venv .venv
-   .\.venv\Scripts\Activate.ps1
-   python -m pip install --upgrade pip
-   pip install -e ".[dev,mt5-windows]"
-   ```
-3. Copy `deploy\windows\config.env.template` to a local protected path outside Git (for example `%LOCALAPPDATA%\AFTS\readonly.env`). **Do not** add passwords or API secrets to this file.
-4. Keep **Broker/Server/Account** fields as `NOT_CONFIGURED` until confirmed directly from your real MT5 terminal (**intended target per owner directive: `Forexer`**; historical docs referenced `IFC Markets Demo`, do **not** connect automatically to IFC Markets).
-5. Open your MT5 terminal manually, verify **Algo Trading / AutoTrading is OFF**, and run:
-   ```powershell
-   .\deploy\windows\check_prerequisites.ps1 -TerminalPath "C:\Path\To\terminal64.exe"
-   ```
+**Safety Invariants (Immutable):** `TRADING_AUTHORIZED = false` · `EXECUTION_ENABLED = false` · `PHASE_4_EXECUTION = NOT_AUTHORIZED` · `DEMO_ORDER_PERMISSION = false` · `LIVE_ORDER_PERMISSION = false`.  
+**Authoritative Operational Environment (Owner-Confirmed):**
+- **OS / Shell:** Windows 10 x64, PowerShell 5.1, Repo: `D:\WRK\AFTS`
+- **Python / Venv:** Python `3.13.2` x64 at `%LOCALAPPDATA%\AFTS\venv\Scripts\python.exe`, `MetaTrader5` `5.0.6231`
+- **Broker / Server / Type:** `IFC Markets` (`broker_id=ifc_markets`), `IFCMarkets-Demo`, `DEMO`
+- **Terminal:** `C:\Program Files\IFC Markets MT5\terminal64.exe`
+- **Verified So Far:** Real read-only MT5 connection OK, 612 symbols read, EURUSD 27-field spec complete, broker capability profile complete, account-terminal binding validated.
+- **Current Blocker on Quote Check:** Genuine `STALE` quote (last EURUSD tick `2026-12-24 18:59:59 UTC`, checked Sunday `2026-12-27`). **Do NOT relax freshness thresholds.**
 
 ---
 
-## 2. Running the Local Read-Only API (`127.0.0.1`, `workers=1`)
+## 1. Authoritative Ordered Windows Runbook (PowerShell 5.1 Single-Line Commands Only)
+
+Run each line individually inside `D:\WRK\AFTS` with MT5 open, manually signed into `IFCMarkets-Demo`, and **Algo Trading / AutoTrading OFF**. Replace `<YOUR_DEMO_LOGIN>` locally; never paste credentials into chat or commit them.
+
+1. **Environment Preflight (OS, Python, deps, ACLs, clock sync, terminal & MetaEditor discovery):**
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\deploy\windows\check_prerequisites.ps1 -TerminalPath "C:\Program Files\IFC Markets MT5\terminal64.exe" -PythonExe "$env:LOCALAPPDATA\AFTS\venv\Scripts\python.exe"
+   ```
+2. **Read-Only MT5 Verification (15 checks, exports redacted JSON; re-run during open market to clear `STALE`):**
+   ```powershell
+   & "$env:LOCALAPPDATA\AFTS\venv\Scripts\python.exe" -m deploy.windows.verify_mt5_readonly --terminal-path "C:\Program Files\IFC Markets MT5\terminal64.exe" --broker-id ifc_markets --expected-server IFCMarkets-Demo --expected-login <YOUR_DEMO_LOGIN> --terminal-id WIN-TERM-01 --symbol EURUSD --output "$env:LOCALAPPDATA\AFTS\reports\mt5_readonly_verification_latest.json"
+   ```
+3. **Unified Qualification + Loopback API Check (`127.0.0.1`, `workers=1`, auto-stops temp API):**
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\deploy\windows\verify_readonly_integration.ps1 -TerminalPath "C:\Program Files\IFC Markets MT5\terminal64.exe" -BrokerId ifc_markets -ExpectedServer IFCMarkets-Demo -ExpectedLogin <YOUR_DEMO_LOGIN> -TerminalId WIN-TERM-01 -Symbol EURUSD -PythonExe "$env:LOCALAPPDATA\AFTS\venv\Scripts\python.exe" -VerifyApi
+   ```
+4. **Offline Redacted Qualification Report Validation (6-status Gate B check, verifies zero login leak):**
+   ```powershell
+   & "$env:LOCALAPPDATA\AFTS\venv\Scripts\python.exe" -m deploy.windows.validate_qualification_report --qual-report (Get-ChildItem "$env:LOCALAPPDATA\AFTS\reports\qualification_report_*.json" | Sort-Object Name -Descending | Select-Object -First 1).FullName --mt5-report "$env:LOCALAPPDATA\AFTS\reports\mt5_readonly_verification_latest.json" --forbidden-login <YOUR_DEMO_LOGIN>
+   ```
+5. **Windows DPAPI Protection & Recovery Round-Trip (ephemeral non-secret test bytes only):**
+   ```powershell
+   & "$env:LOCALAPPDATA\AFTS\venv\Scripts\python.exe" -c "import os; from infrastructure.security.dpapi import is_dpapi_available, dpapi_protect, dpapi_unprotect; assert is_dpapi_available(); raw=os.urandom(32); ct=dpapi_protect(raw); assert dpapi_unprotect(ct)==raw; print('DPAPI_ROUNDTRIP_PASS')"
+   ```
+6. **MetaEditor Discovery (checks broker-branded and standard folders without guessing):**
+   ```powershell
+   Get-ChildItem -Path $env:ProgramFiles, ${env:ProgramFiles(x86)}, (Join-Path $env:LOCALAPPDATA "Programs") -Filter "metaeditor64.exe" -Recurse -Depth 3 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+   ```
+7. **Copy & Compile MQL5 Read-Only EA + IFC-07 Parity Script (replace `<DATA_DIR>` from MT5 `File -> Open Data Folder`):**
+   ```powershell
+   Copy-Item -Path .\mql5\Include\AFTS_IFC07_ReadOnly.mqh -Destination "<DATA_DIR>\MQL5\Include\AFTS_IFC07_ReadOnly.mqh" -Force; Copy-Item -Path .\mql5\Scripts\AFTS_IFC07_Parity_Test.mq5 -Destination "<DATA_DIR>\MQL5\Scripts\AFTS_IFC07_Parity_Test.mq5" -Force; Copy-Item -Path .\mql5\Experts\AFTS_ReadOnly_Telemetry_EA.mq5 -Destination "<DATA_DIR>\MQL5\Experts\AFTS_ReadOnly_Telemetry_EA.mq5" -Force
+   ```
+   ```powershell
+   & "C:\Program Files\IFC Markets MT5\metaeditor64.exe" /compile:"<DATA_DIR>\MQL5\Experts\AFTS_ReadOnly_Telemetry_EA.mq5" /log:"$env:LOCALAPPDATA\AFTS\logs\metaeditor_ea_compile.log"
+   ```
+   ```powershell
+   & "C:\Program Files\IFC Markets MT5\metaeditor64.exe" /compile:"<DATA_DIR>\MQL5\Scripts\AFTS_IFC07_Parity_Test.mq5" /log:"$env:LOCALAPPDATA\AFTS\logs\metaeditor_parity_compile.log"
+   ```
+   ```powershell
+   Get-Content -Path "$env:LOCALAPPDATA\AFTS\logs\metaeditor_ea_compile.log", "$env:LOCALAPPDATA\AFTS\logs\metaeditor_parity_compile.log" -Tail 20
+   ```
+8. **EA & Parity Runtime Check (manual in MT5 UI with `Algo Trading OFF`):**
+   - Attach `AFTS_IFC07_Parity_Test` to any chart; inspect the MT5 **Experts** tab and confirm `fail=0`.
+   - Confirm `AFTS_ReadOnly_Telemetry_EA` compiles with **0 errors, 0 warnings** and contains zero trade APIs.
+9. **Gate B Final Evaluation:** Re-run Steps 2, 3, and 4 during **open FX market hours** so step 14 reports `FRESH` (`PASS`). Gate B remains `BLOCKED` until all Windows, DPAPI, time sync, MetaEditor, MQL5 parity, and open-market quote checks produce real `PASS` evidence.
+
+---
+
+## 2. Running the Local Read-Only API Manually (`127.0.0.1`, `workers=1`)
 
 ```powershell
-# Start strictly on loopback 127.0.0.1 with 1 worker
-.\deploy\windows\start_readonly_api.ps1 -EnvFile "$env:LOCALAPPDATA\AFTS\readonly.env"
-
-# Verify health and read-only safety invariants
-.\deploy\windows\health_check.ps1
-
-# Graceful shutdown (never touches MT5 terminal)
-.\deploy\windows\stop_readonly_api.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\deploy\windows\start_readonly_api.ps1 -EnvFile "$env:LOCALAPPDATA\AFTS\readonly.env" -PythonExe "$env:LOCALAPPDATA\AFTS\venv\Scripts\python.exe"
+powershell -NoProfile -ExecutionPolicy Bypass -File .\deploy\windows\health_check.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\deploy\windows\stop_readonly_api.ps1
 ```
 
 *Hard guard:* Both `Settings` validation and `start_readonly_api.ps1` reject non-loopback hosts (`0.0.0.0`, `::`, LAN IPs) and reject `AFTS_TRADING_ENABLED=true` / `AFTS_ALLOW_LIVE_MODE=true`.
 
 ---
 
-## 3. Guided Real MT5 Read-Only Verification & Unified Gate B Qualification
+## 3. MetaEditor MQL5 Acceptance Checklist (`NOT_VERIFIED` Until Run on Windows)
 
-Run the single unified qualification entry point while MT5 is open and manually signed into your confirmed Demo account (`Algo Trading` **OFF**):
-```powershell
-.\deploy\windows\verify_readonly_integration.ps1 `
-  -TerminalPath "C:\Path\To\terminal64.exe" `
-  -BrokerId "Forexer" `
-  -ExpectedServer "<CONFIRMED_SERVER_NAME>" `
-  -ExpectedLogin "<CONFIRMED_DEMO_LOGIN>" `
-  -TerminalId "WIN-TERM-01" `
-  -Symbol "EURUSD" `
-  -VerifyApi
-```
-This runs preflight checks, executes the 15-check strict READ-ONLY MT5 harness, verifies loopback API safety invariants (starting and cleanly stopping a temporary `127.0.0.1` instance), and writes a consolidated machine-readable report matching `deploy/windows/qualification_report_schema.json` to `%LOCALAPPDATA%\AFTS\reports\qualification_report_<timestamp>.json` (account login masked to last 3 digits; zero passwords/keys).
-
-For the Persian operational and troubleshooting manual, see `deploy/windows/FA_OPERATIONAL_AND_TROUBLESHOOTING_GUIDE.md`.
+- [ ] `#include <AFTS_IFC07_ReadOnly.mqh>` resolves cleanly.
+- [ ] `OnInit` fails closed when `InpExpectedAccountLogin` / `InpExpectedBrokerServer` are empty or mismatched.
+- [ ] `OnDeinit` calls `EventKillTimer()`.
+- [ ] `OnTimer` performs non-blocking health/binding checks only; `OnTick` is empty (zero waits).
+- [ ] `AftsEncodeFrameHeader` / `AftsDecodeFrameHeader` enforce 4-byte `uint32 BE` and `1,048,576`-byte cap prior to allocation.
+- [ ] `AftsConstantTimeEquals` performs full-length XOR comparison.
+- [ ] `AftsIsAllowedReadOnlyMessageType` allows **only** the exact 17 read-only message types.
+- [ ] `AftsVerifyAccountServerBinding` validates `ACCOUNT_LOGIN` + `ACCOUNT_SERVER`.
+- [ ] Zero trade APIs (`OrderSend`, `OrderCheck`, `CTrade`, `PositionClose`, `PositionModify`, `OrderDelete`).
+- [ ] Live TCP socket loop + HMAC-SHA256 + `sequence`/`epoch` replay validation against `contracts/fixtures/ifc07_protocol_vectors.json` remain `NOT_VERIFIED` until run on Windows.
 
 ---
 
-## 4. MetaEditor MQL5 Compilation & Contract Checklist (`NOT VERIFIED` on Linux)
+## 4. Log Location, Redaction & Troubleshooting
 
-1. Open MT5 → `File → Open Data Folder`.
-2. Copy files preserving relative structure:
-   - `mql5\Include\AFTS_IFC07_ReadOnly.mqh` → `<DataFolder>\MQL5\Include\AFTS_IFC07_ReadOnly.mqh`
-   - `mql5\Experts\AFTS_ReadOnly_Telemetry_EA.mq5` → `<DataFolder>\MQL5\Experts\AFTS_ReadOnly_Telemetry_EA.mq5`
-3. Compile via MetaEditor GUI or CLI:
-   ```powershell
-   & "C:\Path\To\metaeditor64.exe" `
-     /compile:"<DataFolder>\MQL5\Experts\AFTS_ReadOnly_Telemetry_EA.mq5" `
-     /log:"%LOCALAPPDATA%\AFTS\logs\metaeditor_compile.log"
-   Get-Content "$env:LOCALAPPDATA\AFTS\logs\metaeditor_compile.log" -Tail 30
-   ```
-4. **Acceptance Checklist (0 errors, 0 warnings required):**
-   - [ ] `#include <AFTS_IFC07_ReadOnly.mqh>` resolves cleanly.
-   - [ ] `OnInit` fails closed when `InpExpectedAccountLogin` / `InpExpectedBrokerServer` are empty or mismatched.
-   - [ ] `OnDeinit` calls `EventKillTimer()`.
-   - [ ] `OnTimer` performs non-blocking health/binding checks only; `OnTick` is empty (zero waits).
-   - [ ] `AftsEncodeFrameHeader` / `AftsDecodeFrameHeader` enforce 4-byte `uint32 BE` and `1,048,576`-byte cap prior to allocation.
-   - [ ] `AftsConstantTimeEquals` performs full-length XOR comparison.
-   - [ ] `AftsIsAllowedReadOnlyMessageType` allows **only** the exact 17 read-only message types.
-   - [ ] `AftsVerifyAccountServerBinding` validates `ACCOUNT_LOGIN` + `ACCOUNT_SERVER`.
-   - [ ] Zero trade APIs (`OrderSend`, `OrderCheck`, `CTrade`, `PositionClose`, `PositionModify`, `OrderDelete`).
-   - [ ] Note: MQL5 header currently defines the framing/allowlist/binding/error contract constants and helper functions; full live TCP socket loop + HMAC-SHA256 execution + `sequence`/`epoch` replay validation against `contracts/fixtures/ifc07_protocol_vectors.json` remain **`NOT VERIFIED`** until implemented and compiled on Windows.
-
----
-
-## 5. Log Location & Redaction Rules
-
-- **Logs:** `%LOCALAPPDATA%\AFTS\logs\afts_api_stdout.log` and `afts_api_stderr.log`.
+- **Logs:** `%LOCALAPPDATA%\AFTS\logs\afts_api_stdout.log`, `afts_api_stderr.log`, `metaeditor_*.log`.
 - **Reports:** `%LOCALAPPDATA%\AFTS\reports\*.json`.
 - **PID File:** `%LOCALAPPDATA%\AFTS\run\afts_readonly_api.pid`.
-- **Redaction Rules:** Never log passwords, investor passwords, DPAPI ciphertext/keys, HMAC keys, full account logins, or auth tokens. Structured logs use `core/logging/structured.py` redaction rules. Verification reports mask logins to `***<last3>`.
-
----
-
-## 6. Troubleshooting
+- **Redaction Rules:** Never log passwords, investor passwords, DPAPI ciphertext/keys, HMAC keys, full account logins, or auth tokens. `verify_mt5_readonly.py`, `discovery.py:to_dict()`, and `read_only_qualification_service.py` mask account logins to `***<last3>`.
 
 | Symptom | Cause | Action |
 |---|---|---|
-| `python_x64_311_plus FAIL` | 32-bit or `<3.11` Python | Install 64-bit Python 3.11+ and recreate `.venv`. |
-| `python_mt5_package WARN` | Windows extra not installed | Run `pip install -e ".[mt5-windows]"`. |
-| `HTTP 503 NOT_CONFIGURED` on `/v1/mt5/*` | Default safe startup (no MT5 bound) | Expected until read-only verification/adapter wiring is run on Windows. |
-| `HTTP 503 DATA_STALE` | Quote older than `AFTS_QUOTE_MAX_AGE_SECONDS` | Market closed, symbol not subscribed in Market Watch, or stale terminal clock. |
-| `PROFILE_BINDING_MISMATCH` | Terminal account/server ≠ expected binding | Confirm exact Demo login/server; never override blindly. |
-| `LOOPBACK_ONLY_VIOLATION` | Host set to `0.0.0.0` or LAN IP | Set `AFTS_API_HOST=127.0.0.1`. |
+| `data_freshness_validated WARN` (`STALE`) | Market closed (e.g., weekend UTC) or unsubscribed symbol | Re-verify during open FX market; **never** relax `AFTS_QUOTE_MAX_AGE_SECONDS`. |
+| `data_freshness_validated FAIL` (`INVALID`) | Inverted or malformed quote (`ask < bid` or `<= 0`) | Fail-closed; inspect broker feed integrity before continuing. |
+| `metaeditor_binary WARN` (`NOT_VERIFIED`) | `metaeditor64.exe` not in probed folder | Run Step 6 discovery command and pass confirmed path. |
+| `PROFILE_BINDING_MISMATCH` | Terminal account/server != expected binding | Confirm `IFCMarkets-Demo` and exact Demo login; never override blindly. |
+| `HTTP 503 NOT_CONFIGURED` | Default safe startup (no MT5 bound) | Expected until read-only verification/adapter wiring is run on Windows. |
 | `DPAPI_UNAVAILABLE` | Running on Linux or non-Windows host | DPAPI runs only on Windows; no plaintext fallback exists by design. |
-| MetaEditor include not found | Header copied to wrong folder | Place in `<DataFolder>\MQL5\Include\AFTS_IFC07_ReadOnly.mqh`. |
