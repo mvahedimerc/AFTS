@@ -13,49 +13,37 @@
 
 ## 1. Authoritative Ordered Windows Runbook (PowerShell 5.1 Single-Line Commands Only)
 
-Run each line individually inside `D:\WRK\AFTS` with MT5 open, manually signed into `IFCMarkets-Demo`, and **Algo Trading / AutoTrading OFF**. Replace `<YOUR_DEMO_LOGIN>` locally; never paste credentials into chat or commit them.
+Run each line individually inside `D:\WRK\AFTS` with MT5 open, manually signed into `IFCMarkets-Demo`, and **Algo Trading / AutoTrading OFF**. **Never** pass your raw account login on the command line or paste credentials into chat.
 
-1. **Environment Preflight (OS, Python, deps, ACLs, clock sync, terminal & MetaEditor discovery):**
+1. **Create Optional Hash-Only Account Binding File (hidden prompt, zero raw login stored or passed on CLI):**
    ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File .\deploy\windows\check_prerequisites.ps1 -TerminalPath "C:\Program Files\IFC Markets MT5\terminal64.exe" -PythonExe "$env:LOCALAPPDATA\AFTS\venv\Scripts\python.exe"
+   & "$env:LOCALAPPDATA\AFTS\venv\Scripts\python.exe" -m deploy.windows.qualification_evidence hash-login --broker-id ifc_markets --expected-server IFCMarkets-Demo --output "$env:LOCALAPPDATA\AFTS\evidence\account_binding.sha256"
    ```
-2. **Read-Only MT5 Verification (15 checks, exports redacted JSON; re-run during open market to clear `STALE`):**
+2. **Generate Sealed Windows DPAPI Round-Trip Evidence (ephemeral random bytes only):**
    ```powershell
-   & "$env:LOCALAPPDATA\AFTS\venv\Scripts\python.exe" -m deploy.windows.verify_mt5_readonly --terminal-path "C:\Program Files\IFC Markets MT5\terminal64.exe" --broker-id ifc_markets --expected-server IFCMarkets-Demo --expected-login <YOUR_DEMO_LOGIN> --terminal-id WIN-TERM-01 --symbol EURUSD --output "$env:LOCALAPPDATA\AFTS\reports\mt5_readonly_verification_latest.json"
+   & "$env:LOCALAPPDATA\AFTS\venv\Scripts\python.exe" -m deploy.windows.qualification_evidence dpapi-check --output "$env:LOCALAPPDATA\AFTS\evidence\dpapi_roundtrip_latest.json"
    ```
-3. **Unified Qualification + Loopback API Check (`127.0.0.1`, `workers=1`, auto-stops temp API):**
+3. **Generate Sealed MetaEditor Compile Evidence (requires real compile logs and `.ex5` outputs):**
    ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File .\deploy\windows\verify_readonly_integration.ps1 -TerminalPath "C:\Program Files\IFC Markets MT5\terminal64.exe" -BrokerId ifc_markets -ExpectedServer IFCMarkets-Demo -ExpectedLogin <YOUR_DEMO_LOGIN> -TerminalId WIN-TERM-01 -Symbol EURUSD -PythonExe "$env:LOCALAPPDATA\AFTS\venv\Scripts\python.exe" -VerifyApi
+   & "$env:LOCALAPPDATA\AFTS\venv\Scripts\python.exe" -m deploy.windows.qualification_evidence compile-check --ea-source "C:\Users\Administrator\AppData\Roaming\MetaQuotes\Terminal\03EFA09D725A1F639868556764D11623\MQL5\Experts\AFTS_ReadOnly_Telemetry_EA.mq5" --ea-log "$env:LOCALAPPDATA\AFTS\logs\metaeditor_ea_compile.log" --ea-ex5 "C:\Users\Administrator\AppData\Roaming\MetaQuotes\Terminal\03EFA09D725A1F639868556764D11623\MQL5\Experts\AFTS_ReadOnly_Telemetry_EA.ex5" --parity-source "C:\Users\Administrator\AppData\Roaming\MetaQuotes\Terminal\03EFA09D725A1F639868556764D11623\MQL5\Scripts\AFTS_IFC07_Parity_Test.mq5" --parity-log "$env:LOCALAPPDATA\AFTS\logs\metaeditor_parity_compile.log" --parity-ex5 "C:\Users\Administrator\AppData\Roaming\MetaQuotes\Terminal\03EFA09D725A1F639868556764D11623\MQL5\Scripts\AFTS_IFC07_Parity_Test.ex5" --output "$env:LOCALAPPDATA\AFTS\evidence\metaeditor_compile_latest.json"
    ```
-4. **Offline Redacted Qualification Report Validation (6-status Gate B check, verifies zero login leak):**
+4. **Ingest Real MQL5 Parity Log from MT5 Experts Tab (`<LATEST_EXPERTS_LOG>`):**
    ```powershell
-   & "$env:LOCALAPPDATA\AFTS\venv\Scripts\python.exe" -m deploy.windows.validate_qualification_report --qual-report (Get-ChildItem "$env:LOCALAPPDATA\AFTS\reports\qualification_report_*.json" | Sort-Object Name -Descending | Select-Object -First 1).FullName --mt5-report "$env:LOCALAPPDATA\AFTS\reports\mt5_readonly_verification_latest.json" --forbidden-login <YOUR_DEMO_LOGIN>
+   & "$env:LOCALAPPDATA\AFTS\venv\Scripts\python.exe" -m deploy.windows.qualification_evidence parity-check --log "<LATEST_EXPERTS_LOG>" --source "C:\Users\Administrator\AppData\Roaming\MetaQuotes\Terminal\03EFA09D725A1F639868556764D11623\MQL5\Scripts\AFTS_IFC07_Parity_Test.mq5" --output "$env:LOCALAPPDATA\AFTS\evidence\mql5_parity_latest.json"
    ```
-5. **Windows DPAPI Protection & Recovery Round-Trip (ephemeral non-secret test bytes only):**
+5. **Verify Windows Time Sync Status (elevated PowerShell if service is stopped):**
    ```powershell
-   & "$env:LOCALAPPDATA\AFTS\venv\Scripts\python.exe" -c "import os; from infrastructure.security.dpapi import is_dpapi_available, dpapi_protect, dpapi_unprotect; assert is_dpapi_available(); raw=os.urandom(32); ct=dpapi_protect(raw); assert dpapi_unprotect(ct)==raw; print('DPAPI_ROUNDTRIP_PASS')"
+   w32tm /query /status
    ```
-6. **MetaEditor Discovery (checks broker-branded and standard folders without guessing):**
+6. **Unified Qualification Run + Loopback API Lifecycle (`127.0.0.1`, `workers=1`, HTTP `405` GET-only probes, auto-stops temp API, zero raw login on CLI):**
    ```powershell
-   Get-ChildItem -Path $env:ProgramFiles, ${env:ProgramFiles(x86)}, (Join-Path $env:LOCALAPPDATA "Programs") -Filter "metaeditor64.exe" -Recurse -Depth 3 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\deploy\windows\verify_readonly_integration.ps1 -TerminalPath "C:\Program Files\IFC Markets MT5\terminal64.exe" -DataDir "C:\Users\Administrator\AppData\Roaming\MetaQuotes\Terminal\03EFA09D725A1F639868556764D11623" -BrokerId ifc_markets -ExpectedServer IFCMarkets-Demo -BindingFile "$env:LOCALAPPDATA\AFTS\evidence\account_binding.sha256" -TerminalId WIN-TERM-01 -Symbol EURUSD -PythonExe "$env:LOCALAPPDATA\AFTS\venv\Scripts\python.exe" -DpapiEvidencePath "$env:LOCALAPPDATA\AFTS\evidence\dpapi_roundtrip_latest.json" -CompileEvidencePath "$env:LOCALAPPDATA\AFTS\evidence\metaeditor_compile_latest.json" -ParityEvidencePath "$env:LOCALAPPDATA\AFTS\evidence\mql5_parity_latest.json" -VerifyApi
    ```
-7. **Copy & Compile MQL5 Read-Only EA + IFC-07 Parity Script (replace `<DATA_DIR>` from MT5 `File -> Open Data Folder`):**
+7. **Offline Redacted Qualification Report Validation (6-status Gate B check; optional env var `AFTS_FORBIDDEN_LOGIN` checked without CLI arg):**
    ```powershell
-   Copy-Item -Path .\mql5\Include\AFTS_IFC07_ReadOnly.mqh -Destination "<DATA_DIR>\MQL5\Include\AFTS_IFC07_ReadOnly.mqh" -Force; Copy-Item -Path .\mql5\Scripts\AFTS_IFC07_Parity_Test.mq5 -Destination "<DATA_DIR>\MQL5\Scripts\AFTS_IFC07_Parity_Test.mq5" -Force; Copy-Item -Path .\mql5\Experts\AFTS_ReadOnly_Telemetry_EA.mq5 -Destination "<DATA_DIR>\MQL5\Experts\AFTS_ReadOnly_Telemetry_EA.mq5" -Force
+   & "$env:LOCALAPPDATA\AFTS\venv\Scripts\python.exe" -m deploy.windows.validate_qualification_report --qual-report (Get-ChildItem "$env:LOCALAPPDATA\AFTS\reports\qualification_report_*.json" | Sort-Object Name -Descending | Select-Object -First 1).FullName --mt5-report (Get-ChildItem "$env:LOCALAPPDATA\AFTS\reports\mt5_readonly_verification_*.json" | Sort-Object Name -Descending | Select-Object -First 1).FullName
    ```
-   ```powershell
-   & "C:\Program Files\IFC Markets MT5\metaeditor64.exe" /compile:"<DATA_DIR>\MQL5\Experts\AFTS_ReadOnly_Telemetry_EA.mq5" /log:"$env:LOCALAPPDATA\AFTS\logs\metaeditor_ea_compile.log"
-   ```
-   ```powershell
-   & "C:\Program Files\IFC Markets MT5\metaeditor64.exe" /compile:"<DATA_DIR>\MQL5\Scripts\AFTS_IFC07_Parity_Test.mq5" /log:"$env:LOCALAPPDATA\AFTS\logs\metaeditor_parity_compile.log"
-   ```
-   ```powershell
-   Get-Content -Path "$env:LOCALAPPDATA\AFTS\logs\metaeditor_ea_compile.log", "$env:LOCALAPPDATA\AFTS\logs\metaeditor_parity_compile.log" -Tail 20
-   ```
-8. **EA & Parity Runtime Check (manual in MT5 UI with `Algo Trading OFF`):**
-   - Attach `AFTS_IFC07_Parity_Test` to any chart; inspect the MT5 **Experts** tab and confirm `fail=0`.
-   - Confirm `AFTS_ReadOnly_Telemetry_EA` compiles with **0 errors, 0 warnings** and contains zero trade APIs.
-9. **Gate B Final Evaluation:** Re-run Steps 2, 3, and 4 during **open FX market hours** so step 14 reports `FRESH` (`PASS`). Gate B remains `BLOCKED` until all Windows, DPAPI, time sync, MetaEditor, MQL5 parity, and open-market quote checks produce real `PASS` evidence.
+8. **Gate B Final Evaluation:** Re-run Steps 6 and 7 during **open FX market hours** so step 14 reports `FRESH` (`PASS`). Gate B remains `BLOCKED` until all Windows, ACL, time sync, DPAPI, MetaEditor, MQL5 parity, API lifecycle, and open-market quote checks produce real validated `PASS` evidence.
 
 ---
 

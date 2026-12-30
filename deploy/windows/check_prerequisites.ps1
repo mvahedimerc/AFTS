@@ -116,7 +116,7 @@ $acctLogin = [System.Environment]::GetEnvironmentVariable("AFTS_ACCOUNT_LOGIN", 
 if (-not [string]::IsNullOrWhiteSpace($brokerId) -and $brokerId.Trim() -ne "NOT_CONFIGURED" -and -not [string]::IsNullOrWhiteSpace($brokerServer) -and -not [string]::IsNullOrWhiteSpace($acctLogin)) {
     Add-Check "broker_binding_config" "PASS" ("Configured broker={0}, server_set=True, login_set=True (values redacted)" -f $brokerId.Trim())
 } else {
-    Add-Check "broker_binding_config" "WARN" "NOT_CONFIGURED (authoritative target: IFC Markets / broker_id=ifc_markets / IFCMarkets-Demo; pass confirmed -BrokerId/-ExpectedServer/-ExpectedLogin during qualification)."
+    Add-Check "broker_binding_config" "WARN" "NOT_CONFIGURED (authoritative target: IFC Markets / broker_id=ifc_markets / IFCMarkets-Demo; pass -BrokerId/-ExpectedServer and optional -ExpectedLoginSha256 or -BindingFile during qualification)."
 }
 
 # 6. MT5 terminal discovery (explicit path preferred; broker-branded & standard folders probed read-only)
@@ -186,7 +186,8 @@ $aftsRoot = Join-Path $env:LOCALAPPDATA "AFTS"
 $logDir = Join-Path $aftsRoot "logs"
 $runDir = Join-Path $aftsRoot "run"
 $repDir = Join-Path $aftsRoot "reports"
-foreach ($dir in @($aftsRoot, $logDir, $runDir, $repDir)) {
+$evDir = Join-Path $aftsRoot "evidence"
+foreach ($dir in @($aftsRoot, $logDir, $runDir, $repDir, $evDir)) {
     try {
         if (-not (Test-Path -LiteralPath $dir)) {
             New-Item -ItemType Directory -Path $dir -Force | Out-Null
@@ -201,15 +202,21 @@ foreach ($dir in @($aftsRoot, $logDir, $runDir, $repDir)) {
 }
 
 try {
-    $acl = Get-Acl -LiteralPath $logDir
-    $broadRules = @($acl.Access | Where-Object { $_.IdentityReference.Value -match '^(Everyone|BUILTIN\\Users|NT AUTHORITY\\Authenticated Users)$' })
-    if ($broadRules.Count -eq 0) {
-        Add-Check "dir_acl_restricted" "PASS" ("No broad group ACEs on {0}" -f $logDir)
+    $broadDirs = [System.Collections.Generic.List[string]]::new()
+    foreach ($aclTarget in @($logDir, $runDir, $repDir, $evDir)) {
+        $acl = Get-Acl -LiteralPath $aclTarget
+        $broadRules = @($acl.Access | Where-Object { $_.IdentityReference.Value -match '^(Everyone|BUILTIN\\Users|NT AUTHORITY\\Authenticated Users)$' })
+        if ($broadRules.Count -gt 0) {
+            $broadDirs.Add((Split-Path -Leaf $aclTarget))
+        }
+    }
+    if ($broadDirs.Count -eq 0) {
+        Add-Check "dir_acl_restricted" "PASS" "No broad group ACEs on logs, run, reports, evidence."
     } else {
-        Add-Check "dir_acl_restricted" "WARN" ("Broad ACEs present on {0}; start_readonly_api.ps1 applies current-user icacls hardening." -f $logDir)
+        Add-Check "dir_acl_restricted" "WARN" ("Broad ACEs present on: {0}; start_readonly_api.ps1 applies current-user icacls hardening." -f ($broadDirs -join ", "))
     }
 } catch {
-    Add-Check "dir_acl_restricted" "WARN" ("Could not read ACL on {0}: {1}" -f $logDir, $_.Exception.Message)
+    Add-Check "dir_acl_restricted" "WARN" ("Could not read ACLs on sensitive AFTS folders: {0}" -f $_.Exception.Message)
 }
 
 # 10. Optional DataDir existence
@@ -253,16 +260,29 @@ try {
     Add-Check "loopback_port_free" "WARN" ("127.0.0.1:{0} is already in use or blocked" -f $ApiPort)
 }
 
-# 12. Windows clock synchronization (read-only w32tm query)
+# 12. Windows clock synchronization (read-only w32tm query — verifies actual sync source, stratum & timestamp)
 if ($isWin) {
     try {
         $w32 = Get-Command "w32tm.exe" -ErrorAction SilentlyContinue
         if ($null -ne $w32) {
-            $syncOut = (& $w32.Source /query /status 2>&1) -join " "
-            if ($LASTEXITCODE -eq 0 -and $syncOut -match 'Source:') {
-                Add-Check "windows_clock_sync" "PASS" "w32tm reports active time synchronization status."
+            $rawLines = @(& $w32.Source /query /status 2>&1)
+            $syncOut = $rawLines -join " "
+            $srcLine = ($rawLines | Where-Object { $_ -match '^\s*Source\s*:' } | Select-Object -First 1)
+            $stratumLine = ($rawLines | Where-Object { $_ -match '^\s*Stratum\s*:' } | Select-Object -First 1)
+            $lastSyncLine = ($rawLines | Where-Object { $_ -match '^\s*Last Successful Sync Time\s*:' } | Select-Object -First 1)
+            $srcVal = if ($srcLine) { ($srcLine -replace '^\s*Source\s*:\s*', '').Trim() } else { "" }
+            $stratumVal = 0
+            if ($stratumLine -and ($stratumLine -match '(\d+)')) {
+                $stratumVal = [int]$Matches[1]
+            }
+            $lastSyncVal = if ($lastSyncLine) { ($lastSyncLine -replace '^\s*Last Successful Sync Time\s*:\s*', '').Trim() } else { "" }
+            $badSource = (-not $srcVal) -or ($srcVal -match '(Local CMOS Clock|Free-running System Clock)')
+            $badSync = (-not $lastSyncVal) -or ($lastSyncVal -match '^(unspecified|never|n/a)$')
+            $badStratum = ($stratumVal -lt 1 -or $stratumVal -gt 15)
+            if ($LASTEXITCODE -eq 0 -and -not $badSource -and -not $badSync -and -not $badStratum) {
+                Add-Check "windows_clock_sync" "PASS" ("Synced source='{0}' stratum={1} last_sync='{2}'" -f $srcVal, $stratumVal, $lastSyncVal)
             } else {
-                Add-Check "windows_clock_sync" "WARN" "w32tm did not confirm active sync; IFC-07 requires clock skew <= 30s."
+                Add-Check "windows_clock_sync" "WARN" ("Clock sync NOT_VERIFIED (source='{0}', stratum={1}, last_sync='{2}'); IFC-07 requires skew <= 30s." -f $srcVal, $stratumVal, $lastSyncVal)
             }
         } else {
             Add-Check "windows_clock_sync" "WARN" "w32tm.exe not available; verify Windows Time service manually."

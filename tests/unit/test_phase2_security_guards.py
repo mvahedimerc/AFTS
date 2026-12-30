@@ -322,6 +322,20 @@ class TestPhase2SecurityAndExecutionProhibition(unittest.TestCase):
         self.assertIn('intended_broker = "IFC Markets"', verify_ps1)
         self.assertIn("quote_freshness_open_market", verify_ps1)
         self.assertIn('$allStatuses -notcontains "NOT_VERIFIED"', verify_ps1)
+        self.assertNotIn("--expected-login ", verify_ps1)
+        self.assertNotIn("[string]$ExpectedLogin ", verify_ps1)
+        self.assertIn("qualification_evidence", verify_ps1)
+        self.assertIn("dpapi_roundtrip", health_ps1 + verify_ps1)
+        self.assertIn("/v1/qualification/gate-b", health_ps1)
+        self.assertIn("GET_ONLY_VIOLATION", health_ps1)
+        self.assertIn("reports", start_ps1)
+        self.assertIn("evidence", start_ps1)
+
+        verify_py = (REPO_ROOT / "deploy" / "windows" / "verify_mt5_readonly.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn('"--expected-login"', verify_py)
+        self.assertIn('"--expected-login-sha256"', verify_py)
 
         schema_path = REPO_ROOT / "deploy" / "windows" / "qualification_report_schema.json"
         self.assertTrue(schema_path.exists())

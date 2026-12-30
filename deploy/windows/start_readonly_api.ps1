@@ -90,14 +90,17 @@ $env:AFTS_API_PORT = "$Port"
 $aftsRoot = Join-Path $env:LOCALAPPDATA "AFTS"
 $logDir = Join-Path $aftsRoot "logs"
 $runDir = Join-Path $aftsRoot "run"
-New-Item -ItemType Directory -Path $logDir -Force | Out-Null
-New-Item -ItemType Directory -Path $runDir -Force | Out-Null
+$repDir = Join-Path $aftsRoot "reports"
+$evDir = Join-Path $aftsRoot "evidence"
+foreach ($dir in @($logDir, $runDir, $repDir, $evDir)) {
+    New-Item -ItemType Directory -Path $dir -Force | Out-Null
+}
 
-# Restrict logs/run directories to the current Windows user only (best-effort if icacls exists)
+# Restrict sensitive AFTS directories to the current Windows user only
 $icaclsExe = Get-Command "icacls.exe" -ErrorAction SilentlyContinue
 if ($null -ne $icaclsExe) {
     $currentIdentity = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
-    foreach ($dir in @($logDir, $runDir)) {
+    foreach ($dir in @($logDir, $runDir, $repDir, $evDir)) {
         & $icaclsExe.Source $dir /inheritance:r /grant:r ("{0}:(OI)(CI)F" -f $currentIdentity) | Out-Null
         if ($LASTEXITCODE -ne 0) {
             Write-Warning ("ACL hardening via icacls failed for {0} (exit={1}). Verify folder permissions manually." -f $dir, $LASTEXITCODE)

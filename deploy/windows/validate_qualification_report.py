@@ -125,9 +125,14 @@ def validate_qualification_bundle(
     ts = qual_doc.get("timestamp_utc")
     if not isinstance(ts, str) or len(ts) < 20:
         errors.append("qual: timestamp_utc must be an RFC-3339 string >= 20 chars")
-    if qual_doc.get("expected_login_supplied") not in {"REDACTED_SUPPLIED", "NOT_CONFIGURED"}:
+    if qual_doc.get("expected_login_supplied") not in {
+        "REDACTED_SUPPLIED",
+        "DIGEST_VERIFIED",
+        "NOT_CONFIGURED",
+    }:
         errors.append(
-            "qual: expected_login_supplied must be 'REDACTED_SUPPLIED' or 'NOT_CONFIGURED'"
+            "qual: expected_login_supplied must be 'REDACTED_SUPPLIED', "
+            "'DIGEST_VERIFIED', or 'NOT_CONFIGURED'"
         )
     if qual_doc.get("gate_b_status") not in ALLOWED_GATE_B_VALUES:
         errors.append("qual: invalid gate_b_status value")
@@ -289,11 +294,17 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--qual-report", required=True)
     parser.add_argument("--mt5-report", default=None)
-    parser.add_argument("--forbidden-login", default=None)
+    parser.add_argument(
+        "--forbidden-login-env",
+        default="AFTS_FORBIDDEN_LOGIN",
+        help="Optional env var name holding login to scan for leaks (avoids CLI arg).",
+    )
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
+    import os
+
     args = _parse_args(argv)
     qual_raw = json.loads(pathlib.Path(args.qual_report).read_text(encoding="utf-8"))
     if not isinstance(qual_raw, dict):
@@ -304,8 +315,9 @@ def main(argv: list[str] | None = None) -> int:
         if not isinstance(loaded, dict):
             raise SystemExit("mt5-report root must be a JSON object")
         mt5_raw = loaded
+    forbidden_val = os.environ.get(args.forbidden_login_env) if args.forbidden_login_env else None
     summary = validate_qualification_bundle(
-        qual_raw, mt5_raw, forbidden_login=args.forbidden_login
+        qual_raw, mt5_raw, forbidden_login=(forbidden_val or None)
     )
     print(json.dumps(summary, indent=2, sort_keys=True))
     return 0 if summary["verdict"] == "READY_FOR_GATE_B_SIGN_OFF" else 1

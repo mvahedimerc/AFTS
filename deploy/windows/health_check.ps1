@@ -32,7 +32,9 @@ $endpoints = @(
     @{ path = "/ready"; kind = "batch1_readiness"; allowed = @(200, 503) },
     @{ path = "/v1/status"; kind = "batch1_status"; allowed = @(200) },
     @{ path = "/v1/mt5/status"; kind = "phase2"; allowed = @(200, 503) },
-    @{ path = "/v1/broker/profile"; kind = "phase2"; allowed = @(200, 503) }
+    @{ path = "/v1/broker/profile"; kind = "phase2"; allowed = @(200, 503) },
+    @{ path = "/v1/qualification/latest"; kind = "phase2"; allowed = @(200, 503) },
+    @{ path = "/v1/qualification/gate-b"; kind = "phase2"; allowed = @(200) }
 )
 
 $hasFailure = $false
@@ -106,6 +108,38 @@ foreach ($ep in $endpoints) {
     if (-not $invariantsOk) { $hasFailure = $true }
     $checks.Add([ordered]@{ path = $path; http_status = $httpCode; status = $st; detail = $detail })
     Write-Host ("[{0}] {1}: {2}" -f $st, $path, $detail)
+}
+
+# Verify GET-only enforcement: POST / PUT / DELETE must be rejected with HTTP 405
+$mutationProbes = @(
+    @{ path = "/v1/mt5/status"; method = "POST" },
+    @{ path = "/v1/mt5/status"; method = "DELETE" },
+    @{ path = "/v1/qualification/gate-b"; method = "POST" },
+    @{ path = "/v1/qualification/gate-b"; method = "PUT" },
+    @{ path = "/v1/qualification/gate-b"; method = "DELETE" }
+)
+foreach ($probe in $mutationProbes) {
+    $mPath = [string]$probe.path
+    $mMethod = [string]$probe.method
+    $mUri = "$baseUrl$mPath"
+    $mCode = 0
+    try {
+        $resp = Invoke-WebRequest -Uri $mUri -Method $mMethod -TimeoutSec $TimeoutSec -UseBasicParsing
+        $mCode = [int]$resp.StatusCode
+    } catch {
+        $webResp = $_.Exception.Response
+        if ($null -ne $webResp) {
+            $mCode = [int]$webResp.StatusCode
+        }
+    }
+    if ($mCode -eq 405) {
+        $checks.Add([ordered]@{ path = "$mMethod $mPath"; http_status = $mCode; status = "PASS"; detail = "HTTP 405 Method Not Allowed (GET-only enforced)" })
+        Write-Host ("[PASS] {0} {1}: HTTP 405 Method Not Allowed" -f $mMethod, $mPath)
+    } else {
+        $checks.Add([ordered]@{ path = "$mMethod $mPath"; http_status = $mCode; status = "FAIL"; detail = ("GET_ONLY_VIOLATION: expected 405, got {0}" -f $mCode) })
+        Write-Host ("[FAIL] {0} {1}: expected 405, got {2}" -f $mMethod, $mPath, $mCode)
+        $hasFailure = $true
+    }
 }
 
 $report = [ordered]@{

@@ -17,7 +17,7 @@
 1. **ترمینال MetaTrader 5** را روی Windows x64 باز کنید، به حساب Demo بروکر **IFC Markets** (`IFCMarkets-Demo`) به‌صورت دستی وارد شوید و مطمئن شوید گزینه **Algo Trading / AutoTrading خاموش (OFF)** است. *(هیچ رمز عبوری در کد، چت یا فایل `.env` قرار ندهید.)*
 2. **یک فرمان واحد ارزیابی (Qualification Entry Point)** را در PowerShell 5.1 داخل `D:\WRK\AFTS` اجرا کنید *(تک‌خطی)*:
    ```powershell
-   .\deploy\windows\verify_readonly_integration.ps1 -TerminalPath "C:\Program Files\IFC Markets MT5\terminal64.exe" -BrokerId "ifc_markets" -ExpectedServer "IFCMarkets-Demo" -ExpectedLogin "<DEMO_LOGIN_FROM_MT5>" -TerminalId "WIN-TERM-01" -Symbol "EURUSD" -PythonExe "$env:LOCALAPPDATA\AFTS\venv\Scripts\python.exe" -VerifyApi
+   .\deploy\windows\verify_readonly_integration.ps1 -TerminalPath "C:\Program Files\IFC Markets MT5\terminal64.exe" -BrokerId "ifc_markets" -ExpectedServer "IFCMarkets-Demo" -BindingFile "$env:LOCALAPPDATA\AFTS\evidence\account_binding.sha256" -TerminalId "WIN-TERM-01" -Symbol "EURUSD" -PythonExe "$env:LOCALAPPDATA\AFTS\venv\Scripts\python.exe" -VerifyApi
    ```
 3. فایل گزارش خروجی ذخیره‌شده در مسیر زیر را بررسی کنید (شماره حساب به‌صورت `***<last3>` سانسور شده و هیچ رمزی ذخیره نمی‌شود):
    ```text

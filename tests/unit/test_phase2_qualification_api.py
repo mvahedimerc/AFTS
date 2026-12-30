@@ -190,11 +190,11 @@ class QualificationServiceTests(unittest.TestCase):
         self.assertEqual(
             matrix["counts"],
             {
-                "PASS": 27,
+                "PASS": 30,
                 "FAIL": 0,
                 "WARN": 1,
                 "BLOCKED": 1,
-                "NOT_VERIFIED": 7,
+                "NOT_VERIFIED": 4,
                 "NOT_APPLICABLE": 2,
             },
         )

@@ -28,7 +28,9 @@
     "intended_broker": { "type": "string" },
     "broker_id_supplied": { "type": "string" },
     "expected_server_supplied": { "type": "string" },
-    "expected_login_supplied": { "enum": ["REDACTED_SUPPLIED", "NOT_CONFIGURED"] },
+    "expected_login_supplied": {
+      "enum": ["REDACTED_SUPPLIED", "DIGEST_VERIFIED", "NOT_CONFIGURED"]
+    },
     "terminal_id_supplied": { "type": "string" },
     "symbol_checked": { "type": "string" },
     "trading_authorized": { "const": false },

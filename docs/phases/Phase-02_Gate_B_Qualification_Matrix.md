@@ -1,8 +1,8 @@
 # AFTS Phase 2 — Consolidated Gate B Qualification Matrix
 
-**Authoritative Baseline:** GitHub `main` commit `0d82d68cef00e4df115fda2752f1be2030e764c2` · CI **Run #23 (`ALL 3 JOBS SUCCESS`, owner-confirmed)**  
+**Authoritative Baseline:** GitHub `main` commit `963a0e4a5aca05c761fc794bd9b611a0a2b351fd` · CI **Run #24 (`ID 52072501640`, `SUCCESS`, owner-confirmed)**  
 **Authoritative Real Broker:** **`IFC Markets`** (`broker_id=ifc_markets`, server **`IFCMarkets-Demo`**, account type **`DEMO`**, terminal `C:\Program Files\IFC Markets MT5\terminal64.exe`). Historical `Forexer` draft notes are superseded. Raw login, currency, leverage, and secrets are **never** hardcoded in the repository.  
-**Gate B Decision:** **`BLOCKED`** (real read-only MT5 connectivity, 612 symbols, EURUSD 27-field spec, capability profile, and account-terminal binding are owner-verified on Windows 10; Gate B remains blocked on open-market quote freshness `WARN`/`STALE`, Windows preflight/DPAPI/ACL/API lifecycle/`w32tm`, MetaEditor compile, MQL5 runtime parity, and final consolidated report).  
+**Gate B Decision:** **`BLOCKED`** (real read-only MT5 connectivity, 612 symbols, EURUSD 27-field spec, capability profile, account-terminal binding, DPAPI round-trip, MetaEditor compile of both MQL5 artifacts, and MQL5 parity `pass=38 fail=0` are owner-verified on Windows 10; Gate B remains blocked on open-market quote freshness `WARN`/`STALE`, Windows preflight/ACL/API lifecycle/`w32tm` sync verification, `GB-F06` read-only non-mutation proof in final report, and sealed consolidated report passing `validate_qualification_report.py`).  
 **Status Taxonomy:** `PASS` | `FAIL` | `WARN` | `NOT_VERIFIED` | `BLOCKED` | `NOT_APPLICABLE`  
 **Immutable Safety Invariants:** `TRADING_AUTHORIZED = false` · `EXECUTION_ENABLED = false` · `PHASE_4_EXECUTION = NOT_AUTHORIZED` · `DEMO_ORDER_PERMISSION = false` · `LIVE_ORDER_PERMISSION = false` · `EXECUTION_MODE = READ_ONLY`.
 
@@ -27,20 +27,20 @@
 
 ---
 
-## 2. Automated CI Verification (GitHub Actions Run #23 — `0d82d68c`)
+## 2. Automated CI Verification (GitHub Actions Run #24 — `963a0e4a`)
 
 | ID | Check | Evidence | Status |
 |---|---|---|---|
-| `GB-CI01` | Ruff (`core database apps infrastructure deploy tests`) | Run #23 *(new edits in this cycle await next CI run)* | `PASS` |
-| `GB-CI02` | Mypy strict (`core database apps infrastructure deploy`) | Run #23 *(new edits in this cycle await next CI run)* | `PASS` |
-| `GB-CI03` | PostgreSQL 16 + Alembic `upgrade / downgrade / upgrade` | Run #23 | `PASS` |
-| `GB-CI04` | Pytest suite (incl. FastAPI `TestClient` HTTP tests) | Run #23 | `PASS` |
-| `GB-CI05` | `unittest` normal & optimized (`-O`) | Run #23 + local container execution | `PASS` |
-| `GB-CI06` | `pip-audit` dependency security audit | Run #23 | `PASS` |
-| `GB-CI07` | Frontend (`tsc`, Vitest, `vite build`, `npm audit`, asset guard) | Run #23 + local container execution | `PASS` |
-| `GB-CI08` | Secret scan (`gitleaks`) | Run #23 | `PASS` |
+| `GB-CI01` | Ruff (`core database apps infrastructure deploy tests`) | Run #24 *(new edits in this cycle await next CI run)* | `PASS` |
+| `GB-CI02` | Mypy strict (`core database apps infrastructure deploy`) | Run #24 *(new edits in this cycle await next CI run)* | `PASS` |
+| `GB-CI03` | PostgreSQL 16 + Alembic `upgrade / downgrade / upgrade` | Run #24 | `PASS` |
+| `GB-CI04` | Pytest suite (incl. FastAPI `TestClient` HTTP tests) | Run #24 | `PASS` |
+| `GB-CI05` | `unittest` normal & optimized (`-O`) | Run #24 + local container execution | `PASS` |
+| `GB-CI06` | `pip-audit` dependency security audit | Run #24 | `PASS` |
+| `GB-CI07` | Frontend (`tsc`, Vitest, `vite build`, `npm audit`, asset guard) | Run #24 + local container execution | `PASS` |
+| `GB-CI08` | Secret scan (`gitleaks`) | Run #24 | `PASS` |
 
-*Note:* New edits created after Run #23 must trigger a subsequent GitHub Actions run to confirm continued green CI before Gate B closure. Canonical Gate B counts: `27 PASS / 0 FAIL / 1 WARN / 7 NOT_VERIFIED / 1 BLOCKED / 2 NOT_APPLICABLE` (`Gate B = BLOCKED`).
+*Note:* New edits created after Run #24 must trigger a subsequent GitHub Actions run to confirm continued green CI before Gate B closure. Canonical Gate B counts: `30 PASS / 0 FAIL / 1 WARN / 4 NOT_VERIFIED / 1 BLOCKED / 2 NOT_APPLICABLE` (`Gate B = BLOCKED`).
 
 ---
 
@@ -50,11 +50,11 @@
 |---|---|---|---|
 | `GB-W01` | PowerShell 5.1 runtime parse & execution of preflight (`check_prerequisites.ps1`) | Runbook Step 1 | `NOT_VERIFIED` |
 | `GB-W02` | Windows 10 x64 + Python `3.13.2` x64 + `%LOCALAPPDATA%\AFTS\venv` + `MetaTrader5 5.0.6231` | Owner-confirmed environment | `PASS` |
-| `GB-W03` | Windows DPAPI `CryptProtectData` / `CryptUnprotectData` round-trip under service account | Runbook Step 5 | `NOT_VERIFIED` |
-| `GB-W04` | Windows `start_readonly_api.ps1` (`127.0.0.1`, `workers=1`, ACLs), `health_check.ps1`, `stop_readonly_api.ps1` (PID ownership) | Runbook Step 3 (`-VerifyApi`) | `NOT_VERIFIED` |
-| `GB-W05` | Windows Time sync (`w32tm /query /status`) within `IFC-07` `±30s` clock-skew window | Runbook Step 1 | `NOT_VERIFIED` |
-| `GB-W06` | MetaEditor compilation of `AFTS_ReadOnly_Telemetry_EA.mq5` & `AFTS_IFC07_Parity_Test.mq5` (0 errors, 0 warnings) | Runbook Steps 6–7 | `NOT_VERIFIED` |
-| `GB-W07` | MQL5 live TCP loopback socket loop + HMAC-SHA256 + `epoch`/`sequence` replay parity against `ifc07_protocol_vectors.json` | Runbook Step 8 | `NOT_VERIFIED` |
+| `GB-W03` | Windows DPAPI `CryptProtectData` / `CryptUnprotectData` round-trip under service account (`DPAPI_ROUNDTRIP_PASS`) | Owner-verified; sealed artifact generated via `qualification_evidence dpapi-check` | `PASS` |
+| `GB-W04` | Windows `start_readonly_api.ps1` (`127.0.0.1`, `workers=1`, ACLs on `logs/run/reports/evidence`), `health_check.ps1` (incl. HTTP `405` GET-only probes), `stop_readonly_api.ps1` (PID ownership) | Runbook Step 3 (`-VerifyApi`) | `NOT_VERIFIED` |
+| `GB-W05` | Windows Time sync (`w32tm /query /status`: real NTP source, stratum, offset `<= ±30s`; service previously stopped) | Runbook Step 1 | `NOT_VERIFIED` |
+| `GB-W06` | MetaEditor compilation of `AFTS_ReadOnly_Telemetry_EA.mq5` & `AFTS_IFC07_Parity_Test.mq5` (`0 errors, 0 warnings`) | Owner-verified; sealed artifact generated via `qualification_evidence compile-check` | `PASS` |
+| `GB-W07` | MQL5 on-terminal parity run (`AFTS_IFC07_PARITY_SUMMARY pass=38 fail=0 trading_authorized=false execution_enabled=false`) | Owner-verified; sealed artifact generated via `qualification_evidence parity-check` | `PASS` |
 
 ---
 

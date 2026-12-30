@@ -239,6 +239,41 @@ class TestVerifyMT5ReadOnlyHarness(unittest.TestCase):
         self.assertTrue(res_ready["valid_schema"])
         self.assertEqual(res_ready["verdict"], "READY_FOR_GATE_B_SIGN_OFF")
 
+    def test_expected_login_sha256_binding_and_no_raw_cli_flag(self) -> None:
+        from deploy.windows.qualification_evidence import compute_account_login_digest
+        from deploy.windows.verify_mt5_readonly import _parse_args
+
+        good_digest = compute_account_login_digest(
+            "ifc_markets", "SIMULATED-DEMO-SERVER", "123456"
+        )
+        ok_rep = run_verification(
+            broker_id="ifc_markets",
+            expected_server="SIMULATED-DEMO-SERVER",
+            expected_login_sha256=good_digest,
+            expected_terminal_id="TERM-SIM-01",
+            symbol="EURUSD",
+            mt5_client=_FakeMT5ReadOnlyClient(login=123456, tick_age_seconds=2),
+            clock=lambda: _BASE_NOW,
+        )
+        self.assertEqual(ok_rep["overall_status"], "PASS")
+        self.assertEqual(ok_rep["account_binding_mode"], "DIGEST_VERIFIED")
+        self.assertNotIn('"123456"', json.dumps(ok_rep))
+
+        bad_rep = run_verification(
+            broker_id="ifc_markets",
+            expected_server="SIMULATED-DEMO-SERVER",
+            expected_login_sha256="0" * 64,
+            expected_terminal_id="TERM-SIM-01",
+            symbol="EURUSD",
+            mt5_client=_FakeMT5ReadOnlyClient(login=123456, tick_age_seconds=2),
+            clock=lambda: _BASE_NOW,
+        )
+        self.assertEqual(bad_rep["overall_status"], "FAIL")
+        self.assertEqual(bad_rep["account_binding_mode"], "MISMATCH")
+
+        with self.assertRaises(SystemExit):
+            _parse_args(["--expected-login", "123456"])
+
 
 if __name__ == "__main__":
     unittest.main()

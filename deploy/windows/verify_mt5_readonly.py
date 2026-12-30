@@ -34,6 +34,10 @@ from core.broker.models import (
     serialize_broker_profile,
     validate_profile_binding,
 )
+from deploy.windows.qualification_evidence import (
+    resolve_expected_login_sha256,
+    verify_account_binding_digest,
+)
 from infrastructure.mt5.adapter import MT5ReadOnlyAdapter
 from infrastructure.mt5.discovery import discover_mt5_runtime
 
@@ -85,6 +89,7 @@ def run_verification(
     broker_id: str = "NOT_CONFIGURED",
     expected_server: str | None = None,
     expected_login: str | None = None,
+    expected_login_sha256: str | None = None,
     expected_terminal_id: str = "NOT_CONFIGURED",
     symbol: str = "EURUSD",
     history_days: int = 7,
@@ -96,6 +101,7 @@ def run_verification(
     now_utc = clock() if clock is not None else dt.datetime.now(tz=dt.UTC)
     run_mode = "SIMULATED" if mt5_client is not None else "REAL_MT5_PROBE"
     results: list[dict[str, Any]] = []
+    account_binding_mode = "TERMINAL_OBSERVED_REDACTED"
 
     # 1. Terminal discovered
     disc = discover_mt5_runtime(
@@ -510,19 +516,42 @@ def run_verification(
                 None if expected_terminal_id == "NOT_CONFIGURED" else expected_terminal_id
             ),
         )
+        mismatched = list(binding.mismatched_fields)
+        if expected_login_sha256:
+            digest_ok = verify_account_binding_digest(
+                broker_id=profile.broker_id,
+                server=profile.broker_server,
+                login=profile.account_id,
+                expected_sha256=expected_login_sha256,
+            )
+            if digest_ok:
+                account_binding_mode = "DIGEST_VERIFIED"
+            else:
+                account_binding_mode = "MISMATCH"
+                if "account_id_digest" not in mismatched:
+                    mismatched.append("account_id_digest")
+        elif expected_login:
+            account_binding_mode = "IN_PROCESS_MATCH" if binding.valid else "MISMATCH"
+        elif not binding.valid:
+            account_binding_mode = "MISMATCH"
+        else:
+            account_binding_mode = "TERMINAL_OBSERVED_REDACTED"
+        binding_ok = binding.valid and not mismatched
         _record(
             results,
             step=15,
             name="account_terminal_binding_validated",
-            status="PASS" if binding.valid else "FAIL",
-            source=p_src if binding.valid else "INVALID",
+            status="PASS" if binding_ok else "FAIL",
+            source=p_src if binding_ok else "INVALID",
             detail=(
-                "Binding validated."
-                if binding.valid
-                else f"Mismatch fields: {list(binding.mismatched_fields)}"
+                f"Binding validated (mode={account_binding_mode})."
+                if binding_ok
+                else f"Mismatch fields: {mismatched} (mode={account_binding_mode})"
             ),
+            data={"binding_mode": account_binding_mode},
         )
     except MT5ReadOnlyError as exc:
+        account_binding_mode = "MISMATCH"
         for idx, nm in (
             (12, "broker_capability_profile_generated"),
             (13, "profile_sha256_reproducible"),
@@ -554,6 +583,7 @@ def run_verification(
         "run_mode": run_mode,
         "overall_status": overall,
         "readiness_state": readiness,
+        "account_binding_mode": account_binding_mode,
         "mixed_sources_allowed": False,
         "secrets_included": False,
         "broker_profile_sha256": profile.content_sha256() if profile else None,
@@ -564,13 +594,23 @@ def run_verification(
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="AFTS Phase 2 Read-Only MT5 Verification Harness (15 checks)"
+        description="AFTS Phase 2 Read-Only MT5 Verification Harness (15 checks)",
+        allow_abbrev=False,
     )
     parser.add_argument("--terminal-path", default=None)
     parser.add_argument("--data-dir", default=None)
     parser.add_argument("--broker-id", default="NOT_CONFIGURED")
     parser.add_argument("--expected-server", default=None)
-    parser.add_argument("--expected-login", default=None)
+    parser.add_argument(
+        "--expected-login-sha256",
+        default=None,
+        help="Optional SHA-256 binding digest (no raw login accepted on CLI).",
+    )
+    parser.add_argument(
+        "--binding-file",
+        default=None,
+        help="Optional file containing only the 64-char SHA-256 binding digest.",
+    )
     parser.add_argument("--terminal-id", default="NOT_CONFIGURED")
     parser.add_argument("--symbol", default="EURUSD")
     parser.add_argument("--history-days", type=int, default=7)
@@ -584,12 +624,16 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
+    expected_digest = resolve_expected_login_sha256(
+        explicit_sha256=args.expected_login_sha256,
+        binding_file=args.binding_file,
+    )
     report = run_verification(
         terminal_path=args.terminal_path,
         data_dir=args.data_dir,
         broker_id=args.broker_id,
         expected_server=args.expected_server,
-        expected_login=args.expected_login,
+        expected_login_sha256=expected_digest,
         expected_terminal_id=args.terminal_id,
         symbol=args.symbol,
         history_days=args.history_days,
