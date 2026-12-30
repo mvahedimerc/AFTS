@@ -34,12 +34,13 @@ from core.broker.models import (
     serialize_broker_profile,
     validate_profile_binding,
 )
+from infrastructure.mt5.adapter import MT5ReadOnlyAdapter
+from infrastructure.mt5.discovery import discover_mt5_runtime
+
 from deploy.windows.qualification_evidence import (
     resolve_expected_login_sha256,
     verify_account_binding_digest,
 )
-from infrastructure.mt5.adapter import MT5ReadOnlyAdapter
-from infrastructure.mt5.discovery import discover_mt5_runtime
 
 SourceLabel = Literal["REAL", "SIMULATED", "UNKNOWN", "STALE", "INVALID"]
 

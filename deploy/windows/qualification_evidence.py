@@ -367,12 +367,18 @@ def _inspect_compile_target(
                 f"{name}: compile reported {parsed['errors']} error(s), "
                 f"{parsed['warnings']} warning(s)"
             )
-    if source_path.is_file() and log_path.is_file():
-        if log_path.stat().st_mtime + 2 < source_path.stat().st_mtime:
-            issues.append(f"{name}: compile log is older than .mq5 source (stale)")
-    if source_path.is_file() and ex5_path.is_file():
-        if ex5_path.stat().st_mtime + 2 < source_path.stat().st_mtime:
-            issues.append(f"{name}: compiled .ex5 is older than .mq5 source (stale)")
+    if (
+        source_path.is_file()
+        and log_path.is_file()
+        and log_path.stat().st_mtime + 2 < source_path.stat().st_mtime
+    ):
+        issues.append(f"{name}: compile log is older than .mq5 source (stale)")
+    if (
+        source_path.is_file()
+        and ex5_path.is_file()
+        and ex5_path.stat().st_mtime + 2 < source_path.stat().st_mtime
+    ):
+        issues.append(f"{name}: compiled .ex5 is older than .mq5 source (stale)")
     if ex5_path.is_file() and ex5_path.stat().st_size == 0:
         issues.append(f"{name}: compiled .ex5 is empty")
 
@@ -594,9 +600,12 @@ def build_parity_evidence(
         expected_min_pass=min_pass,
     )
     issues = list(parsed["issues"])
-    if source_path is not None and source_path.is_file():
-        if log_path.stat().st_mtime + 2 < source_path.stat().st_mtime:
-            issues.append("parity_log: log is older than parity source .mq5 (stale)")
+    if (
+        source_path is not None
+        and source_path.is_file()
+        and log_path.stat().st_mtime + 2 < source_path.stat().st_mtime
+    ):
+        issues.append("parity_log: log is older than parity source .mq5 (stale)")
 
     status = "PASS" if not issues else "FAIL"
     return _seal_evidence(
