@@ -159,6 +159,159 @@ class TestQualificationEvidence(unittest.TestCase):
             )
             self.assertEqual(ev_stale["status"], "FAIL")
 
+    def test_metaeditor_actual_format_target_association_and_ambiguity(self) -> None:
+        ea_win = (
+            r"C:\Users\Administrator\AppData\Roaming\MetaQuotes\Terminal\ABC"
+            r"\MQL5\Experts\AFTS_ReadOnly_Telemetry_EA.mq5"
+        )
+        parity_win = (
+            r"C:\Users\Administrator\AppData\Roaming\MetaQuotes\Terminal\ABC"
+            r"\MQL5\Scripts\AFTS_IFC07_Parity_Test.mq5"
+        )
+        # Wrapped two-line MetaEditor format in shared log
+        shared_wrapped = (
+            f"Compile {ea_win}\r\n"
+            "- 0 errors, 0 warnings, 900 ms elapsed, cpu='X64 Regular'\r\n"
+            f"Compile {parity_win}\r\n"
+            "- 0 errors, 0 warnings, 746 ms elapsed, cpu='X64 Regular'\r\n"
+        )
+        ea_res = parse_metaeditor_compile_log(shared_wrapped, expected_source=ea_win)
+        self.assertTrue(ea_res["has_result_line"])
+        self.assertEqual(ea_res["log_format"], "metaeditor_compile")
+        self.assertEqual(ea_res["errors"], 0)
+        self.assertEqual(ea_res["warnings"], 0)
+        self.assertEqual(ea_res["matched_source"], ea_win)
+
+        # Case-insensitive slash normalization matches Windows path
+        parity_slash = parity_win.replace("\\", "/").lower()
+        pa_res = parse_metaeditor_compile_log(shared_wrapped, expected_source=parity_slash)
+        self.assertTrue(pa_res["has_result_line"])
+        self.assertEqual(pa_res["matched_source"], parity_win)
+
+        # Single-line format with EA failing and later Parity passing must NOT cross-attribute
+        shared_ea_fail = (
+            f"Compile {ea_win} - 1 errors, 0 warnings, 900 ms elapsed, cpu='X64 Regular'\n"
+            f"Compile {parity_win} - 0 errors, 0 warnings, 746 ms elapsed, cpu='X64 Regular'\n"
+        )
+        ea_fail = parse_metaeditor_compile_log(shared_ea_fail, expected_source=ea_win)
+        self.assertTrue(ea_fail["has_result_line"])
+        self.assertEqual(ea_fail["errors"], 1)
+        self.assertEqual(ea_fail["warnings"], 0)
+        pa_ok = parse_metaeditor_compile_log(shared_ea_fail, expected_source=parity_win)
+        self.assertTrue(pa_ok["has_result_line"])
+        self.assertEqual(pa_ok["errors"], 0)
+
+        # Missing matching target in Compile log must FAIL even if another target/Result exists
+        mixed_unmatched = (
+            f"Compile {parity_win} - 0 errors, 0 warnings, 746 ms elapsed, cpu='X64 Regular'\n"
+            "Result: 0 errors, 0 warnings\n"
+        )
+        missing_ea = parse_metaeditor_compile_log(mixed_unmatched, expected_source=ea_win)
+        self.assertFalse(missing_ea["has_result_line"])
+        self.assertIn("missing matching compile entry", missing_ea["error_reason"])
+
+        # Same basename under a different directory must NOT match
+        wrong_dir_ea = r"C:\Other\MQL5\Experts\AFTS_ReadOnly_Telemetry_EA.mq5"
+        wrong_dir = parse_metaeditor_compile_log(shared_wrapped, expected_source=wrong_dir_ea)
+        self.assertFalse(wrong_dir["has_result_line"])
+
+        # Duplicate matching entries for same target must FAIL as ambiguous
+        dup_ea = (
+            f"Compile {ea_win} - 1 errors, 0 warnings, 800 ms elapsed\n"
+            f"Compile {ea_win} - 0 errors, 0 warnings, 900 ms elapsed\n"
+        )
+        ambig = parse_metaeditor_compile_log(dup_ea, expected_source=ea_win)
+        self.assertFalse(ambig["has_result_line"])
+        self.assertTrue(ambig["ambiguous"])
+        self.assertEqual(ambig["match_count"], 2)
+
+        # Duplicate legacy Result: entries must FAIL as ambiguous
+        ambig_legacy = parse_metaeditor_compile_log(
+            "Result: 1 errors, 0 warnings\nResult: 0 errors, 0 warnings\n"
+        )
+        self.assertFalse(ambig_legacy["has_result_line"])
+        self.assertTrue(ambig_legacy["ambiguous"])
+
+        # Full end-to-end build_metaeditor_compile_evidence with shared UTF-16 MetaEditor log
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            ea_src = root / "AFTS_ReadOnly_Telemetry_EA.mq5"
+            pa_src = root / "AFTS_IFC07_Parity_Test.mq5"
+            shared_log = root / "metaeditor_shared.log"
+            ea_ex5 = root / "AFTS_ReadOnly_Telemetry_EA.ex5"
+            pa_ex5 = root / "AFTS_IFC07_Parity_Test.ex5"
+            ea_src.write_text("// ea\n", encoding="utf-8")
+            pa_src.write_text("// parity\n", encoding="utf-8")
+            ea_ex5.write_bytes(b"EX5EA" * 16)
+            pa_ex5.write_bytes(b"EX5PA" * 16)
+            shared_log.write_bytes(
+                (
+                    f"Compile {ea_src}\r\n"
+                    "- 0 errors, 0 warnings, 900 ms elapsed, cpu='X64 Regular'\r\n"
+                    f"Compile {pa_src}\r\n"
+                    "- 0 errors, 0 warnings, 746 ms elapsed, cpu='X64 Regular'\r\n"
+                ).encode("utf-16")
+            )
+            ev_ok = build_metaeditor_compile_evidence(
+                ea_source=ea_src,
+                ea_log=shared_log,
+                ea_ex5=ea_ex5,
+                parity_source=pa_src,
+                parity_log=shared_log,
+                parity_ex5=pa_ex5,
+                clock=lambda: _NOW,
+            )
+            self.assertEqual(ev_ok["status"], "PASS")
+            st_ok, errs_ok = validate_compile_evidence(ev_ok, now_utc=_NOW)
+            self.assertEqual(st_ok, "PASS", errs_ok)
+            for tgt in ev_ok["targets"]:
+                self.assertEqual(tgt["log_format"], "metaeditor_compile")
+                self.assertEqual(len(tgt["source_sha256"]), 64)
+                self.assertEqual(len(tgt["log_sha256"]), 64)
+                self.assertEqual(len(tgt["ex5_sha256"]), 64)
+
+            # Nonzero warning on parity target fails overall evidence
+            shared_log.write_bytes(
+                (
+                    f"Compile {ea_src}\r\n"
+                    "- 0 errors, 0 warnings, 900 ms elapsed, cpu='X64 Regular'\r\n"
+                    f"Compile {pa_src}\r\n"
+                    "- 0 errors, 2 warnings, 746 ms elapsed, cpu='X64 Regular'\r\n"
+                ).encode("utf-16")
+            )
+            ev_warn = build_metaeditor_compile_evidence(
+                ea_source=ea_src,
+                ea_log=shared_log,
+                ea_ex5=ea_ex5,
+                parity_source=pa_src,
+                parity_log=shared_log,
+                parity_ex5=pa_ex5,
+                clock=lambda: _NOW,
+            )
+            self.assertEqual(ev_warn["status"], "FAIL")
+
+            # Stale shared log older than source fails
+            shared_log.write_bytes(
+                (
+                    f"Compile {ea_src}\r\n"
+                    "- 0 errors, 0 warnings, 900 ms elapsed, cpu='X64 Regular'\r\n"
+                    f"Compile {pa_src}\r\n"
+                    "- 0 errors, 0 warnings, 746 ms elapsed, cpu='X64 Regular'\r\n"
+                ).encode("utf-16")
+            )
+            old_ts = ea_src.stat().st_mtime - 600
+            os.utime(shared_log, (old_ts, old_ts))
+            ev_stale = build_metaeditor_compile_evidence(
+                ea_source=ea_src,
+                ea_log=shared_log,
+                ea_ex5=ea_ex5,
+                parity_source=pa_src,
+                parity_log=shared_log,
+                parity_ex5=pa_ex5,
+                clock=lambda: _NOW,
+            )
+            self.assertEqual(ev_stale["status"], "FAIL")
+
     def test_mql5_parity_source_count_and_log_validation(self) -> None:
         parity_mq5 = REPO_ROOT / "mql5" / "Scripts" / "AFTS_IFC07_Parity_Test.mq5"
         self.assertEqual(count_parity_assertions_in_source(parity_mq5), 38)

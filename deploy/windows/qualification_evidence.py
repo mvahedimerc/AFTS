@@ -15,6 +15,7 @@ import hmac
 import json
 import os
 import pathlib
+import posixpath
 import re
 import sys
 from collections.abc import Callable
@@ -33,6 +34,18 @@ _SHA256_RE: Final[re.Pattern[str]] = re.compile(r"^[0-9a-f]{64}$")
 _METAEDITOR_RESULT_RE: Final[re.Pattern[str]] = re.compile(
     r"Result:\s*(\d+)\s+errors?,\s*(\d+)\s+warnings?",
     re.IGNORECASE,
+)
+_METAEDITOR_COMPILE_RE: Final[re.Pattern[str]] = re.compile(
+    r"(?m)^(?:[\d:. \t-]*\s)?Compile\s+"
+    r'(?P<source>"[^"\r\n]+?\.mq5"|\'[^\'\r\n]+?\.mq5\'|[^\r\n]+?\.mq5)'
+    r"\s*(?:\r?\n\s*)?-\s*(?P<errors>\d+)\s+errors?,\s*(?P<warnings>\d+)\s+warnings?"
+    r"(?P<tail>[^\r\n]*)",
+    re.IGNORECASE,
+)
+_METAEDITOR_COMPILE_HEADER_RE: Final[re.Pattern[str]] = re.compile(
+    r"(?m)^(?:[\d:. \t-]*\s)?Compile\s+"
+    r'(?P<source>"[^"\r\n]+?\.mq5"|\'[^\'\r\n]+?\.mq5\'|[^\r\n]+?\.mq5)'
+    r"(?:\s|$)"
 )
 _PARITY_SUMMARY_RE: Final[re.Pattern[str]] = re.compile(
     r"AFTS_IFC07_PARITY_SUMMARY\s+pass=(\d+)\s+fail=(\d+)\s+"
@@ -315,23 +328,140 @@ def validate_dpapi_evidence(
 # ---------------------------------------------------------------------------
 
 
-def parse_metaeditor_compile_log(log_text: str) -> dict[str, Any]:
-    """Parse MetaEditor compile output log (UTF-8 or UTF-16 decoded)."""
-    matches = list(_METAEDITOR_RESULT_RE.finditer(log_text))
-    if not matches:
-        return {
-            "has_result_line": False,
-            "errors": None,
-            "warnings": None,
-            "result_line": None,
-        }
-    last = matches[-1]
+def _normalize_compile_path(raw: str | pathlib.Path) -> str:
+    """Normalize Windows/POSIX .mq5 paths for strict case-insensitive matching."""
+    text = str(raw).strip()
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in {'"', "'"}:
+        text = text[1:-1].strip()
+    text = text.replace("\\", "/")
+    unc_prefix = "//" if text.startswith("//") else ""
+    text = re.sub(r"/+", "/", text.lstrip("/") if unc_prefix else text)
+    normalized = posixpath.normpath(text).lower()
+    return f"{unc_prefix}{normalized}" if unc_prefix else normalized
+
+
+def _empty_compile_parse(
+    *,
+    error_reason: str,
+    ambiguous: bool = False,
+    match_count: int = 0,
+) -> dict[str, Any]:
+    return {
+        "has_result_line": False,
+        "errors": None,
+        "warnings": None,
+        "result_line": None,
+        "log_format": None,
+        "matched_source": None,
+        "ambiguous": ambiguous,
+        "match_count": match_count,
+        "error_reason": error_reason,
+    }
+
+
+def _match_from_compile_entry(match: re.Match[str]) -> dict[str, Any]:
+    raw_src = match.group("source").strip()
+    if len(raw_src) >= 2 and raw_src[0] == raw_src[-1] and raw_src[0] in {'"', "'"}:
+        raw_src = raw_src[1:-1].strip()
+    normalized_line = " ".join(part.strip() for part in match.group(0).splitlines() if part.strip())
     return {
         "has_result_line": True,
-        "errors": int(last.group(1)),
-        "warnings": int(last.group(2)),
-        "result_line": last.group(0).strip(),
+        "errors": int(match.group("errors")),
+        "warnings": int(match.group("warnings")),
+        "result_line": normalized_line,
+        "log_format": "metaeditor_compile",
+        "matched_source": raw_src,
+        "ambiguous": False,
+        "match_count": 1,
+        "error_reason": None,
     }
+
+
+def _match_from_legacy_result(match: re.Match[str]) -> dict[str, Any]:
+    return {
+        "has_result_line": True,
+        "errors": int(match.group(1)),
+        "warnings": int(match.group(2)),
+        "result_line": match.group(0).strip(),
+        "log_format": "legacy_result",
+        "matched_source": None,
+        "ambiguous": False,
+        "match_count": 1,
+        "error_reason": None,
+    }
+
+
+def parse_metaeditor_compile_log(
+    log_text: str,
+    *,
+    expected_source: str | pathlib.Path | None = None,
+) -> dict[str, Any]:
+    """Parse MetaEditor compile output log (UTF-8 or UTF-16 decoded).
+
+    Supports both:
+    - Real MetaEditor format: `Compile <path>.mq5 - N errors, N warnings...`
+      (single-line or wrapped onto the next line starting with `-`)
+    - Legacy format: `Result: N errors, N warnings` (only when no `Compile`
+      entries are present in the log, to prevent cross-target attribution).
+    """
+    compile_matches = list(_METAEDITOR_COMPILE_RE.finditer(log_text))
+    compile_headers = list(_METAEDITOR_COMPILE_HEADER_RE.finditer(log_text))
+
+    if compile_matches or compile_headers:
+        if expected_source is None:
+            if len(compile_matches) == 1 and len(compile_headers) <= 1:
+                return _match_from_compile_entry(compile_matches[0])
+            if len(compile_matches) > 1:
+                return _empty_compile_parse(
+                    error_reason=(
+                        f"ambiguous compile log: found {len(compile_matches)} "
+                        "Compile entries without expected_source"
+                    ),
+                    ambiguous=True,
+                    match_count=len(compile_matches),
+                )
+            return _empty_compile_parse(
+                error_reason="compile log contains incomplete 'Compile' entry",
+                match_count=0,
+            )
+
+        target_norm = _normalize_compile_path(expected_source)
+        target_matches = [
+            m
+            for m in compile_matches
+            if _normalize_compile_path(m.group("source")) == target_norm
+        ]
+        if len(target_matches) == 1:
+            return _match_from_compile_entry(target_matches[0])
+        if len(target_matches) > 1:
+            return _empty_compile_parse(
+                error_reason=(
+                    f"ambiguous compile log: found {len(target_matches)} matching "
+                    f"entries for '{expected_source}'"
+                ),
+                ambiguous=True,
+                match_count=len(target_matches),
+            )
+        return _empty_compile_parse(
+            error_reason=f"missing matching compile entry for '{expected_source}'",
+            match_count=0,
+        )
+
+    legacy_matches = list(_METAEDITOR_RESULT_RE.finditer(log_text))
+    if len(legacy_matches) == 1:
+        return _match_from_legacy_result(legacy_matches[0])
+    if len(legacy_matches) > 1:
+        return _empty_compile_parse(
+            error_reason=(
+                f"ambiguous compile log: found {len(legacy_matches)} 'Result:' entries"
+            ),
+            ambiguous=True,
+            match_count=len(legacy_matches),
+        )
+    return _empty_compile_parse(
+        error_reason="compile log missing matching compile result entry",
+        match_count=0,
+    )
 
 
 def _inspect_compile_target(
@@ -352,16 +482,17 @@ def _inspect_compile_target(
     src_hash: str | None = _file_sha256(source_path) if source_path.is_file() else None
     log_hash: str | None = _file_sha256(log_path) if log_path.is_file() else None
     ex5_hash: str | None = _file_sha256(ex5_path) if ex5_path.is_file() else None
-    parsed: dict[str, Any] = {
-        "has_result_line": False,
-        "errors": None,
-        "warnings": None,
-        "result_line": None,
-    }
+    parsed: dict[str, Any] = _empty_compile_parse(
+        error_reason="compile log not inspected"
+    )
     if log_path.is_file():
-        parsed = parse_metaeditor_compile_log(_decode_text_auto(log_path.read_bytes()))
+        parsed = parse_metaeditor_compile_log(
+            _decode_text_auto(log_path.read_bytes()),
+            expected_source=source_path,
+        )
         if not parsed["has_result_line"]:
-            issues.append(f"{name}: compile log missing 'Result:' summary line")
+            reason = parsed.get("error_reason") or "missing compile result entry"
+            issues.append(f"{name}: {reason}")
         elif parsed["errors"] != 0 or parsed["warnings"] != 0:
             issues.append(
                 f"{name}: compile reported {parsed['errors']} error(s), "
@@ -392,6 +523,8 @@ def _inspect_compile_target(
         "errors": parsed["errors"],
         "warnings": parsed["warnings"],
         "result_line": parsed["result_line"],
+        "log_format": parsed.get("log_format"),
+        "matched_source": parsed.get("matched_source"),
         "issues": issues,
     }
 
