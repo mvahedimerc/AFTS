@@ -109,14 +109,17 @@ if ($safetyErrors.Count -eq 0) {
     Add-Check "readonly_safety_invariants" "FAIL" ($safetyErrors -join "; ")
 }
 
-# 5. Broker / protocol configuration status (never prints login or secret values)
+# 5. Broker / server binding configuration status (never reads, requires, or prints account login)
 $brokerId = [System.Environment]::GetEnvironmentVariable("AFTS_BROKER_ID", "Process")
 $brokerServer = [System.Environment]::GetEnvironmentVariable("AFTS_BROKER_SERVER", "Process")
-$acctLogin = [System.Environment]::GetEnvironmentVariable("AFTS_ACCOUNT_LOGIN", "Process")
-if (-not [string]::IsNullOrWhiteSpace($brokerId) -and $brokerId.Trim() -ne "NOT_CONFIGURED" -and -not [string]::IsNullOrWhiteSpace($brokerServer) -and -not [string]::IsNullOrWhiteSpace($acctLogin)) {
-    Add-Check "broker_binding_config" "PASS" ("Configured broker={0}, server_set=True, login_set=True (values redacted)" -f $brokerId.Trim())
+$brokerIdTrim = if ($null -ne $brokerId) { $brokerId.Trim() } else { "" }
+$brokerServerTrim = if ($null -ne $brokerServer) { $brokerServer.Trim() } else { "" }
+$brokerIdValid = (-not [string]::IsNullOrWhiteSpace($brokerIdTrim)) -and ($brokerIdTrim -ne "NOT_CONFIGURED")
+$brokerServerValid = (-not [string]::IsNullOrWhiteSpace($brokerServerTrim)) -and ($brokerServerTrim -ne "NOT_CONFIGURED")
+if ($brokerIdValid -and $brokerServerValid) {
+    Add-Check "broker_binding_config" "PASS" ("Configured broker={0}, server={1} (account login not required or stored)" -f $brokerIdTrim, $brokerServerTrim)
 } else {
-    Add-Check "broker_binding_config" "WARN" "NOT_CONFIGURED (authoritative target: IFC Markets / broker_id=ifc_markets / IFCMarkets-Demo; pass -BrokerId/-ExpectedServer and optional -ExpectedLoginSha256 or -BindingFile during qualification)."
+    Add-Check "broker_binding_config" "WARN" "NOT_CONFIGURED (authoritative target: IFC Markets / broker_id=ifc_markets / IFCMarkets-Demo; set AFTS_BROKER_ID and AFTS_BROKER_SERVER; account login is NOT required in env or CLI)."
 }
 
 # 6. MT5 terminal discovery (explicit path preferred; broker-branded & standard folders probed read-only)

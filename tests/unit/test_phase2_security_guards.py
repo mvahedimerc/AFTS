@@ -304,6 +304,11 @@ class TestPhase2SecurityAndExecutionProhibition(unittest.TestCase):
         self.assertIn("python_core_dependencies", prereq_ps1)
         self.assertIn("IFC Markets MT5", prereq_ps1)
         self.assertIn("metaeditor64.exe NOT_VERIFIED", prereq_ps1)
+        self.assertNotIn("AFTS_ACCOUNT_LOGIN", prereq_ps1)
+        self.assertNotIn("forexer", prereq_ps1.lower())
+        self.assertIn("$brokerIdValid -and $brokerServerValid", prereq_ps1)
+        self.assertIn('$brokerServerTrim -ne "NOT_CONFIGURED"', prereq_ps1)
+        self.assertIn("IFC Markets / broker_id=ifc_markets / IFCMarkets-Demo", prereq_ps1)
 
         health_ps1 = (REPO_ROOT / "deploy" / "windows" / "health_check.ps1").read_text(
             encoding="utf-8"
@@ -349,6 +354,64 @@ class TestPhase2SecurityAndExecutionProhibition(unittest.TestCase):
             self.assertIn("#requires -Version 5.1", content, str(ps_file))
             self.assertIn("Set-StrictMode -Version Latest", content, str(ps_file))
             self.assertNotIn(_UNSPECIFIED_IPV4_BIND, content, str(ps_file))
+
+    def test_broker_binding_config_passes_without_account_login(self) -> None:
+        prereq_ps1 = (REPO_ROOT / "deploy" / "windows" / "check_prerequisites.ps1").read_text(
+            encoding="utf-8"
+        )
+        start = prereq_ps1.index("# 5. Broker / server binding configuration status")
+        end = prereq_ps1.index("# 6. MT5 terminal discovery")
+        section = prereq_ps1[start:end]
+
+        self.assertIn("AFTS_BROKER_ID", section)
+        self.assertIn("AFTS_BROKER_SERVER", section)
+        self.assertNotIn("AFTS_ACCOUNT_LOGIN", section)
+        self.assertNotIn("forexer", section.lower())
+        self.assertIn('Add-Check "broker_binding_config" "PASS"', section)
+        self.assertIn('Add-Check "broker_binding_config" "WARN"', section)
+
+        def eval_ps1_binding(env: dict[str, str | None]) -> str:
+            bid = (env.get("AFTS_BROKER_ID") or "").strip()
+            bsrv = (env.get("AFTS_BROKER_SERVER") or "").strip()
+            bid_ok = bool(bid) and bid != "NOT_CONFIGURED"
+            bsrv_ok = bool(bsrv) and bsrv != "NOT_CONFIGURED"
+            return "PASS" if (bid_ok and bsrv_ok) else "WARN"
+
+        self.assertEqual(
+            eval_ps1_binding(
+                {
+                    "AFTS_BROKER_ID": "ifc_markets",
+                    "AFTS_BROKER_SERVER": "IFCMarkets-Demo",
+                }
+            ),
+            "PASS",
+        )
+        self.assertEqual(
+            eval_ps1_binding({"AFTS_BROKER_ID": "ifc_markets", "AFTS_BROKER_SERVER": ""}),
+            "WARN",
+        )
+        self.assertEqual(
+            eval_ps1_binding({"AFTS_BROKER_ID": "   ", "AFTS_BROKER_SERVER": "IFCMarkets-Demo"}),
+            "WARN",
+        )
+        self.assertEqual(
+            eval_ps1_binding(
+                {
+                    "AFTS_BROKER_ID": "NOT_CONFIGURED",
+                    "AFTS_BROKER_SERVER": "IFCMarkets-Demo",
+                }
+            ),
+            "WARN",
+        )
+        self.assertEqual(
+            eval_ps1_binding(
+                {
+                    "AFTS_BROKER_ID": "ifc_markets",
+                    "AFTS_BROKER_SERVER": "NOT_CONFIGURED",
+                }
+            ),
+            "WARN",
+        )
 
 
 if __name__ == "__main__":
