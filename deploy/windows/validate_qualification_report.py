@@ -26,61 +26,8 @@ import re
 import sys
 from typing import Final
 
-REQUIRED_QUAL_KEYS: Final[frozenset[str]] = frozenset(
-    {
-        "schema_version",
-        "timestamp_utc",
-        "intended_broker",
-        "broker_id_supplied",
-        "expected_server_supplied",
-        "expected_login_supplied",
-        "terminal_id_supplied",
-        "symbol_checked",
-        "trading_authorized",
-        "execution_enabled",
-        "phase_4_execution",
-        "demo_order_permission",
-        "live_order_permission",
-        "secrets_included",
-        "results",
-        "artifacts",
-        "gate_b_status",
-    }
-)
+from core.broker.qualification_schema import validate_qualification_report
 
-REQUIRED_RESULT_KEYS: Final[frozenset[str]] = frozenset(
-    {
-        "preflight",
-        "mt5_readonly_15_checks",
-        "api_loopback_health",
-        "metaeditor_mql5_compile",
-        "mql5_runtime_ifc07_parity",
-    }
-)
-
-OPTIONAL_WINDOWS_RESULT_KEYS: Final[frozenset[str]] = frozenset(
-    {
-        "dpapi_roundtrip",
-        "windows_acl_validation",
-        "time_sync",
-        "quote_freshness_open_market",
-    }
-)
-
-ALLOWED_RESULT_KEYS: Final[frozenset[str]] = (
-    REQUIRED_RESULT_KEYS | OPTIONAL_WINDOWS_RESULT_KEYS
-)
-
-REQUIRED_ARTIFACT_KEYS: Final[frozenset[str]] = frozenset(
-    {"preflight_report", "mt5_verification_report", "api_health_report"}
-)
-
-ALLOWED_RESULT_VALUES: Final[frozenset[str]] = frozenset(
-    {"PASS", "FAIL", "WARN", "NOT_VERIFIED", "BLOCKED", "NOT_APPLICABLE"}
-)
-ALLOWED_GATE_B_VALUES: Final[frozenset[str]] = frozenset(
-    {"BLOCKED", "FAIL", "READY_FOR_REVIEW"}
-)
 ALLOWED_SOURCE_LABELS: Final[frozenset[str]] = frozenset(
     {"REAL", "SIMULATED", "UNKNOWN", "STALE", "INVALID"}
 )
@@ -109,100 +56,11 @@ def validate_qualification_bundle(
     forbidden_login: str | None = None,
 ) -> dict[str, object]:
     """Validate consolidated qualification report and optional MT5 15-check report."""
-    errors: list[str] = []
-    blockers: list[str] = []
-
-    qual_keys = set(qual_doc.keys())
-    missing_qual = sorted(REQUIRED_QUAL_KEYS - qual_keys)
-    extra_qual = sorted(qual_keys - REQUIRED_QUAL_KEYS)
-    if missing_qual:
-        errors.append(f"qual: missing required keys: {missing_qual}")
-    if extra_qual:
-        errors.append(f"qual: unexpected extra keys: {extra_qual}")
-
-    if qual_doc.get("schema_version") != "1.0.0":
-        errors.append("qual: schema_version must equal '1.0.0'")
-    ts = qual_doc.get("timestamp_utc")
-    if not isinstance(ts, str) or len(ts) < 20:
-        errors.append("qual: timestamp_utc must be an RFC-3339 string >= 20 chars")
-    if qual_doc.get("expected_login_supplied") not in {
-        "REDACTED_SUPPLIED",
-        "DIGEST_VERIFIED",
-        "NOT_CONFIGURED",
-    }:
-        errors.append(
-            "qual: expected_login_supplied must be 'REDACTED_SUPPLIED', "
-            "'DIGEST_VERIFIED', or 'NOT_CONFIGURED'"
-        )
-    if qual_doc.get("gate_b_status") not in ALLOWED_GATE_B_VALUES:
-        errors.append("qual: invalid gate_b_status value")
-
-    _validate_safety_flags(qual_doc, errors, "qual")
-
-    status_counts: dict[str, int] = {
-        "PASS": 0,
-        "FAIL": 0,
-        "WARN": 0,
-        "NOT_VERIFIED": 0,
-        "BLOCKED": 0,
-        "NOT_APPLICABLE": 0,
-    }
-    windows_evidence_required: list[str] = []
-
-    results_obj = qual_doc.get("results")
-    if not isinstance(results_obj, dict):
-        errors.append("qual: results must be an object")
-    else:
-        r_keys = set(results_obj.keys())
-        missing_res = sorted(REQUIRED_RESULT_KEYS - r_keys)
-        extra_res = sorted(r_keys - ALLOWED_RESULT_KEYS)
-        if missing_res:
-            errors.append(f"qual.results: missing required keys: {missing_res}")
-        if extra_res:
-            errors.append(f"qual.results: unexpected extra keys: {extra_res}")
-        for key in sorted(r_keys & ALLOWED_RESULT_KEYS):
-            val = results_obj.get(key)
-            if not isinstance(val, str) or val not in ALLOWED_RESULT_VALUES:
-                errors.append(f"qual.results.{key}: invalid value '{val}'")
-                continue
-            status_counts[val] += 1
-            if val == "FAIL":
-                errors.append(f"qual.results.{key}: reported FAIL")
-            elif val in {"WARN", "NOT_VERIFIED", "BLOCKED"}:
-                blockers.append(f"qual.results.{key} is {val}")
-                if key in OPTIONAL_WINDOWS_RESULT_KEYS or key in {
-                    "metaeditor_mql5_compile",
-                    "mql5_runtime_ifc07_parity",
-                }:
-                    windows_evidence_required.append(f"{key}:{val}")
-        for win_key in sorted(OPTIONAL_WINDOWS_RESULT_KEYS - r_keys):
-            windows_evidence_required.append(f"{win_key}:MISSING_NOT_VERIFIED")
-
-    artifacts_obj = qual_doc.get("artifacts")
-    if not isinstance(artifacts_obj, dict):
-        errors.append("qual: artifacts must be an object")
-    else:
-        a_keys = set(artifacts_obj.keys())
-        if a_keys != REQUIRED_ARTIFACT_KEYS:
-            errors.append(
-                "qual.artifacts: key mismatch; expected "
-                f"{sorted(REQUIRED_ARTIFACT_KEYS)}, got {sorted(a_keys)}"
-            )
-        for req_str in ("preflight_report", "mt5_verification_report"):
-            if not isinstance(artifacts_obj.get(req_str), str):
-                errors.append(f"qual.artifacts.{req_str}: must be a string")
-        api_rep = artifacts_obj.get("api_health_report")
-        if api_rep is not None and not isinstance(api_rep, str):
-            errors.append("qual.artifacts.api_health_report: must be string or null")
-
-    if qual_doc.get("broker_id_supplied") == "NOT_CONFIGURED":
-        blockers.append("broker_id_supplied is NOT_CONFIGURED")
-    if qual_doc.get("expected_server_supplied") == "NOT_CONFIGURED":
-        blockers.append("expected_server_supplied is NOT_CONFIGURED")
-    if qual_doc.get("expected_login_supplied") == "NOT_CONFIGURED":
-        blockers.append("expected_login_supplied is NOT_CONFIGURED")
-    if qual_doc.get("terminal_id_supplied") == "NOT_CONFIGURED":
-        blockers.append("terminal_id_supplied is NOT_CONFIGURED")
+    qual_result = validate_qualification_report(qual_doc)
+    errors: list[str] = list(qual_result.all_errors)
+    blockers: list[str] = list(qual_result.blockers)
+    status_counts: dict[str, int] = dict(qual_result.status_counts)
+    windows_evidence_required: list[str] = list(qual_result.windows_evidence_required)
 
     if forbidden_login:
         qual_text = json.dumps(qual_doc)

@@ -45,12 +45,63 @@ class QualificationRoutesIntegrationTests(unittest.TestCase):
     def test_latest_download_returns_redacted_attachment(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             report_file = pathlib.Path(tmp) / "qualification_report_20261225T120000Z.json"
+            valid_payload = {
+                "schema_version": "1.0.0",
+                "timestamp_utc": "2026-12-25T12:00:00Z",
+                "intended_broker": "IFC Markets",
+                "broker_id_supplied": "ifc_markets",
+                "expected_server_supplied": "IFCMarkets-Demo",
+                "expected_login_supplied": "REDACTED_SUPPLIED",
+                "terminal_id_supplied": "TERM-IFC-01",
+                "symbol_checked": "EURUSD",
+                "trading_authorized": False,
+                "execution_enabled": False,
+                "phase_4_execution": "NOT_AUTHORIZED",
+                "demo_order_permission": False,
+                "live_order_permission": False,
+                "secrets_included": False,
+                "results": {
+                    "preflight": "PASS",
+                    "mt5_readonly_15_checks": "WARN",
+                    "api_loopback_health": "PASS",
+                    "metaeditor_mql5_compile": "PASS",
+                    "mql5_runtime_ifc07_parity": "PASS",
+                },
+                "artifacts": {
+                    "preflight_report": "preflight.json",
+                    "mt5_verification_report": "mt5_verify.json",
+                    "api_health_report": "api_health.json",
+                },
+                "gate_b_status": "BLOCKED",
+            }
+            report_file.write_text(json.dumps(valid_payload), encoding="utf-8")
+            client = self._build_client(report_file)
+            resp = client.get("/v1/qualification/latest")
+            self.assertEqual(resp.status_code, 200)
+            payload = resp.json()
+            self.assertTrue(payload["schema_valid"])
+            self.assertEqual(payload["report"]["schema_version"], "1.0.0")
+
+            dl = client.get("/v1/qualification/latest/download")
+            self.assertEqual(dl.status_code, 200)
+            self.assertIn(
+                'filename="afts_qualification_report_redacted.json"',
+                dl.headers.get("content-disposition", ""),
+            )
+            self.assertEqual(dl.headers.get("x-content-type-options"), "nosniff")
+            parsed = json.loads(dl.text)
+            self.assertEqual(parsed["schema_version"], "1.0.0")
+            self.assertEqual(parsed["expected_login_supplied"], "REDACTED_SUPPLIED")
+
+    def test_invalid_report_with_secret_keys_fails_closed_no_leak(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            report_file = pathlib.Path(tmp) / "qualification_report_20261225T120000Z.json"
             report_file.write_text(
                 json.dumps(
                     {
                         "overall_status": "BLOCKED",
                         "account_login": "555666777",
-                        "secret_value": "top-secret",
+                        "secret_value": "top-secret-never-leak",
                         "trading_authorized": False,
                         "execution_enabled": False,
                         "phase_4_execution": "NOT_AUTHORIZED",
@@ -62,21 +113,15 @@ class QualificationRoutesIntegrationTests(unittest.TestCase):
             )
             client = self._build_client(report_file)
             resp = client.get("/v1/qualification/latest")
-            self.assertEqual(resp.status_code, 200)
-            payload = resp.json()
-            self.assertEqual(payload["report"]["account_login"], "***777")
-            self.assertEqual(payload["report"]["secret_value"], "[REDACTED]")
+            self.assertEqual(resp.status_code, 503)
+            self.assertEqual(resp.json()["error"]["code"], "REPORT_INVALID_SCHEMA")
+            self.assertNotIn("555666777", resp.text)
+            self.assertNotIn("top-secret-never-leak", resp.text)
 
             dl = client.get("/v1/qualification/latest/download")
-            self.assertEqual(dl.status_code, 200)
-            self.assertIn(
-                'filename="afts_qualification_report_redacted.json"',
-                dl.headers.get("content-disposition", ""),
-            )
-            self.assertEqual(dl.headers.get("x-content-type-options"), "nosniff")
-            parsed = json.loads(dl.text)
-            self.assertEqual(parsed["account_login"], "***777")
-            self.assertEqual(parsed["secret_value"], "[REDACTED]")
+            self.assertEqual(dl.status_code, 503)
+            self.assertNotIn("555666777", dl.text)
+            self.assertNotIn("top-secret-never-leak", dl.text)
 
     def test_gate_b_endpoint_returns_blocked_matrix(self) -> None:
         client = self._build_client(None)

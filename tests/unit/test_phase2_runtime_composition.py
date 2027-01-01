@@ -21,7 +21,14 @@ from typing import Any
 from unittest import mock
 
 from apps.application.read_only_mt5_service import ReadOnlyMT5ApplicationService
-from apps.runtime import ReadOnlyMT5Runtime, build_read_only_mt5_runtime
+from apps.application.read_only_qualification_service import (
+    ReadOnlyQualificationService,
+)
+from apps.runtime import (
+    ReadOnlyMT5Runtime,
+    build_read_only_mt5_runtime,
+    build_system_status_payload,
+)
 from core.broker.models import (
     UNKNOWN_SENTINEL,
     DataSourceStatus,
@@ -654,16 +661,123 @@ class TestPhase2RuntimeComposition(unittest.TestCase):
                     _recompute_profile_digest(prof_body["profile"]),
                 )
 
-                # Phase 1 routes remain intact
+                # Phase 2 global status reflects live read-only MT5 independently of DB
                 self.assertEqual(client.get("/health").status_code, 200)
-                status_p1 = client.get("/v1/status").json()
-                self.assertEqual(status_p1["order_submission"], "DISABLED")
-                self.assertEqual(
-                    status_p1["mt5_integration"],
-                    "NOT_IMPLEMENTED_PHASE_2",
-                )
+                status_p2 = client.get("/v1/status").json()
+                self.assertEqual(status_p2["phase"], "PHASE_2_READ_ONLY")
+                self.assertEqual(status_p2["order_submission"], "DISABLED")
+                self.assertEqual(status_p2["mt5_integration"], "READ_ONLY_CONNECTED")
+                self.assertTrue(status_p2["mt5_connected"])
+                self.assertFalse(status_p2["mt5_trading_ready"])
+                self.assertFalse(status_p2["database_ready"])
+                self.assertFalse(status_p2["ready"])
 
             self.assertEqual(fake_mt5.shutdown_calls, 1)
+
+    def test_system_status_payload_decouples_subsystems(self) -> None:
+        qual_svc = ReadOnlyQualificationService(report_path=None)
+
+        # 1. Unconfigured MT5 runtime reports NOT_CONFIGURED (never NOT_IMPLEMENTED_PHASE_2)
+        unconfigured = build_read_only_mt5_runtime(
+            _SettingsStub(afts_execution_mode="DISABLED")  # type: ignore[arg-type]
+        )
+        p_unconf = build_system_status_payload(
+            env="development",
+            execution_mode="DISABLED",
+            mt5_service=unconfigured.service,
+            qualification_service=qual_svc,
+            mt5_runtime=unconfigured,
+            db_ok=True,
+            db_detail="ok",
+            policy_ready=True,
+            policy_state="READY",
+            timestamp_utc="2026-12-27T12:00:00Z",
+            correlation_id="corr-1",
+        )
+        self.assertEqual(p_unconf["api_health"], "ok")
+        self.assertEqual(p_unconf["phase"], "PHASE_2_READ_ONLY")
+        self.assertEqual(p_unconf["runtime_identity"], "afts-api-phase2-readonly")
+        self.assertEqual(p_unconf["mt5_integration"], "NOT_CONFIGURED")
+        self.assertNotEqual(p_unconf["mt5_integration"], "NOT_IMPLEMENTED_PHASE_2")
+        self.assertFalse(p_unconf["mt5_connected"])
+        self.assertFalse(p_unconf["mt5_trading_ready"])
+        self.assertEqual(p_unconf["order_submission"], "DISABLED")
+        self.assertFalse(p_unconf["trading_enabled"])
+        self.assertFalse(p_unconf["live_mode_allowed"])
+        self.assertTrue(p_unconf["database_ready"])
+        self.assertTrue(p_unconf["policy_ready"])
+        self.assertTrue(p_unconf["ready"])
+        _assert_safety_flags(p_unconf)
+        self.assertFalse(p_unconf["broker_profile"]["configured"])
+        self.assertEqual(p_unconf["broker_profile"]["storage_mode"], "NOT_CONFIGURED")
+        self.assertFalse(p_unconf["qualification"]["report_available"])
+        self.assertEqual(p_unconf["qualification"]["gate_b_decision"], "BLOCKED")
+
+        # 2. Connected MT5 with db_ok=False keeps mt5_connected=True and ready=False
+        fake_mt5 = _FakeMT5Client(tick_time=datetime.now(tz=UTC))
+        runtime = build_read_only_mt5_runtime(
+            _SettingsStub(),  # type: ignore[arg-type]
+            mt5_client=fake_mt5,
+        )
+        try:
+            self.assertEqual(runtime.startup(), ReadinessState.READ_ONLY_CONNECTED)
+            p_conn = build_system_status_payload(
+                env="development",
+                execution_mode="READ_ONLY",
+                mt5_service=runtime.service,
+                qualification_service=qual_svc,
+                mt5_runtime=runtime,
+                db_ok=False,
+                db_detail="NOT_CONFIGURED",
+                policy_ready=False,
+                policy_state="UNINITIALIZED",
+                timestamp_utc="2026-12-27T12:00:00Z",
+                correlation_id="corr-2",
+            )
+            self.assertEqual(p_conn["mt5_integration"], "READ_ONLY_CONNECTED")
+            self.assertTrue(p_conn["mt5_adapter_configured"])
+            self.assertTrue(p_conn["mt5_runtime_enabled"])
+            self.assertTrue(p_conn["mt5_connected"])
+            self.assertFalse(p_conn["mt5_trading_ready"])
+            self.assertFalse(p_conn["database_ready"])
+            self.assertFalse(p_conn["policy_ready"])
+            self.assertFalse(p_conn["ready"])
+            self.assertEqual(p_conn["broker_id"], "ifc_markets")
+            self.assertEqual(p_conn["expected_broker_server"], "IFCMarkets-Demo")
+            self.assertEqual(p_conn["order_submission"], "DISABLED")
+            _assert_safety_flags(p_conn)
+        finally:
+            runtime.shutdown()
+
+        # 3. Configured adapter that is disconnected reports adapter readiness state
+        offline_mt5 = _FakeMT5Client(init_ok=False)
+        offline_rt = build_read_only_mt5_runtime(
+            _SettingsStub(),  # type: ignore[arg-type]
+            mt5_client=offline_mt5,
+        )
+        try:
+            p_off = build_system_status_payload(
+                env="development",
+                execution_mode="READ_ONLY",
+                mt5_service=offline_rt.service,
+                qualification_service=qual_svc,
+                mt5_runtime=offline_rt,
+                db_ok=False,
+                db_detail="NOT_CONFIGURED",
+                policy_ready=False,
+                policy_state="UNINITIALIZED",
+                timestamp_utc="2026-12-27T12:00:00Z",
+                correlation_id="corr-3",
+            )
+            self.assertTrue(p_off["mt5_adapter_configured"])
+            self.assertFalse(p_off["mt5_connected"])
+            self.assertNotEqual(p_off["mt5_integration"], "NOT_IMPLEMENTED_PHASE_2")
+            self.assertNotEqual(p_off["mt5_integration"], "READ_ONLY_CONNECTED")
+            self.assertEqual(p_off["mt5_integration"], p_off["mt5_readiness_state"])
+            self.assertFalse(p_off["mt5_trading_ready"])
+            _assert_safety_flags(p_off)
+        finally:
+            offline_rt.shutdown()
 
 
 if __name__ == "__main__":

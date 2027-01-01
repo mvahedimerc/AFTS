@@ -1,11 +1,11 @@
-"""FastAPI Phase 1 Foundation Service — NO order submission, NO MT5 runtime.
+"""FastAPI Phase 2 Read-Only API Service — NO order submission, NO live trading.
 
 Provides:
 - Correlation-ID middleware & redacted structured error responses
 - Strict explicit CORS allowlist (never wildcard)
-- GET /health  (liveness)
-- GET /ready   (DB-aware fail-closed readiness; returns 503 when DB unreachable)
-- GET /v1/status (read-only phase & safety state)
+- GET /health  (process liveness)
+- GET /ready   (infrastructure DB + policy readiness; 503 when unavailable)
+- GET /v1/status (dynamic Phase 2 runtime, MT5 read-only, qualification, infra, safety state)
 """
 
 from __future__ import annotations
@@ -33,7 +33,11 @@ from apps.application.read_only_qualification_service import (
     ReadOnlyQualificationService,
     build_default_qualification_service,
 )
-from apps.runtime import ReadOnlyMT5Runtime, build_read_only_mt5_runtime
+from apps.runtime import (
+    ReadOnlyMT5Runtime,
+    build_read_only_mt5_runtime,
+    build_system_status_payload,
+)
 
 logger = logging.getLogger("afts.api")
 
@@ -74,8 +78,8 @@ def create_app(
                 mt5_runtime.shutdown()
 
     app = FastAPI(
-        title="AFTS Phase 1 Foundation API",
-        version="0.1.0",
+        title="AFTS Phase 2 Read-Only API",
+        version="0.2.0",
         docs_url="/docs" if cfg.afts_env != "production" else None,
         redoc_url=None,
         lifespan=_lifespan if mt5_runtime is not None else None,
@@ -118,7 +122,7 @@ def create_app(
     def health() -> dict[str, Any]:
         return {
             "status": "ok",
-            "service": "afts-api-phase1",
+            "service": "afts-api-phase2-readonly",
             "timestamp_utc": format_utc_rfc3339(utc_now()),
             "correlation_id": get_correlation_id(),
         }
@@ -129,13 +133,18 @@ def create_app(
         guard = get_production_policy_guard()
         policy_ready = guard.is_ready()
         is_ready = db_ok and policy_ready
+        mt5_code, mt5_status = mt5_service.get_status()
+        mt5_connected = (
+            mt5_code == 200 and mt5_status.get("readiness_state") == "READ_ONLY_CONNECTED"
+        )
         payload = {
             "ready": is_ready,
+            "database_ready": db_ok,
             "database": db_detail,
             "policy_ready": policy_ready,
             "policy_state": guard.state.value,
             "trading_enabled": False,
-            "mt5_connected": False,
+            "mt5_connected": mt5_connected,
             "timestamp_utc": format_utc_rfc3339(utc_now()),
             "correlation_id": get_correlation_id(),
         }
@@ -146,21 +155,19 @@ def create_app(
         db_ok, db_detail = check_database_health(engine)
         guard = get_production_policy_guard()
         policy_ready = guard.is_ready()
-        return {
-            "phase": "PHASE_1_FOUNDATION",
-            "env": cfg.afts_env,
-            "trading_enabled": False,
-            "execution_mode": cfg.afts_execution_mode,
-            "live_mode_allowed": False,
-            "mt5_integration": "NOT_IMPLEMENTED_PHASE_2",
-            "order_submission": "DISABLED",
-            "database": db_detail,
-            "policy_ready": policy_ready,
-            "policy_state": guard.state.value,
-            "ready": db_ok and policy_ready,
-            "timestamp_utc": format_utc_rfc3339(utc_now()),
-            "correlation_id": get_correlation_id(),
-        }
+        return build_system_status_payload(
+            env=cfg.afts_env,
+            execution_mode=cfg.afts_execution_mode,
+            mt5_service=mt5_service,
+            qualification_service=qual_service,
+            mt5_runtime=mt5_runtime,
+            db_ok=db_ok,
+            db_detail=db_detail,
+            policy_ready=policy_ready,
+            policy_state=guard.state.value,
+            timestamp_utc=format_utc_rfc3339(utc_now()),
+            correlation_id=get_correlation_id(),
+        )
 
     app.include_router(build_mt5_read_only_router(mt5_service))
     app.include_router(build_qualification_read_only_router(qual_service))

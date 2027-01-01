@@ -27,12 +27,16 @@ from core.broker.models import (
     UNKNOWN_SENTINEL,
     BrokerProfileStorePort,
     ReadinessState,
+    safety_invariants_dict,
 )
 from infrastructure.mt5.adapter import MT5ReadOnlyAdapter
 
 from apps.application.read_only_mt5_service import (
     ReadOnlyMT5ApplicationService,
     build_unconfigured_read_only_service,
+)
+from apps.application.read_only_qualification_service import (
+    ReadOnlyQualificationService,
 )
 
 if TYPE_CHECKING:
@@ -232,3 +236,80 @@ def build_read_only_mt5_runtime(
         startup_state=ReadinessState.NOT_CONFIGURED,
         startup_reason="MT5 read-only adapter wired; awaiting initial probe.",
     )
+
+
+def build_system_status_payload(
+    *,
+    env: str,
+    execution_mode: str,
+    mt5_service: ReadOnlyMT5ApplicationService,
+    qualification_service: ReadOnlyQualificationService,
+    mt5_runtime: ReadOnlyMT5Runtime | None,
+    db_ok: bool,
+    db_detail: str,
+    policy_ready: bool,
+    policy_state: str,
+    timestamp_utc: str,
+    correlation_id: str,
+) -> dict[str, Any]:
+    """Compose truthful Phase 2 global status without conflating subsystems.
+
+    Database readiness, policy readiness, MT5 read-only connectivity, broker
+    profile storage, qualification report availability, and trading/execution
+    permissions are reported independently. ``READ_ONLY_CONNECTED`` NEVER
+    implies trading readiness.
+    """
+    mt5_code, mt5_status = mt5_service.get_status()
+    mt5_readiness_state = str(
+        mt5_status.get("readiness_state", ReadinessState.NOT_CONFIGURED.value)
+    )
+    mt5_source_status = str(mt5_status.get("source_status", "NOT_AVAILABLE"))
+    mt5_adapter_configured = bool(mt5_status.get("adapter_configured", False))
+    mt5_connected = (
+        mt5_code == 200
+        and mt5_readiness_state == ReadinessState.READ_ONLY_CONNECTED.value
+    )
+    if mt5_connected:
+        mt5_integration = "READ_ONLY_CONNECTED"
+    elif mt5_adapter_configured:
+        mt5_integration = mt5_readiness_state
+    else:
+        mt5_integration = "NOT_CONFIGURED"
+
+    qual_summary = qualification_service.get_status_summary()
+
+    return {
+        "api_health": "ok",
+        "phase": "PHASE_2_READ_ONLY",
+        "runtime_identity": "afts-api-phase2-readonly",
+        "env": env,
+        "execution_mode": execution_mode,
+        "order_submission": "DISABLED",
+        "trading_enabled": False,
+        "live_mode_allowed": False,
+        **safety_invariants_dict(),
+        "mt5_integration": mt5_integration,
+        "mt5_adapter_configured": mt5_adapter_configured,
+        "mt5_runtime_enabled": bool(mt5_runtime.enabled) if mt5_runtime is not None else False,
+        "mt5_connected": mt5_connected,
+        "mt5_readiness_state": mt5_readiness_state,
+        "mt5_source_status": mt5_source_status,
+        "mt5_real_runtime_verified": bool(
+            mt5_status.get("mt5_real_runtime_verified", False)
+        ),
+        "mt5_trading_ready": False,
+        "broker_id": mt5_status.get("broker_id"),
+        "expected_broker_server": mt5_status.get("expected_broker_server"),
+        "broker_profile": {
+            "configured": bool(mt5_status.get("broker_profile_configured", False)),
+            "storage_mode": str(mt5_status.get("profile_storage_mode", "NOT_CONFIGURED")),
+        },
+        "qualification": qual_summary,
+        "database_ready": db_ok,
+        "database": db_detail,
+        "policy_ready": policy_ready,
+        "policy_state": policy_state,
+        "ready": db_ok and policy_ready,
+        "timestamp_utc": timestamp_utc,
+        "correlation_id": correlation_id,
+    }

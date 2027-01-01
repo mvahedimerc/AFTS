@@ -72,11 +72,21 @@ def test_api_health_ready_fail_closed_and_status() -> None:
 
     s = client.get("/v1/status")
     assert s.status_code == 200
-    assert s.json()["order_submission"] == "DISABLED"
-    assert s.json()["mt5_integration"] == "NOT_IMPLEMENTED_PHASE_2"
-    assert s.json()["policy_ready"] is False
-    assert s.json()["policy_state"] == "UNINITIALIZED"
-    assert s.json()["timestamp_utc"].endswith("Z")
+    status = s.json()
+    assert status["phase"] == "PHASE_2_READ_ONLY"
+    assert status["order_submission"] == "DISABLED"
+    assert status["mt5_integration"] == "NOT_CONFIGURED"
+    assert status["mt5_connected"] is False
+    assert status["mt5_trading_ready"] is False
+    assert status["database_ready"] is False
+    assert status["policy_ready"] is False
+    assert status["policy_state"] == "UNINITIALIZED"
+    assert status["trading_authorized"] is False
+    assert status["execution_enabled"] is False
+    assert status["phase_4_execution"] == "NOT_AUTHORIZED"
+    assert status["demo_order_permission"] is False
+    assert status["live_order_permission"] is False
+    assert status["timestamp_utc"].endswith("Z")
 
 
 @pytest.mark.skipif(
