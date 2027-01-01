@@ -24,12 +24,15 @@ DEFAULT_SCHEMA_PATH: Final[pathlib.Path] = (
     / "qualification_report_schema.json"
 )
 
-_SAFETY_BOOL_KEYS: Final[tuple[str, ...]] = (
-    "trading_authorized",
-    "execution_enabled",
-    "demo_order_permission",
-    "live_order_permission",
-    "secrets_included",
+_SAFETY_INVARIANT_FIELDS: Final[frozenset[str]] = frozenset(
+    {
+        "trading_authorized",
+        "execution_enabled",
+        "demo_order_permission",
+        "live_order_permission",
+        "secrets_included",
+        "phase_4_execution",
+    }
 )
 _RFC3339_UTC_RE: Final[re.Pattern[str]] = re.compile(
     r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|\+00:00)$"
@@ -90,6 +93,11 @@ def load_qualification_schema(
 def _exact_equals(actual: object, expected: object) -> bool:
     """Compare JSON values strictly without Python bool/int coercion (0 != False)."""
     return type(actual) is type(expected) and actual == expected
+
+
+def _is_safety_invariant_field(field_name: object) -> bool:
+    """Return True when field_name names an immutable Phase 2 safety invariant."""
+    return isinstance(field_name, str) and field_name in _SAFETY_INVARIANT_FIELDS
 
 
 def _matches_json_type(value: object, expected_type: str) -> bool:
@@ -167,11 +175,11 @@ def _validate_node(
             props = {}
         required = schema.get("required", [])
         if isinstance(required, list):
-            for req_key in required:
-                if req_key not in value:
-                    msg = f"{path}: missing required key '{req_key}'"
+            for req_name in required:
+                if req_name not in value:
+                    msg = f"{path}: missing required key '{req_name}'"
                     if (
-                        req_key in (*_SAFETY_BOOL_KEYS, "phase_4_execution")
+                        _is_safety_invariant_field(req_name)
                         and safety_violations is not None
                     ):
                         safety_violations.append(msg)
@@ -181,17 +189,16 @@ def _validate_node(
             extra_keys = sorted(str(k) for k in value if k not in props)
             if extra_keys:
                 errors.append(f"{path}: unexpected extra keys: {extra_keys}")
-        for key, sub_schema in props.items():
-            if key not in value or not isinstance(sub_schema, dict):
+        for field_name, sub_schema in props.items():
+            if field_name not in value or not isinstance(sub_schema, dict):
                 continue
             child_is_safety = (
-                path == "qual"
-                and key in (*_SAFETY_BOOL_KEYS, "phase_4_execution")
+                path == "qual" and _is_safety_invariant_field(field_name)
             )
             _validate_node(
-                value[key],
+                value[field_name],
                 sub_schema,
-                f"{path}.{key}",
+                f"{path}.{field_name}",
                 errors,
                 is_safety_key=child_is_safety,
                 safety_violations=safety_violations,

@@ -107,6 +107,7 @@ class QualificationRoutesIntegrationTests(unittest.TestCase):
                         "phase_4_execution": "NOT_AUTHORIZED",
                         "demo_order_permission": False,
                         "live_order_permission": False,
+                        "secrets_included": False,
                     }
                 ),
                 encoding="utf-8",
