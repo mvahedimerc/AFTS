@@ -11,7 +11,8 @@ Provides:
 from __future__ import annotations
 
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from typing import Any
 
 from core.config.settings import Settings, get_settings
@@ -27,14 +28,12 @@ from sqlalchemy import Engine
 
 from apps.api.mt5_routes import build_mt5_read_only_router
 from apps.api.qualification_routes import build_qualification_read_only_router
-from apps.application.read_only_mt5_service import (
-    ReadOnlyMT5ApplicationService,
-    build_unconfigured_read_only_service,
-)
+from apps.application.read_only_mt5_service import ReadOnlyMT5ApplicationService
 from apps.application.read_only_qualification_service import (
     ReadOnlyQualificationService,
     build_default_qualification_service,
 )
+from apps.runtime import ReadOnlyMT5Runtime, build_read_only_mt5_runtime
 
 logger = logging.getLogger("afts.api")
 
@@ -48,7 +47,14 @@ def create_app(
 ) -> FastAPI:
     cfg = settings or get_settings()
     configure_logging(cfg.afts_log_level)
-    mt5_service = read_only_mt5_service or build_unconfigured_read_only_service()
+
+    mt5_runtime: ReadOnlyMT5Runtime | None = None
+    if read_only_mt5_service is not None:
+        mt5_service = read_only_mt5_service
+    else:
+        mt5_runtime = build_read_only_mt5_runtime(cfg)
+        mt5_service = mt5_runtime.service
+
     qual_service = qualification_service or build_default_qualification_service()
 
     engine = db_engine
@@ -57,12 +63,24 @@ def create_app(
         if raw_url:
             engine = build_engine(raw_url)
 
+    @asynccontextmanager
+    async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        if mt5_runtime is not None:
+            mt5_runtime.startup()
+        try:
+            yield
+        finally:
+            if mt5_runtime is not None:
+                mt5_runtime.shutdown()
+
     app = FastAPI(
         title="AFTS Phase 1 Foundation API",
         version="0.1.0",
         docs_url="/docs" if cfg.afts_env != "production" else None,
         redoc_url=None,
+        lifespan=_lifespan if mt5_runtime is not None else None,
     )
+    app.state.read_only_mt5_runtime = mt5_runtime
 
     app.add_middleware(
         CORSMiddleware,

@@ -28,6 +28,29 @@ def _utc_now() -> datetime:
     return datetime.now(tz=UTC)
 
 
+def _mask_identifier(value: str | None) -> str | None:
+    if value is None:
+        return None
+    cleaned = value.strip()
+    if not cleaned:
+        return None
+    if cleaned.startswith("***") or cleaned in {"UNKNOWN", "NOT_CONFIGURED"}:
+        return cleaned
+    if len(cleaned) <= 3:
+        return "***"
+    return f"***{cleaned[-3:]}"
+
+
+def _redact_envelope_dict(env_dict: dict[str, Any]) -> dict[str, Any]:
+    redacted = dict(env_dict)
+    raw_account = redacted.get("account_id")
+    if isinstance(raw_account, str):
+        masked = _mask_identifier(raw_account)
+        if masked is not None:
+            redacted["account_id"] = masked
+    return redacted
+
+
 def _redact_error(code: str, message: str, *, state: ReadinessState) -> dict[str, Any]:
     return {
         "ok": False,
@@ -182,7 +205,14 @@ class ReadOnlyMT5ApplicationService:
             "source_status": source_status.value,
             "detail": reason,
             "mt5_real_runtime_verified": False,
+            "adapter_configured": self._port is not None,
+            "broker_id": self._expected_broker_id,
+            "expected_broker_server": self._expected_broker_server,
+            "terminal_id": self._expected_terminal_id,
             "broker_profile_configured": self._profile_store is not None,
+            "profile_storage_mode": (
+                "CONFIGURED" if self._profile_store is not None else "NOT_CONFIGURED"
+            ),
             **safety_invariants_dict(),
         }
 
@@ -190,10 +220,14 @@ class ReadOnlyMT5ApplicationService:
         try:
             port = self._require_port()
             dto = port.read_terminal_info()
+            terminal_payload = dto.to_dict()
+            terminal_payload["envelope"] = _redact_envelope_dict(
+                terminal_payload["envelope"]
+            )
             return 200, {
                 "ok": True,
                 "readiness_state": ReadinessState.READ_ONLY_CONNECTED.value,
-                "data": dto.to_dict(),
+                "data": terminal_payload,
                 **safety_invariants_dict(),
             }
         except MT5ReadOnlyError as exc:
@@ -213,14 +247,12 @@ class ReadOnlyMT5ApplicationService:
                 dto.envelope.account_id, dto.envelope.broker_server
             )
             account_payload = dto.to_dict()
-            raw_login = dto.login
-            masked_login = (
-                None
-                if not raw_login
-                else ("***" if len(raw_login) <= 3 else f"***{raw_login[-3:]}")
-            )
+            masked_login = _mask_identifier(dto.login)
             account_payload["login"] = masked_login
             account_payload["login_redacted"] = masked_login
+            account_payload["envelope"] = _redact_envelope_dict(
+                account_payload["envelope"]
+            )
             return 200, {
                 "ok": True,
                 "readiness_state": ReadinessState.READ_ONLY_CONNECTED.value,
@@ -265,7 +297,7 @@ class ReadOnlyMT5ApplicationService:
             return 200, {
                 "ok": True,
                 "readiness_state": ReadinessState.READ_ONLY_CONNECTED.value,
-                "envelope": envelope.to_dict(),
+                "envelope": _redact_envelope_dict(envelope.to_dict()),
                 "symbol": spec.to_dict(),
                 "missing_essential_fields": list(spec.missing_essential_fields()),
                 **safety_invariants_dict(),
@@ -286,6 +318,10 @@ class ReadOnlyMT5ApplicationService:
             port = self._require_port()
             tick = port.read_tick(clean_symbol)
             if tick.envelope.freshness == FreshnessStatus.STALE:
+                stale_payload = tick.to_dict()
+                stale_payload["envelope"] = _redact_envelope_dict(
+                    stale_payload["envelope"]
+                )
                 return 503, {
                     "ok": False,
                     "readiness_state": ReadinessState.DATA_STALE.value,
@@ -293,7 +329,7 @@ class ReadOnlyMT5ApplicationService:
                         "code": "DATA_STALE",
                         "message": "Quote exceeds freshness threshold.",
                     },
-                    "data": tick.to_dict(),
+                    "data": stale_payload,
                     **safety_invariants_dict(),
                 }
             if tick.envelope.freshness == FreshnessStatus.INVALID:
@@ -302,10 +338,12 @@ class ReadOnlyMT5ApplicationService:
                     "Quote timestamp is invalid or outside allowed clock skew.",
                     state=ReadinessState.ERROR,
                 )
+            tick_payload = tick.to_dict()
+            tick_payload["envelope"] = _redact_envelope_dict(tick_payload["envelope"])
             return 200, {
                 "ok": True,
                 "readiness_state": ReadinessState.READ_ONLY_CONNECTED.value,
-                "data": tick.to_dict(),
+                "data": tick_payload,
                 **safety_invariants_dict(),
             }
         except MT5ReadOnlyError as exc:
@@ -325,7 +363,7 @@ class ReadOnlyMT5ApplicationService:
             return 200, {
                 "ok": True,
                 "readiness_state": ReadinessState.READ_ONLY_CONNECTED.value,
-                "envelope": envelope.to_dict(),
+                "envelope": _redact_envelope_dict(envelope.to_dict()),
                 "count": len(positions),
                 "positions": [p.to_dict() for p in positions],
                 **safety_invariants_dict(),
@@ -346,7 +384,7 @@ class ReadOnlyMT5ApplicationService:
             return 200, {
                 "ok": True,
                 "readiness_state": ReadinessState.READ_ONLY_CONNECTED.value,
-                "envelope": envelope.to_dict(),
+                "envelope": _redact_envelope_dict(envelope.to_dict()),
                 "count": len(orders),
                 "orders": [o.to_dict() for o in orders],
                 **safety_invariants_dict(),
@@ -389,7 +427,7 @@ class ReadOnlyMT5ApplicationService:
             return 200, {
                 "ok": True,
                 "readiness_state": ReadinessState.READ_ONLY_CONNECTED.value,
-                "envelope": envelope.to_dict(),
+                "envelope": _redact_envelope_dict(envelope.to_dict()),
                 "orders_count": len(hist_orders),
                 "deals_count": len(hist_deals),
                 "history_orders": [o.to_dict() for o in hist_orders],
@@ -470,6 +508,15 @@ class ReadOnlyMT5ApplicationService:
                 "mismatched_fields": list(binding.mismatched_fields),
                 **safety_invariants_dict(),
             }
+        profile_payload = profile.to_dict()
+        raw_profile_account = profile_payload.get("account_id")
+        if isinstance(raw_profile_account, str):
+            masked_acct = _mask_identifier(raw_profile_account)
+            if masked_acct is not None:
+                profile_payload["account_id"] = masked_acct
+        profile_storage_mode = (
+            "CONFIGURED" if self._profile_store is not None else "NOT_CONFIGURED"
+        )
         if not profile.is_complete():
             return 503, {
                 "ok": False,
@@ -478,7 +525,8 @@ class ReadOnlyMT5ApplicationService:
                     "code": "BROKER_PROFILE_INCOMPLETE",
                     "message": "Profile is missing essential symbol or identity fields.",
                 },
-                "profile": profile.to_dict(),
+                "profile_storage_mode": profile_storage_mode,
+                "profile": profile_payload,
                 **safety_invariants_dict(),
             }
         if not profile.is_fresh(
@@ -491,13 +539,15 @@ class ReadOnlyMT5ApplicationService:
                     "code": "PROFILE_STALE",
                     "message": "Broker capability profile exceeds freshness threshold.",
                 },
-                "profile": profile.to_dict(),
+                "profile_storage_mode": profile_storage_mode,
+                "profile": profile_payload,
                 **safety_invariants_dict(),
             }
         return 200, {
             "ok": True,
             "readiness_state": ReadinessState.READ_ONLY_CONNECTED.value,
-            "profile": profile.to_dict(),
+            "profile_storage_mode": profile_storage_mode,
+            "profile": profile_payload,
             **safety_invariants_dict(),
         }
 
