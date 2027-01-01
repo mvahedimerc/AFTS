@@ -276,9 +276,9 @@ class ReadOnlyMT5ApplicationService:
         )
         mismatched = list(base_result.mismatched_fields)
         if (
-            use_digest_account_check
-            and record is not None
+            record is not None
             and self._expected_account_id is not None
+            and callable(verify_fn)
             and not bool(verify_fn(record, self._expected_account_id))
             and "account_id" not in mismatched
         ):

@@ -459,6 +459,105 @@ class TestServiceBrokerProfileLifecycle(unittest.TestCase):
         )
         self.assertEqual(svc_nokey.get_status()[1]["profile_state"], "BINDING_MISMATCH")
 
+    def test_validate_loaded_binding_with_and_without_optional_verifier(self) -> None:
+        now = datetime.now(tz=UTC)
+
+        # 1. Store WITH verify_account_binding: matching succeeds, mismatch fails closed
+        verifiable_store = _InMemoryVerifiableStore(binding_bytes=_BINDING_BYTES_A)
+        verifiable_store.save_snapshot(_make_profile(captured_at_utc=now))
+        svc_ver_ok = ReadOnlyMT5ApplicationService(
+            port=_FakePort(),  # type: ignore[arg-type]
+            profile_store=verifiable_store,
+            expected_broker_id="ifc_markets",
+            expected_broker_server="IFCMarkets-Demo",
+            expected_account_id=_RAW_LOGIN,
+            expected_terminal_id="TERM-IFC-01",
+        )
+        code_ok, body_ok = svc_ver_ok.get_broker_profile()
+        self.assertEqual(code_ok, 200)
+        self.assertEqual(body_ok["profile_state"], "AVAILABLE")
+        self.assertEqual(body_ok["profile"]["account_id"], _MASKED_LOGIN)
+
+        svc_ver_fail = ReadOnlyMT5ApplicationService(
+            port=_FakePort(),  # type: ignore[arg-type]
+            profile_store=verifiable_store,
+            expected_broker_id="ifc_markets",
+            expected_broker_server="IFCMarkets-Demo",
+            expected_account_id="123456789",
+            expected_terminal_id="TERM-IFC-01",
+        )
+        code_fail, body_fail = svc_ver_fail.get_broker_profile()
+        self.assertEqual(code_fail, 503)
+        self.assertEqual(body_fail["profile_state"], "BINDING_MISMATCH")
+        self.assertIn("account_id", body_fail["mismatched_fields"])
+
+        # 2. Basic store WITHOUT verify_account_binding falls back to direct binding check
+        class _BasicStore:
+            def __init__(self, profile: BrokerCapabilityProfile) -> None:
+                self._profile = profile
+
+            def load_latest(self) -> BrokerCapabilityProfile | None:
+                return self._profile
+
+            def save_snapshot(self, profile: BrokerCapabilityProfile) -> None:
+                self._profile = profile
+
+        basic_match = _BasicStore(_make_profile(captured_at_utc=now))
+        svc_basic_ok = ReadOnlyMT5ApplicationService(
+            port=_FakePort(),  # type: ignore[arg-type]
+            profile_store=basic_match,
+            expected_broker_id="ifc_markets",
+            expected_broker_server="IFCMarkets-Demo",
+            expected_account_id=_RAW_LOGIN,
+            expected_terminal_id="TERM-IFC-01",
+        )
+        code_bok, body_bok = svc_basic_ok.get_broker_profile()
+        self.assertEqual(code_bok, 200)
+        self.assertEqual(body_bok["profile_state"], "AVAILABLE")
+        self.assertEqual(body_bok["profile"]["account_id"], _MASKED_LOGIN)
+
+        svc_basic_mismatch = ReadOnlyMT5ApplicationService(
+            port=_FakePort(),  # type: ignore[arg-type]
+            profile_store=basic_match,
+            expected_broker_id="ifc_markets",
+            expected_broker_server="IFCMarkets-Demo",
+            expected_account_id="123456789",
+            expected_terminal_id="TERM-IFC-01",
+        )
+        code_bmm, body_bmm = svc_basic_mismatch.get_broker_profile()
+        self.assertEqual(code_bmm, 503)
+        self.assertEqual(body_bmm["profile_state"], "BINDING_MISMATCH")
+        self.assertIn("account_id", body_bmm["mismatched_fields"])
+
+        # 3. Store with non-callable verify_account_binding=None fails closed on masked profile
+        class _NullVerifierStore:
+            verify_account_binding = None
+
+            def __init__(self, rec: StoredBrokerProfileRecord) -> None:
+                self._rec = rec
+
+            def load_latest_record(self) -> StoredBrokerProfileRecord | None:
+                return self._rec
+
+            def load_latest(self) -> BrokerCapabilityProfile | None:
+                return self._rec.profile
+
+            def save_snapshot(self, profile: BrokerCapabilityProfile) -> None:
+                _ = profile
+
+        svc_null_ver = ReadOnlyMT5ApplicationService(
+            port=_FakePort(),  # type: ignore[arg-type]
+            profile_store=_NullVerifierStore(verifiable_store.records[0]),
+            expected_broker_id="ifc_markets",
+            expected_broker_server="IFCMarkets-Demo",
+            expected_account_id=_RAW_LOGIN,
+            expected_terminal_id="TERM-IFC-01",
+        )
+        code_nv, body_nv = svc_null_ver.get_broker_profile()
+        self.assertEqual(code_nv, 503)
+        self.assertEqual(body_nv["profile_state"], "BINDING_MISMATCH")
+        self.assertIn("account_id", body_nv["mismatched_fields"])
+
     def test_capture_rejects_simulated_incomplete_mismatch_and_enforces_cooldown(
         self,
     ) -> None:
