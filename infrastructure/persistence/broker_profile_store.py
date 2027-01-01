@@ -23,6 +23,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import threading
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Final
@@ -55,6 +56,7 @@ _REAL_TARGET_BROKER_ID: Final[str] = "ifc_markets"
 _REAL_TARGET_BROKER_SERVER: Final[str] = "ifcmarkets-demo"
 _AUDIT_ACTOR: Final[str] = "afts-readonly-runtime"
 _AUDIT_EVENT_SNAPSHOT_SAVED: Final[str] = "broker_profile.snapshot_saved"
+_MAX_SAVE_ATTEMPTS: Final[int] = 3
 
 
 class BrokerProfilePersistenceError(MT5ReadOnlyError):
@@ -401,6 +403,7 @@ class SQLAlchemyBrokerProfileStore:
         self._binding_secret = binding_secret
         self._allow_simulated = allow_simulated
         self._record_audit_event = record_audit_event
+        self._write_lock = threading.RLock()
 
     def _validate_profile_for_save(self, profile: BrokerCapabilityProfile) -> None:
         if not isinstance(profile, BrokerCapabilityProfile):
@@ -523,10 +526,33 @@ class SQLAlchemyBrokerProfileStore:
         )
         return session.execute(stmt).scalar_one_or_none()
 
+    def _verify_and_convert_existing(
+        self,
+        existing: BrokerCapabilityProfileRecord,
+        *,
+        redacted_sha: str,
+        conflict_message: str,
+    ) -> StoredBrokerProfileRecord:
+        if not hmac.compare_digest(existing.redacted_content_sha256, redacted_sha):
+            raise BrokerProfilePersistenceError(
+                "PROFILE_INTEGRITY_CONFLICT",
+                conflict_message,
+                state=ReadinessState.STORAGE_UNAVAILABLE,
+            )
+        return _record_from_orm(existing)
+
     def save_snapshot_record(
         self, profile: BrokerCapabilityProfile
     ) -> StoredBrokerProfileRecord:
-        """Persist a validated complete profile snapshot idempotently and atomically."""
+        """Persist a validated complete profile snapshot idempotently and atomically.
+
+        Uses a per-instance ``threading.RLock`` to serialize the full read-check,
+        insert, conflict-recovery, and readback cycle within a single store
+        instance (required for shared-connection pools such as SQLite
+        ``StaticPool``). Cross-instance and cross-process races remain enforced
+        by ``uq_bcp_binding_version_digest``, SAVEPOINT rollback, outer
+        transaction rollback, and bounded retry against fresh sessions.
+        """
         self._validate_profile_for_save(profile)
         account_masked = _mask_account_identifier(profile.account_id)
         binding_digest, binding_scheme = compute_account_binding_digest(
@@ -542,115 +568,135 @@ class SQLAlchemyBrokerProfileStore:
         captured_utc = _ensure_utc(profile.captured_at_utc, field_name="captured_at_utc")
         ordered_symbols = sorted(profile.symbols, key=lambda s: s.symbol)
 
-        with transaction_scope(self._session_factory) as session:
-            existing = self._find_existing_snapshot(
-                session,
-                broker_id=profile.broker_id,
-                broker_server=profile.broker_server,
-                terminal_id=profile.terminal_id,
-                account_binding_digest=binding_digest,
-                profile_version=profile.profile_version,
-                raw_content_sha256=raw_sha,
-            )
-            if existing is not None:
-                if not hmac.compare_digest(existing.redacted_content_sha256, redacted_sha):
-                    raise BrokerProfilePersistenceError(
-                        "PROFILE_INTEGRITY_CONFLICT",
-                        "Existing snapshot shares identity tuple with conflicting digest.",
-                        state=ReadinessState.STORAGE_UNAVAILABLE,
-                    )
-                return _record_from_orm(existing)
-
-            snapshot_id = uuid4()
-            header = BrokerCapabilityProfileRecord(
-                id=snapshot_id,
-                broker_id=profile.broker_id,
-                broker_company=profile.broker_company,
-                broker_server=profile.broker_server,
-                account_id_masked=account_masked,
-                account_binding_digest=binding_digest,
-                account_binding_scheme=binding_scheme,
-                account_currency=profile.account_currency,
-                account_type=profile.account_type,
-                terminal_id=profile.terminal_id,
-                profile_version=profile.profile_version,
-                source_status=profile.source_status.value,
-                symbol_count=len(ordered_symbols),
-                is_complete=True,
-                raw_content_sha256=raw_sha,
-                redacted_content_sha256=redacted_sha,
-                captured_at_utc=captured_utc,
-            )
-            symbol_rows = [
-                _symbol_to_orm(spec, profile_id=snapshot_id)
-                for spec in ordered_symbols
-            ]
-            header.symbols = symbol_rows
-
-            try:
-                with session.begin_nested():
-                    session.add(header)
-                    if self._record_audit_event:
-                        session.add(
-                            AuditEventRecord(
-                                event_id=uuid4(),
-                                event_type=_AUDIT_EVENT_SNAPSHOT_SAVED,
-                                actor=_AUDIT_ACTOR,
-                                correlation_id=str(snapshot_id),
-                                occurred_at_utc=datetime.now(tz=UTC),
-                                payload_json={
-                                    "broker_id": profile.broker_id,
-                                    "broker_server": profile.broker_server,
-                                    "terminal_id": profile.terminal_id,
-                                    "account_id_masked": account_masked,
-                                    "account_binding_scheme": binding_scheme,
-                                    "profile_version": profile.profile_version,
-                                    "source_status": profile.source_status.value,
-                                    "symbol_count": len(ordered_symbols),
-                                    "redacted_content_sha256": redacted_sha,
-                                    "captured_at_utc": captured_utc.isoformat().replace(
-                                        "+00:00", "Z"
-                                    ),
-                                },
-                            )
+        with self._write_lock:
+            for attempt in range(1, _MAX_SAVE_ATTEMPTS + 1):
+                try:
+                    with transaction_scope(self._session_factory) as session:
+                        existing = self._find_existing_snapshot(
+                            session,
+                            broker_id=profile.broker_id,
+                            broker_server=profile.broker_server,
+                            terminal_id=profile.terminal_id,
+                            account_binding_digest=binding_digest,
+                            profile_version=profile.profile_version,
+                            raw_content_sha256=raw_sha,
                         )
-                    session.flush()
-            except IntegrityError:
-                raced = self._find_existing_snapshot(
-                    session,
-                    broker_id=profile.broker_id,
-                    broker_server=profile.broker_server,
-                    terminal_id=profile.terminal_id,
-                    account_binding_digest=binding_digest,
-                    profile_version=profile.profile_version,
-                    raw_content_sha256=raw_sha,
-                )
-                if raced is None:
-                    raise
-                if not hmac.compare_digest(raced.redacted_content_sha256, redacted_sha):
-                    raise BrokerProfilePersistenceError(
-                        "PROFILE_INTEGRITY_CONFLICT",
-                        "Concurrent snapshot shares identity tuple with conflicting digest.",
-                        state=ReadinessState.STORAGE_UNAVAILABLE,
-                    ) from None
-                return _record_from_orm(raced)
+                        if existing is not None:
+                            return self._verify_and_convert_existing(
+                                existing,
+                                redacted_sha=redacted_sha,
+                                conflict_message=(
+                                    "Existing snapshot shares identity tuple "
+                                    "with conflicting digest."
+                                ),
+                            )
 
-            loaded = self._find_existing_snapshot(
-                session,
-                broker_id=profile.broker_id,
-                broker_server=profile.broker_server,
-                terminal_id=profile.terminal_id,
-                account_binding_digest=binding_digest,
-                profile_version=profile.profile_version,
-                raw_content_sha256=raw_sha,
-            )
-            if loaded is None:
-                raise BrokerProfilePersistenceError(
-                    "PROFILE_PERSIST_READBACK_FAILED",
-                    "Persisted broker profile snapshot could not be read back.",
-                    state=ReadinessState.STORAGE_UNAVAILABLE,
-                )
-            return _record_from_orm(loaded)
+                        snapshot_id = uuid4()
+                        header = BrokerCapabilityProfileRecord(
+                            id=snapshot_id,
+                            broker_id=profile.broker_id,
+                            broker_company=profile.broker_company,
+                            broker_server=profile.broker_server,
+                            account_id_masked=account_masked,
+                            account_binding_digest=binding_digest,
+                            account_binding_scheme=binding_scheme,
+                            account_currency=profile.account_currency,
+                            account_type=profile.account_type,
+                            terminal_id=profile.terminal_id,
+                            profile_version=profile.profile_version,
+                            source_status=profile.source_status.value,
+                            symbol_count=len(ordered_symbols),
+                            is_complete=True,
+                            raw_content_sha256=raw_sha,
+                            redacted_content_sha256=redacted_sha,
+                            captured_at_utc=captured_utc,
+                        )
+                        header.symbols = [
+                            _symbol_to_orm(spec, profile_id=snapshot_id)
+                            for spec in ordered_symbols
+                        ]
+
+                        try:
+                            with session.begin_nested():
+                                session.add(header)
+                                if self._record_audit_event:
+                                    session.add(
+                                        AuditEventRecord(
+                                            event_id=uuid4(),
+                                            event_type=_AUDIT_EVENT_SNAPSHOT_SAVED,
+                                            actor=_AUDIT_ACTOR,
+                                            correlation_id=str(snapshot_id),
+                                            occurred_at_utc=datetime.now(tz=UTC),
+                                            payload_json={
+                                                "broker_id": profile.broker_id,
+                                                "broker_server": profile.broker_server,
+                                                "terminal_id": profile.terminal_id,
+                                                "account_id_masked": account_masked,
+                                                "account_binding_scheme": binding_scheme,
+                                                "profile_version": profile.profile_version,
+                                                "source_status": profile.source_status.value,
+                                                "symbol_count": len(ordered_symbols),
+                                                "redacted_content_sha256": redacted_sha,
+                                                "captured_at_utc": (
+                                                    captured_utc.isoformat().replace(
+                                                        "+00:00", "Z"
+                                                    )
+                                                ),
+                                            },
+                                        )
+                                    )
+                                session.flush()
+                        except IntegrityError:
+                            # SAVEPOINT has been rolled back; check for the winning
+                            # row immediately when visible in this transaction.
+                            raced = self._find_existing_snapshot(
+                                session,
+                                broker_id=profile.broker_id,
+                                broker_server=profile.broker_server,
+                                terminal_id=profile.terminal_id,
+                                account_binding_digest=binding_digest,
+                                profile_version=profile.profile_version,
+                                raw_content_sha256=raw_sha,
+                            )
+                            if raced is not None:
+                                return self._verify_and_convert_existing(
+                                    raced,
+                                    redacted_sha=redacted_sha,
+                                    conflict_message=(
+                                        "Concurrent snapshot shares identity tuple "
+                                        "with conflicting digest."
+                                    ),
+                                )
+                            raise
+
+                        loaded = self._find_existing_snapshot(
+                            session,
+                            broker_id=profile.broker_id,
+                            broker_server=profile.broker_server,
+                            terminal_id=profile.terminal_id,
+                            account_binding_digest=binding_digest,
+                            profile_version=profile.profile_version,
+                            raw_content_sha256=raw_sha,
+                        )
+                        if loaded is None:
+                            raise BrokerProfilePersistenceError(
+                                "PROFILE_PERSIST_READBACK_FAILED",
+                                "Persisted broker profile snapshot could not be read back.",
+                                state=ReadinessState.STORAGE_UNAVAILABLE,
+                            )
+                        return _record_from_orm(loaded)
+                except IntegrityError:
+                    # Outer transaction was rolled back cleanly by transaction_scope.
+                    # Retry bounded times so cross-instance/MVCC races see the winner;
+                    # real non-unique constraint failures re-raise on the final attempt.
+                    if attempt == _MAX_SAVE_ATTEMPTS:
+                        raise
+
+        raise BrokerProfilePersistenceError(
+            "PROFILE_PERSIST_READBACK_FAILED",
+            "Persisted broker profile snapshot could not be committed after retries.",
+            state=ReadinessState.STORAGE_UNAVAILABLE,
+        )
 
     def save_snapshot(self, profile: BrokerCapabilityProfile) -> None:
         """Satisfy BrokerProfileStorePort.save_snapshot()."""

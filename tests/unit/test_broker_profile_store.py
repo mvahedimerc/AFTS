@@ -832,12 +832,17 @@ class TestSQLAlchemyBrokerProfileStore(unittest.TestCase):
         self.assertEqual([h.snapshot_id for h in history], [r2.snapshot_id, r1.snapshot_id])
 
         # Concurrent identical saves succeed idempotently with a single row
+        from database.models import AuditEventRecord, BrokerCapabilityProfileRecord
+        from sqlalchemy import select
+
         p3 = _make_profile(captured_at_utc=_BASE_UTC + timedelta(minutes=20))
+        barrier = threading.Barrier(2)
         results: list[str] = []
         errors: list[Exception] = []
 
         def _worker() -> None:
             try:
+                barrier.wait(timeout=5)
                 rec = self.store.save_snapshot_record(p3)
                 results.append(rec.snapshot_id)
             except Exception as exc:
@@ -852,7 +857,61 @@ class TestSQLAlchemyBrokerProfileStore(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertEqual(len(results), 2)
         self.assertEqual(results[0], results[1])
-        self.assertEqual(len(self.store.load_history(limit=10)), 3)
+
+        history_after = self.store.load_history(limit=10)
+        self.assertEqual(
+            [h.snapshot_id for h in history_after],
+            [results[0], r2.snapshot_id, r1.snapshot_id],
+        )
+        with self.session_factory() as session:
+            db_rows = session.execute(select(BrokerCapabilityProfileRecord)).scalars().all()
+            self.assertEqual(len(db_rows), 3)
+            audit_rows = session.execute(select(AuditEventRecord)).scalars().all()
+            self.assertEqual(len(audit_rows), 3)
+
+        # Simulated cross-instance race: winner commits before SAVEPOINT flush hits IntegrityError
+        from unittest import mock
+
+        from sqlalchemy.exc import IntegrityError
+
+        p4 = _make_profile(captured_at_utc=_BASE_UTC + timedelta(minutes=30))
+        winner = self.store.save_snapshot_record(p4)
+        real_find = self.store._find_existing_snapshot
+        calls = {"n": 0}
+
+        def _hide_first_lookup(session: Any, **kwargs: Any) -> Any:
+            calls["n"] += 1
+            if calls["n"] == 1:
+                # Force attempt to take the INSERT path and hit the DB UNIQUE constraint.
+                return None
+            return real_find(session, **kwargs)
+
+        with mock.patch.object(
+            self.store, "_find_existing_snapshot", side_effect=_hide_first_lookup
+        ):
+            recovered = self.store.save_snapshot_record(p4)
+        self.assertEqual(recovered.snapshot_id, winner.snapshot_id)
+        with self.session_factory() as session:
+            self.assertEqual(
+                len(session.execute(select(BrokerCapabilityProfileRecord)).scalars().all()),
+                4,
+            )
+            self.assertEqual(
+                len(session.execute(select(AuditEventRecord)).scalars().all()),
+                4,
+            )
+
+        # Real non-unique IntegrityError with no existing winner still fails closed
+        p5 = _make_profile(captured_at_utc=_BASE_UTC + timedelta(minutes=40))
+        with (
+            mock.patch(
+                "sqlalchemy.orm.Session.flush",
+                side_effect=IntegrityError("INSERT", {}, Exception("check violation")),
+            ),
+            self.assertRaises(IntegrityError),
+        ):
+            self.store.save_snapshot_record(p5)
+        self.assertEqual(len(self.store.load_history(limit=10)), 4)
 
     def test_latest_record_does_not_fallback_past_mismatched_snapshot(self) -> None:
         from infrastructure.persistence.broker_profile_store import (

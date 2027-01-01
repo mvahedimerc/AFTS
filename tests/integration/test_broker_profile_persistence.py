@@ -170,18 +170,30 @@ def test_postgres_profile_store_roundtrip_concurrency_and_api_get_only() -> None
         newer = _sample_profile(now_utc, swap_long="-2.750")
         r1 = store.save_snapshot_record(older)
 
-        # Concurrent save of the exact same snapshot stays idempotent
+        # Concurrent save of the exact same snapshot across two independent store
+        # instances exercises PostgreSQL unique constraint & IntegrityError recovery.
+        peer_store = SQLAlchemyBrokerProfileStore(
+            session_factory=session_factory,
+            expected_broker_id="ifc_markets",
+            expected_broker_server="IFCMarkets-Demo",
+            expected_terminal_id="TERM-PG-01",
+            binding_secret=_BINDING_BYTES,
+            allow_simulated=False,
+            record_audit_event=True,
+        )
+        barrier = threading.Barrier(2)
         ids: list[str] = []
         errs: list[Exception] = []
 
-        def _save_newer() -> None:
+        def _save_newer(writer: SQLAlchemyBrokerProfileStore) -> None:
             try:
-                ids.append(store.save_snapshot_record(newer).snapshot_id)
+                barrier.wait(timeout=5)
+                ids.append(writer.save_snapshot_record(newer).snapshot_id)
             except Exception as exc:
                 errs.append(exc)
 
-        t1 = threading.Thread(target=_save_newer)
-        t2 = threading.Thread(target=_save_newer)
+        t1 = threading.Thread(target=_save_newer, args=(store,))
+        t2 = threading.Thread(target=_save_newer, args=(peer_store,))
         t1.start()
         t2.start()
         t1.join(timeout=15)
