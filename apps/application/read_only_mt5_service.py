@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
+import time
 from datetime import UTC, datetime
 from typing import Any, Final
 
@@ -20,7 +22,9 @@ from core.broker.models import (
     FreshnessStatus,
     MT5ReadOnlyError,
     MT5ReadOnlyPort,
+    ProfileInvalidationResult,
     ReadinessState,
+    StoredBrokerProfileRecord,
     safety_invariants_dict,
     validate_profile_binding,
 )
@@ -135,6 +139,8 @@ class ReadOnlyMT5ApplicationService:
         policy_compromised: bool = False,
         storage_unavailable: bool = False,
         profile_max_age_seconds: int = DEFAULT_PROFILE_MAX_AGE_SECONDS,
+        capture_cooldown_seconds: int = 300,
+        allow_simulated_persistence: bool = False,
     ) -> None:
         self._port = port
         self._profile_store = profile_store
@@ -146,6 +152,18 @@ class ReadOnlyMT5ApplicationService:
         self._policy_compromised = policy_compromised
         self._storage_unavailable = storage_unavailable
         self._profile_max_age_seconds = profile_max_age_seconds
+        self._capture_cooldown_seconds = max(0, capture_cooldown_seconds)
+        self._allow_simulated_persistence = allow_simulated_persistence
+        self._capture_lock = threading.RLock()
+        self._last_capture_attempt_mono: float | None = None
+        self._last_captured_at_utc: str | None = None
+        self._last_captured_digest: str | None = None
+        self._last_captured_source_status: str | None = None
+        self._last_captured_symbol_count: int | None = None
+
+    @property
+    def has_profile_store(self) -> bool:
+        return self._profile_store is not None
 
     def _effective_state(self) -> tuple[ReadinessState, DataSourceStatus, str | None]:
         if self._policy_compromised:
@@ -217,24 +235,148 @@ class ReadOnlyMT5ApplicationService:
                 state=ReadinessState.ERROR,
             )
 
+    def _load_profile_from_store(
+        self,
+    ) -> tuple[StoredBrokerProfileRecord | None, BrokerCapabilityProfile | None]:
+        store = self._profile_store
+        if store is None:
+            return None, None
+        load_rec = getattr(store, "load_latest_record", None)
+        if callable(load_rec):
+            rec = load_rec()
+            if rec is None:
+                return None, None
+            if isinstance(rec, StoredBrokerProfileRecord):
+                return rec, rec.profile
+            return None, None
+        stored = store.load_latest()
+        return None, stored
+
+    def _validate_loaded_binding(
+        self,
+        record: StoredBrokerProfileRecord | None,
+        profile: BrokerCapabilityProfile,
+    ) -> ProfileInvalidationResult:
+        store = self._profile_store
+        verify_fn = getattr(store, "verify_account_binding", None)
+        use_digest_account_check = (
+            record is not None
+            and callable(verify_fn)
+            and self._expected_account_id is not None
+        )
+        base_result = validate_profile_binding(
+            profile,
+            expected_broker_id=self._expected_broker_id,
+            expected_broker_server=self._expected_broker_server,
+            expected_account_id=(
+                None if use_digest_account_check else self._expected_account_id
+            ),
+            expected_account_currency=self._expected_account_currency,
+            expected_terminal_id=self._expected_terminal_id,
+        )
+        mismatched = list(base_result.mismatched_fields)
+        if (
+            use_digest_account_check
+            and record is not None
+            and self._expected_account_id is not None
+            and not bool(verify_fn(record, self._expected_account_id))
+            and "account_id" not in mismatched
+        ):
+            mismatched.append("account_id")
+        if mismatched:
+            return ProfileInvalidationResult(
+                valid=False,
+                mismatched_fields=tuple(mismatched),
+                reason=f"Profile binding mismatch on: {', '.join(mismatched)}",
+            )
+        return ProfileInvalidationResult(valid=True, mismatched_fields=())
+
+    def _inspect_profile_status(self) -> dict[str, Any]:
+        """Inspect durable profile readiness without calling MT5 discovery."""
+        with self._capture_lock:
+            last_captured_at = self._last_captured_at_utc
+            last_digest = self._last_captured_digest
+            last_source = self._last_captured_source_status
+            last_symbol_count = self._last_captured_symbol_count
+
+        if self._storage_unavailable:
+            return {
+                "broker_profile_configured": self._profile_store is not None,
+                "profile_storage_mode": "UNAVAILABLE",
+                "profile_state": "STORAGE_UNAVAILABLE",
+                "last_profile_captured_at_utc": last_captured_at,
+                "last_profile_digest": last_digest,
+                "last_profile_source_status": last_source,
+                "last_profile_symbol_count": last_symbol_count,
+            }
+        if self._profile_store is None:
+            return {
+                "broker_profile_configured": False,
+                "profile_storage_mode": "NOT_CONFIGURED",
+                "profile_state": "NOT_CONFIGURED",
+                "last_profile_captured_at_utc": last_captured_at,
+                "last_profile_digest": last_digest,
+                "last_profile_source_status": last_source,
+                "last_profile_symbol_count": last_symbol_count,
+            }
+        try:
+            record, latest = self._load_profile_from_store()
+        except Exception:
+            return {
+                "broker_profile_configured": True,
+                "profile_storage_mode": "UNAVAILABLE",
+                "profile_state": "STORAGE_UNAVAILABLE",
+                "last_profile_captured_at_utc": last_captured_at,
+                "last_profile_digest": last_digest,
+                "last_profile_source_status": last_source,
+                "last_profile_symbol_count": last_symbol_count,
+            }
+        if latest is None:
+            return {
+                "broker_profile_configured": True,
+                "profile_storage_mode": "CONFIGURED",
+                "profile_state": "MISSING",
+                "last_profile_captured_at_utc": last_captured_at,
+                "last_profile_digest": last_digest,
+                "last_profile_source_status": last_source,
+                "last_profile_symbol_count": last_symbol_count,
+            }
+
+        redacted_digest = (
+            record.redacted_content_sha256
+            if record is not None
+            else str(_build_redacted_profile_payload(latest)["content_sha256"])
+        )
+        captured_at_str = latest.captured_at_utc.astimezone(UTC).isoformat().replace(
+            "+00:00", "Z"
+        )
+        source_label = latest.source_status.value
+        sym_count = len(latest.symbols)
+
+        binding = self._validate_loaded_binding(record, latest)
+        if not binding.valid:
+            prof_state = "BINDING_MISMATCH"
+        elif not latest.is_complete():
+            prof_state = "INCOMPLETE"
+        elif not latest.is_fresh(_utc_now(), max_age_seconds=self._profile_max_age_seconds):
+            prof_state = "STALE"
+        else:
+            prof_state = "AVAILABLE"
+
+        return {
+            "broker_profile_configured": True,
+            "profile_storage_mode": "CONFIGURED",
+            "profile_state": prof_state,
+            "last_profile_captured_at_utc": captured_at_str,
+            "last_profile_digest": redacted_digest,
+            "last_profile_source_status": source_label,
+            "last_profile_symbol_count": sym_count,
+        }
+
     def get_status(self) -> tuple[int, dict[str, Any]]:
         state, source_status, reason = self._effective_state()
-        if state == ReadinessState.READ_ONLY_CONNECTED and self._profile_store is not None:
-            try:
-                latest = self._profile_store.load_latest()
-            except Exception:
-                state = ReadinessState.STORAGE_UNAVAILABLE
-                reason = "Broker profile store read failed."
-            else:
-                if latest is not None and not latest.is_complete():
-                    state = ReadinessState.BROKER_PROFILE_INCOMPLETE
-                    reason = "Broker capability profile is missing essential fields."
-                elif latest is not None and not latest.is_fresh(
-                    _utc_now(), max_age_seconds=self._profile_max_age_seconds
-                ):
-                    state = ReadinessState.DATA_STALE
-                    reason = "Broker capability profile exceeds freshness window."
-
+        profile_info = self._inspect_profile_status()
+        # Preserve MT5 connectivity independently of durable profile storage state.
         http_status = 200 if state == ReadinessState.READ_ONLY_CONNECTED else 503
         return http_status, {
             "ok": state == ReadinessState.READ_ONLY_CONNECTED,
@@ -247,10 +389,7 @@ class ReadOnlyMT5ApplicationService:
             "broker_id": self._expected_broker_id,
             "expected_broker_server": self._expected_broker_server,
             "terminal_id": self._expected_terminal_id,
-            "broker_profile_configured": self._profile_store is not None,
-            "profile_storage_mode": (
-                "CONFIGURED" if self._profile_store is not None else "NOT_CONFIGURED"
-            ),
+            **profile_info,
             **safety_invariants_dict(),
         }
 
@@ -481,7 +620,193 @@ class ReadOnlyMT5ApplicationService:
                 state=ReadinessState.ERROR,
             )
 
-    def _resolve_profile(self) -> BrokerCapabilityProfile | None:
+    def _record_capture_telemetry(
+        self,
+        profile: BrokerCapabilityProfile,
+        *,
+        redacted_digest: str,
+    ) -> None:
+        captured_str = profile.captured_at_utc.astimezone(UTC).isoformat().replace(
+            "+00:00", "Z"
+        )
+        with self._capture_lock:
+            self._last_captured_at_utc = captured_str
+            self._last_captured_digest = redacted_digest
+            self._last_captured_source_status = profile.source_status.value
+            self._last_captured_symbol_count = len(profile.symbols)
+
+    def capture_and_persist_profile(
+        self,
+        *,
+        profile_version: str = "p1.5-readonly-live",
+        force: bool = False,
+    ) -> tuple[int, dict[str, Any]]:
+        """Run a bounded read-only discovery capture and persist if valid.
+
+        Never persists partial/incomplete profiles, binding mismatches, or
+        SIMULATED provenance (unless ``allow_simulated_persistence=True``).
+        Never called automatically on GET requests when durable storage is wired.
+        """
+        if self._policy_compromised:
+            return 503, _redact_error(
+                ReadinessState.POLICY_COMPROMISED.value,
+                "Policy integrity guard reported compromise; fail-closed.",
+                state=ReadinessState.POLICY_COMPROMISED,
+            )
+        if self._storage_unavailable:
+            return 503, _redact_error(
+                "STORAGE_UNAVAILABLE",
+                "Broker profile storage is unavailable.",
+                state=ReadinessState.STORAGE_UNAVAILABLE,
+            )
+
+        with self._capture_lock:
+            if not force and self._profile_store is not None:
+                try:
+                    existing_rec, existing_prof = self._load_profile_from_store()
+                except Exception as exc:
+                    return 503, _redact_error(
+                        "STORAGE_UNAVAILABLE",
+                        f"Broker profile storage read failed ({type(exc).__name__}).",
+                        state=ReadinessState.STORAGE_UNAVAILABLE,
+                    )
+                if (
+                    existing_prof is not None
+                    and self._validate_loaded_binding(existing_rec, existing_prof).valid
+                    and existing_prof.is_complete()
+                    and existing_prof.is_fresh(
+                        _utc_now(), max_age_seconds=self._profile_max_age_seconds
+                    )
+                ):
+                    payload = _build_redacted_profile_payload(existing_prof)
+                    self._record_capture_telemetry(
+                        existing_prof, redacted_digest=str(payload["content_sha256"])
+                    )
+                    return 200, {
+                        "ok": True,
+                        "readiness_state": ReadinessState.READ_ONLY_CONNECTED.value,
+                        "profile_storage_mode": "CONFIGURED",
+                        "profile_state": "AVAILABLE",
+                        "profile_digest_scope": _REDACTED_PROFILE_DIGEST_SCOPE,
+                        "persisted": False,
+                        "profile": payload,
+                        **safety_invariants_dict(),
+                    }
+
+            now_mono = time.monotonic()
+            if (
+                not force
+                and self._capture_cooldown_seconds > 0
+                and self._last_capture_attempt_mono is not None
+                and (now_mono - self._last_capture_attempt_mono)
+                < self._capture_cooldown_seconds
+            ):
+                return 503, _redact_error(
+                    "CAPTURE_COOLDOWN_ACTIVE",
+                    "Profile capture skipped because cooldown window has not elapsed.",
+                    state=ReadinessState.DATA_STALE,
+                )
+            self._last_capture_attempt_mono = now_mono
+
+            try:
+                port = self._require_port()
+                captured = port.capture_broker_profile(profile_version)
+            except MT5ReadOnlyError as exc:
+                return 503, _redact_error(exc.code, exc.message, state=exc.state)
+            except Exception as exc:
+                return 503, _redact_error(
+                    "BROKER_PROFILE_CAPTURE_FAILED",
+                    f"Broker profile capture failed ({type(exc).__name__}).",
+                    state=ReadinessState.ERROR,
+                )
+
+            binding = validate_profile_binding(
+                captured,
+                expected_broker_id=self._expected_broker_id,
+                expected_broker_server=self._expected_broker_server,
+                expected_account_id=self._expected_account_id,
+                expected_account_currency=self._expected_account_currency,
+                expected_terminal_id=self._expected_terminal_id,
+            )
+            if not binding.valid:
+                return 503, {
+                    "ok": False,
+                    "readiness_state": ReadinessState.ERROR.value,
+                    "error": {
+                        "code": "PROFILE_BINDING_MISMATCH",
+                        "message": binding.reason or "Profile binding mismatch.",
+                    },
+                    "mismatched_fields": list(binding.mismatched_fields),
+                    "profile_state": "BINDING_MISMATCH",
+                    "persisted": False,
+                    **safety_invariants_dict(),
+                }
+            if not captured.is_complete():
+                return 503, {
+                    "ok": False,
+                    "readiness_state": ReadinessState.BROKER_PROFILE_INCOMPLETE.value,
+                    "error": {
+                        "code": "BROKER_PROFILE_INCOMPLETE",
+                        "message": (
+                            "Captured profile is missing essential symbol or identity fields."
+                        ),
+                    },
+                    "profile_state": "INCOMPLETE",
+                    "persisted": False,
+                    **safety_invariants_dict(),
+                }
+            if (
+                captured.source_status != DataSourceStatus.LIVE_MT5_READ_ONLY
+                and not self._allow_simulated_persistence
+            ):
+                return 503, _redact_error(
+                    "NON_LIVE_PROFILE_NOT_PERSISTED",
+                    "Only LIVE_MT5_READ_ONLY profiles may be persisted in production.",
+                    state=ReadinessState.ERROR,
+                )
+
+            persisted = False
+            storage_mode = "NOT_CONFIGURED"
+            if self._profile_store is not None:
+                try:
+                    save_rec = getattr(self._profile_store, "save_snapshot_record", None)
+                    if callable(save_rec):
+                        save_rec(captured)
+                    else:
+                        self._profile_store.save_snapshot(captured)
+                    persisted = True
+                    storage_mode = "CONFIGURED"
+                except MT5ReadOnlyError as exc:
+                    return 503, _redact_error(
+                        exc.code,
+                        exc.message,
+                        state=exc.state,
+                    )
+                except Exception as exc:
+                    return 503, _redact_error(
+                        "STORAGE_UNAVAILABLE",
+                        f"Broker profile persistence failed ({type(exc).__name__}).",
+                        state=ReadinessState.STORAGE_UNAVAILABLE,
+                    )
+
+            payload = _build_redacted_profile_payload(captured)
+            self._record_capture_telemetry(
+                captured, redacted_digest=str(payload["content_sha256"])
+            )
+            return 200, {
+                "ok": True,
+                "readiness_state": ReadinessState.READ_ONLY_CONNECTED.value,
+                "profile_storage_mode": storage_mode,
+                "profile_state": "AVAILABLE",
+                "profile_digest_scope": _REDACTED_PROFILE_DIGEST_SCOPE,
+                "persisted": persisted,
+                "profile": payload,
+                **safety_invariants_dict(),
+            }
+
+    def _resolve_profile(
+        self,
+    ) -> tuple[StoredBrokerProfileRecord | None, BrokerCapabilityProfile | None, str]:
         if self._storage_unavailable:
             raise MT5ReadOnlyError(
                 "STORAGE_UNAVAILABLE",
@@ -490,19 +815,22 @@ class ReadOnlyMT5ApplicationService:
             )
         if self._profile_store is not None:
             try:
-                stored = self._profile_store.load_latest()
+                record, stored = self._load_profile_from_store()
+            except MT5ReadOnlyError:
+                raise
             except Exception as exc:
                 raise MT5ReadOnlyError(
                     "STORAGE_UNAVAILABLE",
                     f"Broker profile storage read failed ({type(exc).__name__}).",
                     state=ReadinessState.STORAGE_UNAVAILABLE,
                 ) from exc
-            if stored is not None:
-                return stored
+            # When durable storage is configured, GET reads strictly from storage
+            # and never triggers expensive MT5 discovery on every request.
+            return record, stored, "CONFIGURED"
         if self._port is not None:
             port = self._require_port()
-            return port.capture_broker_profile("p1.5-readonly-live")
-        return None
+            return None, port.capture_broker_profile("p1.5-readonly-live"), "NOT_CONFIGURED"
+        return None, None, "NOT_CONFIGURED"
 
     def get_broker_profile(self) -> tuple[int, dict[str, Any]]:
         if self._policy_compromised:
@@ -512,9 +840,13 @@ class ReadOnlyMT5ApplicationService:
                 state=ReadinessState.POLICY_COMPROMISED,
             )
         try:
-            profile = self._resolve_profile()
+            record, profile, profile_storage_mode = self._resolve_profile()
         except MT5ReadOnlyError as exc:
-            return 503, _redact_error(exc.code, exc.message, state=exc.state)
+            err_body = _redact_error(exc.code, exc.message, state=exc.state)
+            if exc.state == ReadinessState.STORAGE_UNAVAILABLE:
+                err_body["profile_storage_mode"] = "UNAVAILABLE"
+                err_body["profile_state"] = "STORAGE_UNAVAILABLE"
+            return 503, err_body
         except Exception as exc:
             return 503, _redact_error(
                 "BROKER_PROFILE_READ_FAILED",
@@ -522,19 +854,24 @@ class ReadOnlyMT5ApplicationService:
                 state=ReadinessState.ERROR,
             )
         if profile is None:
-            return 503, _redact_error(
+            if profile_storage_mode == "CONFIGURED":
+                err_missing = _redact_error(
+                    "PROFILE_MISSING",
+                    "No BrokerCapabilityProfile snapshot has been persisted yet.",
+                    state=ReadinessState.NOT_CONFIGURED,
+                )
+                err_missing["profile_storage_mode"] = "CONFIGURED"
+                err_missing["profile_state"] = "MISSING"
+                return 503, err_missing
+            err_unconf = _redact_error(
                 ReadinessState.NOT_CONFIGURED.value,
                 "No BrokerCapabilityProfile is configured or captured.",
                 state=ReadinessState.NOT_CONFIGURED,
             )
-        binding = validate_profile_binding(
-            profile,
-            expected_broker_id=self._expected_broker_id,
-            expected_broker_server=self._expected_broker_server,
-            expected_account_id=self._expected_account_id,
-            expected_account_currency=self._expected_account_currency,
-            expected_terminal_id=self._expected_terminal_id,
-        )
+            err_unconf["profile_storage_mode"] = "NOT_CONFIGURED"
+            err_unconf["profile_state"] = "NOT_CONFIGURED"
+            return 503, err_unconf
+        binding = self._validate_loaded_binding(record, profile)
         if not binding.valid:
             return 503, {
                 "ok": False,
@@ -544,12 +881,11 @@ class ReadOnlyMT5ApplicationService:
                     "message": binding.reason or "Profile binding mismatch.",
                 },
                 "mismatched_fields": list(binding.mismatched_fields),
+                "profile_storage_mode": profile_storage_mode,
+                "profile_state": "BINDING_MISMATCH",
                 **safety_invariants_dict(),
             }
         profile_payload = _build_redacted_profile_payload(profile)
-        profile_storage_mode = (
-            "CONFIGURED" if self._profile_store is not None else "NOT_CONFIGURED"
-        )
         if not profile.is_complete():
             return 503, {
                 "ok": False,
@@ -559,6 +895,7 @@ class ReadOnlyMT5ApplicationService:
                     "message": "Profile is missing essential symbol or identity fields.",
                 },
                 "profile_storage_mode": profile_storage_mode,
+                "profile_state": "INCOMPLETE",
                 "profile_digest_scope": _REDACTED_PROFILE_DIGEST_SCOPE,
                 "profile": profile_payload,
                 **safety_invariants_dict(),
@@ -574,6 +911,7 @@ class ReadOnlyMT5ApplicationService:
                     "message": "Broker capability profile exceeds freshness threshold.",
                 },
                 "profile_storage_mode": profile_storage_mode,
+                "profile_state": "STALE",
                 "profile_digest_scope": _REDACTED_PROFILE_DIGEST_SCOPE,
                 "profile": profile_payload,
                 **safety_invariants_dict(),
@@ -582,6 +920,7 @@ class ReadOnlyMT5ApplicationService:
             "ok": True,
             "readiness_state": ReadinessState.READ_ONLY_CONNECTED.value,
             "profile_storage_mode": profile_storage_mode,
+            "profile_state": "AVAILABLE",
             "profile_digest_scope": _REDACTED_PROFILE_DIGEST_SCOPE,
             "profile": profile_payload,
             **safety_invariants_dict(),

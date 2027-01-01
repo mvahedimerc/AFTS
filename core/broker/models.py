@@ -11,6 +11,7 @@ Mandatory Phase 2 invariants (read-only only; zero order submission capability):
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import math
 from dataclasses import dataclass
@@ -848,8 +849,65 @@ class MT5ReadOnlyPort(Protocol):
 
 
 class BrokerProfileStorePort(Protocol):
-    """Port for reading the last captured read-only BrokerCapabilityProfile."""
+    """Port for reading and persisting read-only BrokerCapabilityProfile snapshots."""
 
     def load_latest(self) -> BrokerCapabilityProfile | None: ...
 
     def save_snapshot(self, profile: BrokerCapabilityProfile) -> None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class StoredBrokerProfileRecord:
+    """Persisted metadata wrapper around a redacted BrokerCapabilityProfile."""
+
+    snapshot_id: str
+    profile: BrokerCapabilityProfile
+    account_id_masked: str
+    account_binding_digest: str
+    account_binding_scheme: str
+    raw_content_sha256: str
+    redacted_content_sha256: str
+    persisted_at_utc: datetime
+
+
+def compute_account_binding_digest(
+    account_id: str,
+    *,
+    broker_id: str,
+    broker_server: str,
+    binding_key: bytes | None = None,
+) -> tuple[str, str]:
+    """Compute a deterministic account-binding digest without persisting raw login.
+
+    Uses HMAC-SHA256 when a server-side ``binding_key`` (>= 32 bytes) is supplied;
+    otherwise falls back to a domain-separated SHA-256 labeled explicitly as
+    ``SHA256_DOMAIN_SCOPED`` so callers can distinguish keyed vs unkeyed binding.
+    Never return this digest in external API responses or logs.
+    """
+    domain_msg = f"afts-broker-account-v1:{broker_id}:{broker_server}:{account_id}".encode()
+    if binding_key is not None:
+        if len(binding_key) < 32:
+            raise MT5ReadOnlyError(
+                "INVALID_BINDING_KEY",
+                "Profile binding key must be at least 32 bytes.",
+                state=ReadinessState.ERROR,
+            )
+        digest = hmac.new(binding_key, domain_msg, hashlib.sha256).hexdigest()
+        return digest, "HMAC_SHA256"
+    return hashlib.sha256(domain_msg).hexdigest(), "SHA256_DOMAIN_SCOPED"
+
+
+class VerifiableBrokerProfileStorePort(BrokerProfileStorePort, Protocol):
+    """Extended store port supporting safe account-binding verification & metadata."""
+
+    def load_latest_record(self) -> StoredBrokerProfileRecord | None: ...
+
+    def verify_account_binding(
+        self,
+        record: StoredBrokerProfileRecord,
+        expected_account_id: str,
+    ) -> bool: ...
+
+    def save_snapshot_record(
+        self, profile: BrokerCapabilityProfile
+    ) -> StoredBrokerProfileRecord: ...

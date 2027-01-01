@@ -710,6 +710,11 @@ class TestPhase2RuntimeComposition(unittest.TestCase):
         _assert_safety_flags(p_unconf)
         self.assertFalse(p_unconf["broker_profile"]["configured"])
         self.assertEqual(p_unconf["broker_profile"]["storage_mode"], "NOT_CONFIGURED")
+        self.assertEqual(p_unconf["broker_profile"]["state"], "NOT_CONFIGURED")
+        self.assertIsNone(p_unconf["broker_profile"]["last_captured_at_utc"])
+        self.assertIsNone(p_unconf["broker_profile"]["last_digest"])
+        self.assertIsNone(p_unconf["broker_profile"]["last_source_status"])
+        self.assertIsNone(p_unconf["broker_profile"]["last_symbol_count"])
         self.assertFalse(p_unconf["qualification"]["report_available"])
         self.assertEqual(p_unconf["qualification"]["gate_b_decision"], "BLOCKED")
 

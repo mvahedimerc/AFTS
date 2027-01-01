@@ -55,6 +55,8 @@ class Settings(BaseSettings):
     afts_terminal_id: str | None = None
     afts_quote_max_age_seconds: int = Field(default=15, ge=1, le=3600)
     afts_profile_max_age_seconds: int = Field(default=3600, ge=60, le=86400)
+    afts_profile_capture_cooldown_seconds: int = Field(default=300, ge=10, le=86400)
+    afts_profile_binding_key: SecretStr | None = None
 
     afts_account_currency: str = Field(default="USD", min_length=3, max_length=3)
 
@@ -94,6 +96,18 @@ class Settings(BaseSettings):
         if not _SHA256_HEX_RE.fullmatch(stripped):
             raise ValueError("AFTS_RISK_POLICY_SHA256 must be 64 lowercase hex characters.")
         return stripped
+
+    @field_validator("afts_profile_binding_key")
+    @classmethod
+    def _validate_profile_binding_key(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is None:
+            return None
+        raw = value.get_secret_value().strip()
+        if not raw:
+            return None
+        if len(raw.encode("utf-8")) < 32:
+            raise ValueError("AFTS_PROFILE_BINDING_KEY must be at least 32 UTF-8 bytes.")
+        return SecretStr(raw)
 
     @model_validator(mode="after")
     def _enforce_phase1_safety(self) -> Settings:

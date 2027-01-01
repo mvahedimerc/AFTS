@@ -52,20 +52,20 @@ def create_app(
     cfg = settings or get_settings()
     configure_logging(cfg.afts_log_level)
 
-    mt5_runtime: ReadOnlyMT5Runtime | None = None
-    if read_only_mt5_service is not None:
-        mt5_service = read_only_mt5_service
-    else:
-        mt5_runtime = build_read_only_mt5_runtime(cfg)
-        mt5_service = mt5_runtime.service
-
-    qual_service = qualification_service or build_default_qualification_service()
-
     engine = db_engine
     if engine is None and cfg.database_url is not None:
         raw_url = cfg.database_url.get_secret_value().strip()
         if raw_url:
             engine = build_engine(raw_url)
+
+    mt5_runtime: ReadOnlyMT5Runtime | None = None
+    if read_only_mt5_service is not None:
+        mt5_service = read_only_mt5_service
+    else:
+        mt5_runtime = build_read_only_mt5_runtime(cfg, db_engine=engine)
+        mt5_service = mt5_runtime.service
+
+    qual_service = qualification_service or build_default_qualification_service()
 
     @asynccontextmanager
     async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:

@@ -10,9 +10,11 @@ unidirectional ADR-0009 layering remains intact:
   all explicitly configured (never ``NOT_CONFIGURED``).
 - Account login remains strictly optional and is never required, logged, or
   emitted to validate broker binding.
-- No durable ``BrokerProfileStorePort`` implementation exists yet in Phase 2, so
-  ``profile_store`` stays ``None`` unless explicitly injected (reported honestly
-  as ``NOT_CONFIGURED``).
+- When ``db_engine`` is provided (and no explicit ``profile_store`` is injected),
+  ``infrastructure.persistence.broker_profile_store.SQLAlchemyBrokerProfileStore``
+  is wired lazily inside ``build_read_only_mt5_runtime`` so read-only profile
+  snapshots persist append-only with redacted identifiers while keeping
+  ``apps.runtime`` importable in stdlib-only environments.
 """
 
 from __future__ import annotations
@@ -124,6 +126,32 @@ class ReadOnlyMT5Runtime:
                     "MT5 read-only startup probe failed: %s",
                     type(exc).__name__,
                 )
+                return self._startup_state
+
+            if (
+                self._startup_state == ReadinessState.READ_ONLY_CONNECTED
+                and self._service.has_profile_store
+            ):
+                try:
+                    cap_code, cap_body = self._service.capture_and_persist_profile(
+                        force=False
+                    )
+                    if cap_code != 200:
+                        err_info = cap_body.get("error")
+                        err_code = (
+                            str(err_info.get("code", "UNKNOWN"))
+                            if isinstance(err_info, dict)
+                            else "UNKNOWN"
+                        )
+                        logger.warning(
+                            "Startup broker profile capture did not persist: %s",
+                            err_code,
+                        )
+                except Exception as exc:
+                    logger.warning(
+                        "Startup broker profile capture raised %s",
+                        type(exc).__name__,
+                    )
             return self._startup_state
 
     def shutdown(self) -> None:
@@ -144,6 +172,7 @@ class ReadOnlyMT5Runtime:
 def build_read_only_mt5_runtime(
     settings: Settings,
     *,
+    db_engine: Any | None = None,
     mt5_client: Any | None = None,
     profile_store: BrokerProfileStorePort | None = None,
     clock: Callable[[], datetime] | None = None,
@@ -209,6 +238,36 @@ def build_read_only_mt5_runtime(
 
     assert broker_id is not None and broker_server is not None and terminal_path is not None
 
+    raw_binding_key = getattr(settings, "afts_profile_binding_key", None)
+    binding_secret: bytes | None = None
+    if raw_binding_key is not None:
+        secret_text = (
+            raw_binding_key.get_secret_value().strip()
+            if hasattr(raw_binding_key, "get_secret_value")
+            else str(raw_binding_key).strip()
+        )
+        if secret_text:
+            binding_secret = secret_text.encode("utf-8")
+    capture_cooldown = int(getattr(settings, "afts_profile_capture_cooldown_seconds", 300))
+
+    resolved_store = profile_store
+    if resolved_store is None and db_engine is not None:
+        from database.session import build_session_factory
+        from infrastructure.persistence.broker_profile_store import (
+            SQLAlchemyBrokerProfileStore,
+        )
+
+        resolved_store = SQLAlchemyBrokerProfileStore(
+            session_factory=build_session_factory(db_engine),
+            expected_broker_id=broker_id,
+            expected_broker_server=broker_server,
+            expected_account_id=optional_login,
+            expected_terminal_id=optional_terminal_id,
+            binding_secret=binding_secret,
+            allow_simulated=False,
+            record_audit_event=True,
+        )
+
     adapter = MT5ReadOnlyAdapter(
         source_id="mt5-readonly",
         terminal_id=optional_terminal_id or UNKNOWN_SENTINEL,
@@ -222,12 +281,13 @@ def build_read_only_mt5_runtime(
     )
     service = ReadOnlyMT5ApplicationService(
         port=adapter,
-        profile_store=profile_store,
+        profile_store=resolved_store,
         expected_broker_id=broker_id,
         expected_broker_server=broker_server,
         expected_account_id=optional_login,
         expected_terminal_id=optional_terminal_id,
         profile_max_age_seconds=settings.afts_profile_max_age_seconds,
+        capture_cooldown_seconds=capture_cooldown,
     )
     return ReadOnlyMT5Runtime(
         service=service,
@@ -303,6 +363,11 @@ def build_system_status_payload(
         "broker_profile": {
             "configured": bool(mt5_status.get("broker_profile_configured", False)),
             "storage_mode": str(mt5_status.get("profile_storage_mode", "NOT_CONFIGURED")),
+            "state": str(mt5_status.get("profile_state", "NOT_CONFIGURED")),
+            "last_captured_at_utc": mt5_status.get("last_profile_captured_at_utc"),
+            "last_digest": mt5_status.get("last_profile_digest"),
+            "last_source_status": mt5_status.get("last_profile_source_status"),
+            "last_symbol_count": mt5_status.get("last_profile_symbol_count"),
         },
         "qualification": qual_summary,
         "database_ready": db_ok,

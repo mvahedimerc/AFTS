@@ -3,6 +3,8 @@
 from database.base import Base
 from database.models import (
     AuditEventRecord,
+    BrokerCapabilityProfileRecord,
+    BrokerProfileSymbolRecord,
     BrokerSpecSnapshotStub,
     MandateVersionStub,
     SystemMeta,
@@ -17,6 +19,8 @@ from database.session import (
 __all__ = [
     "AuditEventRecord",
     "Base",
+    "BrokerCapabilityProfileRecord",
+    "BrokerProfileSymbolRecord",
     "BrokerSpecSnapshotStub",
     "MandateVersionStub",
     "SystemMeta",
