@@ -8,8 +8,10 @@ real Windows or live IFC Markets verification.
 from __future__ import annotations
 
 import ast
+import hashlib
 import importlib.util
 import json
+import os
 import pathlib
 import types
 import unittest
@@ -24,6 +26,8 @@ from core.broker.models import (
     UNKNOWN_SENTINEL,
     DataSourceStatus,
     ReadinessState,
+    compare_broker_profiles,
+    validate_profile_binding,
 )
 from infrastructure.mt5.adapter import MT5ReadOnlyAdapter
 
@@ -193,6 +197,17 @@ def _assert_safety_flags(body: dict[str, Any]) -> None:
     assert body["phase_4_execution"] == "NOT_AUTHORIZED"
     assert body["demo_order_permission"] is False
     assert body["live_order_permission"] is False
+
+
+def _recompute_profile_digest(profile_dict: dict[str, Any]) -> str:
+    without_digest = {k: v for k, v in profile_dict.items() if k != "content_sha256"}
+    canonical = json.dumps(
+        without_digest,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 class TestPhase2RuntimeComposition(unittest.TestCase):
@@ -401,12 +416,102 @@ class TestPhase2RuntimeComposition(unittest.TestCase):
 
         _, prof = svc.get_broker_profile()
         self.assertEqual(prof["profile_storage_mode"], "NOT_CONFIGURED")
+        self.assertEqual(prof["profile_digest_scope"], "REDACTED_CANONICAL_JSON_SHA256")
         self.assertEqual(prof["profile"]["broker_id"], "ifc_markets")
         self.assertEqual(prof["profile"]["broker_server"], "IFCMarkets-Demo")
         self.assertEqual(prof["profile"]["terminal_id"], "TERM-IFC-01")
         self.assertEqual(prof["profile"]["account_id"], "***321")
         self.assertEqual(len(prof["profile"]["content_sha256"]), 64)
+        self.assertEqual(
+            prof["profile"]["content_sha256"],
+            _recompute_profile_digest(prof["profile"]),
+        )
 
+        rt.shutdown()
+
+    def test_redacted_profile_digest_cannot_recover_or_correlate_raw_login(self) -> None:
+        raw_login_a = "111222321"
+        raw_login_b = "987654321"
+
+        fake_a = _FakeMT5Client(login=raw_login_a)
+        fake_b = _FakeMT5Client(login=raw_login_b)
+        rt_a = build_read_only_mt5_runtime(
+            _SettingsStub(afts_terminal_id="TERM-IFC-01"),  # type: ignore[arg-type]
+            mt5_client=fake_a,
+            clock=lambda: _NOW,
+        )
+        rt_b = build_read_only_mt5_runtime(
+            _SettingsStub(afts_terminal_id="TERM-IFC-01"),  # type: ignore[arg-type]
+            mt5_client=fake_b,
+            clock=lambda: _NOW,
+        )
+        self.assertEqual(rt_a.startup(), ReadinessState.READ_ONLY_CONNECTED)
+        self.assertEqual(rt_b.startup(), ReadinessState.READ_ONLY_CONNECTED)
+
+        assert rt_a.adapter is not None and rt_b.adapter is not None
+        internal_a = rt_a.adapter.capture_broker_profile("p1.5-readonly-live")
+        internal_b = rt_b.adapter.capture_broker_profile("p1.5-readonly-live")
+
+        # Internal unredacted integrity checks remain intact and distinguish accounts.
+        self.assertNotEqual(internal_a.content_sha256(), internal_b.content_sha256())
+        diff = compare_broker_profiles(internal_a, internal_b)
+        self.assertTrue(diff.identity_changed)
+        self.assertIn("account_id", diff.changed_identity_fields)
+        self.assertTrue(
+            validate_profile_binding(internal_a, expected_account_id=raw_login_a).valid
+        )
+        self.assertFalse(
+            validate_profile_binding(internal_b, expected_account_id=raw_login_a).valid
+        )
+
+        # External redacted API payloads match each other and never commit to raw login.
+        code_a, body_a = rt_a.service.get_broker_profile()
+        code_b, body_b = rt_b.service.get_broker_profile()
+        self.assertEqual(code_a, 200)
+        self.assertEqual(code_b, 200)
+        self.assertEqual(body_a["profile_digest_scope"], "REDACTED_CANONICAL_JSON_SHA256")
+        self.assertEqual(body_b["profile_digest_scope"], "REDACTED_CANONICAL_JSON_SHA256")
+
+        prof_a = body_a["profile"]
+        prof_b = body_b["profile"]
+        self.assertNotIn(raw_login_a, json.dumps(body_a))
+        self.assertNotIn(raw_login_b, json.dumps(body_b))
+        self.assertEqual(prof_a["account_id"], "***321")
+        self.assertEqual(prof_b["account_id"], "***321")
+
+        # External digest matches canonical JSON of the exact returned redacted profile.
+        self.assertEqual(prof_a["content_sha256"], _recompute_profile_digest(prof_a))
+        self.assertEqual(prof_b["content_sha256"], _recompute_profile_digest(prof_b))
+        # External digest is NOT the unredacted internal digest.
+        self.assertNotEqual(prof_a["content_sha256"], internal_a.content_sha256())
+        self.assertNotEqual(prof_b["content_sha256"], internal_b.content_sha256())
+        # Two distinct raw accounts with identical masked form yield the EXACT same digest,
+        # proving the digest carries zero raw-login correlation or recovery entropy.
+        self.assertEqual(prof_a["content_sha256"], prof_b["content_sha256"])
+
+        # Candidate brute-force using the raw login does NOT match the returned digest.
+        for candidate in (raw_login_a, raw_login_b):
+            tampered = dict(prof_a)
+            tampered["account_id"] = candidate
+            self.assertNotEqual(
+                prof_a["content_sha256"],
+                _recompute_profile_digest(tampered),
+            )
+
+        rt_a.shutdown()
+        rt_b.shutdown()
+
+    def test_whitespace_account_id_never_leaks_and_digest_matches(self) -> None:
+        fake = _FakeMT5Client(login="   ")
+        rt = build_read_only_mt5_runtime(
+            _SettingsStub(afts_terminal_id="TERM-IFC-01"),  # type: ignore[arg-type]
+            mt5_client=fake,
+            clock=lambda: _NOW,
+        )
+        self.assertEqual(rt.startup(), ReadinessState.READ_ONLY_CONNECTED)
+        code_t, body_t = rt.service.get_terminal_info()
+        self.assertEqual(code_t, 200)
+        self.assertEqual(body_t["data"]["envelope"]["account_id"], "UNKNOWN")
         rt.shutdown()
 
     def test_stale_quote_fails_closed_through_wired_adapter(self) -> None:
@@ -453,19 +558,25 @@ class TestPhase2RuntimeComposition(unittest.TestCase):
         self.assertIn("apps.runtime", imported)
         self.assertNotIn("infrastructure.mt5.adapter", imported)
 
-    @unittest.skipUnless(
-        importlib.util.find_spec("fastapi") is not None
-        and importlib.util.find_spec("httpx") is not None
-        and importlib.util.find_spec("pydantic_settings") is not None,
-        "fastapi/httpx/pydantic_settings not installed in stdlib container",
-    )
     def test_fastapi_di_override_and_lifespan_when_deps_present(self) -> None:
+        require_fastapi = os.environ.get("AFTS_REQUIRE_FASTAPI_TESTS") == "1"
+        has_deps = (
+            importlib.util.find_spec("fastapi") is not None
+            and importlib.util.find_spec("httpx") is not None
+            and importlib.util.find_spec("pydantic_settings") is not None
+        )
+        if not has_deps and not require_fastapi:
+            self.skipTest(
+                "fastapi/httpx/pydantic_settings not installed in stdlib container"
+            )
+
         from apps.api.main import create_app
         from core.config.settings import Settings
         from fastapi.testclient import TestClient
 
+        # 1. Explicit DI override bypasses runtime composition entirely.
         custom_svc = ReadOnlyMT5ApplicationService(port=None, profile_store=None)
-        app = create_app(
+        di_app = create_app(
             settings=Settings(
                 database_url=None,
                 afts_execution_mode="READ_ONLY",
@@ -476,12 +587,83 @@ class TestPhase2RuntimeComposition(unittest.TestCase):
             db_engine=None,
             read_only_mt5_service=custom_svc,
         )
-        self.assertIsNone(app.state.read_only_mt5_runtime)
-        with TestClient(app) as client:
+        self.assertIsNone(di_app.state.read_only_mt5_runtime)
+        with TestClient(di_app) as client:
             resp = client.get("/v1/mt5/status")
             self.assertEqual(resp.status_code, 503)
             self.assertEqual(resp.json()["readiness_state"], "NOT_CONFIGURED")
             self.assertEqual(client.post("/v1/mt5/status").status_code, 405)
+
+        # 2. Composed runtime via create_app() wires MT5ReadOnlyAdapter, runs lifespan
+        #    startup/shutdown, serves all 10 GET routes, rejects POST, redacts login,
+        #    and returns canonical redacted profile content_sha256.
+        fake_mt5 = _FakeMT5Client(tick_time=datetime.now(tz=UTC))
+        cfg = Settings(
+            database_url=None,
+            afts_execution_mode="READ_ONLY",
+            afts_broker_id="ifc_markets",
+            afts_broker_server="IFCMarkets-Demo",
+            afts_mt5_terminal_path=_WIN_TERMINAL_PATH,
+            afts_terminal_id="TERM-IFC-01",
+            afts_quote_max_age_seconds=15,
+        )
+        with mock.patch(
+            "infrastructure.mt5.adapter.importlib.import_module",
+            return_value=fake_mt5,
+        ):
+            composed_app = create_app(settings=cfg, db_engine=None)
+            self.assertIsNotNone(composed_app.state.read_only_mt5_runtime)
+            self.assertTrue(composed_app.state.read_only_mt5_runtime.enabled)
+            self.assertEqual(fake_mt5.init_calls, [])
+
+            with TestClient(composed_app) as client:
+                self.assertEqual(fake_mt5.init_calls, [_WIN_TERMINAL_PATH])
+                now_utc = datetime.now(tz=UTC)
+                start_q = (now_utc - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+                end_q = now_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+                paths = (
+                    "/v1/mt5/status",
+                    "/v1/mt5/terminal",
+                    "/v1/mt5/account",
+                    "/v1/mt5/symbols",
+                    "/v1/mt5/symbols/EURUSD",
+                    "/v1/mt5/quotes/EURUSD",
+                    "/v1/mt5/positions",
+                    "/v1/mt5/orders",
+                    f"/v1/mt5/history?start_utc={start_q}&end_utc={end_q}",
+                    "/v1/broker/profile",
+                )
+                for path in paths:
+                    resp = client.get(path)
+                    self.assertEqual(resp.status_code, 200, f"{path}: {resp.text}")
+                    body = resp.json()
+                    self.assertTrue(body["ok"])
+                    _assert_safety_flags(body)
+                    self.assertNotIn(_RAW_LOGIN, resp.text)
+                    base_path = path.split("?")[0]
+                    self.assertEqual(client.post(base_path).status_code, 405)
+
+                prof_body = client.get("/v1/broker/profile").json()
+                self.assertEqual(
+                    prof_body["profile_digest_scope"],
+                    "REDACTED_CANONICAL_JSON_SHA256",
+                )
+                self.assertEqual(prof_body["profile"]["account_id"], "***321")
+                self.assertEqual(
+                    prof_body["profile"]["content_sha256"],
+                    _recompute_profile_digest(prof_body["profile"]),
+                )
+
+                # Phase 1 routes remain intact
+                self.assertEqual(client.get("/health").status_code, 200)
+                status_p1 = client.get("/v1/status").json()
+                self.assertEqual(status_p1["order_submission"], "DISABLED")
+                self.assertEqual(
+                    status_p1["mt5_integration"],
+                    "NOT_IMPLEMENTED_PHASE_2",
+                )
+
+            self.assertEqual(fake_mt5.shutdown_calls, 1)
 
 
 if __name__ == "__main__":

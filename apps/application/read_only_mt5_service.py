@@ -7,8 +7,10 @@ ReadinessState transitions, binding checks, and safety invariants on every call.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Final
 
 from core.broker.models import (
     DEFAULT_PROFILE_MAX_AGE_SECONDS,
@@ -26,6 +28,9 @@ from core.broker.models import (
 
 def _utc_now() -> datetime:
     return datetime.now(tz=UTC)
+
+
+_REDACTED_PROFILE_DIGEST_SCOPE: Final[str] = "REDACTED_CANONICAL_JSON_SHA256"
 
 
 def _mask_identifier(value: str | None) -> str | None:
@@ -46,9 +51,42 @@ def _redact_envelope_dict(env_dict: dict[str, Any]) -> dict[str, Any]:
     raw_account = redacted.get("account_id")
     if isinstance(raw_account, str):
         masked = _mask_identifier(raw_account)
-        if masked is not None:
-            redacted["account_id"] = masked
+        redacted["account_id"] = masked if masked is not None else "UNKNOWN"
     return redacted
+
+
+def _build_redacted_profile_payload(profile: BrokerCapabilityProfile) -> dict[str, Any]:
+    """Serialize a redacted profile whose content_sha256 matches the returned payload.
+
+    Internal checks (``profile.is_complete()``, ``profile.is_fresh()``,
+    ``validate_profile_binding()``, ``compare_broker_profiles()``, and internal
+    ``profile.content_sha256()``) continue to operate on the unredacted
+    ``BrokerCapabilityProfile``.
+
+    For externally observable API responses, ``account_id`` is replaced with its
+    masked representation BEFORE canonical JSON serialization and SHA-256
+    hashing. Consequently:
+    - The returned ``content_sha256`` never commits to the raw account login,
+      preventing brute-force recovery or unkeyed cross-profile correlation.
+    - Recomputing SHA-256 over the exact returned ``profile`` JSON (omitting
+      ``content_sha256``, using ``sort_keys=True, separators=(",", ":"),
+      ensure_ascii=False``, UTF-8) reproduces ``content_sha256`` deterministically.
+    """
+    payload = profile.to_dict(include_digest=False)
+    raw_account = payload.get("account_id")
+    if isinstance(raw_account, str):
+        masked_acct = _mask_identifier(raw_account)
+        payload["account_id"] = masked_acct if masked_acct is not None else "UNKNOWN"
+    canonical_json = json.dumps(
+        payload,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    )
+    payload["content_sha256"] = hashlib.sha256(
+        canonical_json.encode("utf-8")
+    ).hexdigest()
+    return payload
 
 
 def _redact_error(code: str, message: str, *, state: ReadinessState) -> dict[str, Any]:
@@ -508,12 +546,7 @@ class ReadOnlyMT5ApplicationService:
                 "mismatched_fields": list(binding.mismatched_fields),
                 **safety_invariants_dict(),
             }
-        profile_payload = profile.to_dict()
-        raw_profile_account = profile_payload.get("account_id")
-        if isinstance(raw_profile_account, str):
-            masked_acct = _mask_identifier(raw_profile_account)
-            if masked_acct is not None:
-                profile_payload["account_id"] = masked_acct
+        profile_payload = _build_redacted_profile_payload(profile)
         profile_storage_mode = (
             "CONFIGURED" if self._profile_store is not None else "NOT_CONFIGURED"
         )
@@ -526,6 +559,7 @@ class ReadOnlyMT5ApplicationService:
                     "message": "Profile is missing essential symbol or identity fields.",
                 },
                 "profile_storage_mode": profile_storage_mode,
+                "profile_digest_scope": _REDACTED_PROFILE_DIGEST_SCOPE,
                 "profile": profile_payload,
                 **safety_invariants_dict(),
             }
@@ -540,6 +574,7 @@ class ReadOnlyMT5ApplicationService:
                     "message": "Broker capability profile exceeds freshness threshold.",
                 },
                 "profile_storage_mode": profile_storage_mode,
+                "profile_digest_scope": _REDACTED_PROFILE_DIGEST_SCOPE,
                 "profile": profile_payload,
                 **safety_invariants_dict(),
             }
@@ -547,6 +582,7 @@ class ReadOnlyMT5ApplicationService:
             "ok": True,
             "readiness_state": ReadinessState.READ_ONLY_CONNECTED.value,
             "profile_storage_mode": profile_storage_mode,
+            "profile_digest_scope": _REDACTED_PROFILE_DIGEST_SCOPE,
             "profile": profile_payload,
             **safety_invariants_dict(),
         }

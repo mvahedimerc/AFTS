@@ -32,6 +32,7 @@ jobs:
       AFTS_ENV: test
       AFTS_TRADING_ENABLED: "false"
       AFTS_ALLOW_LIVE_MODE: "false"
+      AFTS_REQUIRE_FASTAPI_TESTS: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -52,6 +53,12 @@ jobs:
           alembic upgrade head
       - name: Pytest suite
         run: pytest
+      - name: Verify FastAPI integration tests execute (no skips)
+        run: |
+          pytest -v -rs --junitxml="${RUNNER_TEMP}/fastapi_tests.xml" \
+            tests/integration/test_phase2_fastapi_routes.py \
+            tests/unit/test_phase2_runtime_composition.py
+          python -c "import os, xml.etree.ElementTree as ET; r=ET.parse(os.environ['RUNNER_TEMP']+'/fastapi_tests.xml').getroot(); s=sum(int(t.attrib.get('skipped',0)) for t in r.iter('testsuite')); tests=sum(int(t.attrib.get('tests',0)) for t in r.iter('testsuite')); assert tests > 0 and s == 0, f'FastAPI test gate failed: tests={tests}, skipped={s}'; print(f'FastAPI test gate passed: tests={tests}, skipped={s}')"
       - name: Optimized-mode unit tests (-O)
         run: python -O -m unittest discover -s tests/unit
       - name: Python dependency vulnerability audit
